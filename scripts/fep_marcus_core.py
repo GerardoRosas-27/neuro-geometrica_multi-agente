@@ -3628,10 +3628,11 @@ class DaleMountcastleNeuralByteColumn:
     Subrutina 2 (Microcircuito Cortical Canónico de 6 Capas Mountcastle) + Ley de Dale estricta:
       - Modo estándar (`enable_multiscale_l4=False`, línea base FEP-MARCUS v3):
           L4 (8 bytes embebidos 128D + 12 rasgos = 140D) -> L2/3 (192D tanh, W1^E, W1^I >= 0) -> L5 (256D).
-      - Modo AURA v3 Genesis (`enable_multiscale_l4=True`):
-          L4 multi-escala talamocortical (8 bytes posicionales 128D + campos receptivos n-grama 2/3/4/6B
-          hasheados 4x32D = 128D + 12 rasgos estructurales = 268D) -> L2/3 (256D ReLU, W1^E, W1^I >= 0)
-          -> L5 (256D, W2^E, W2^I >= 0) -> L6/L1 gradiente predictivo exacto + proyección Dale estricta.
+      - Modo AURA v3 Genesis v4 (`enable_multiscale_l4=True`):
+          L4 multi-escala talamocortical extendido (12 bytes posicionales 192D + 7 campos receptivos
+          hasheados 2/3/4/5/6/8B + skip-largo [-12..-9,-2..-1] de 16384x32D = 224D con AdaGrad por fila
+          + 16 rasgos estructurales = 432D) -> L2/3 (384D ReLU, W1^E, W1^I >= 0) -> L4b Residual
+          (256D ReLU + 0.5*skip, W2^E, W2^I >= 0) -> L5 (256D, W3^E, W3^I >= 0) -> L6/L1 gradiente exacto.
       - Subrutina 3a: Poda física por Microglía (devora co-activación E/I y sinapsis < umbral a 0 exacto).
       - Subrutina 4: Pre-entrenamiento sintético prenatal *in-utero* (0% bytes del repositorio).
     """
@@ -3642,49 +3643,78 @@ class DaleMountcastleNeuralByteColumn:
         d_hid: int = 192,
         seed: int = 42,
         enable_multiscale_l4: bool = False,
-        n_hash: int = 8192,
+        n_hash: int = 16384,
         d_hash: int = 32,
     ):
-        self.ctx_len = ctx_len
-        self.d_emb = d_emb
-        self.d_hid = d_hid
         self.enable_multiscale_l4 = bool(enable_multiscale_l4)
+        self.ctx_len = 12 if self.enable_multiscale_l4 else int(ctx_len)
+        self.d_emb = int(d_emb)
         self.n_hash = int(n_hash)
         self.d_hash = int(d_hash)
-        self.d_in = (ctx_len * d_emb + 4 * d_hash + 12) if self.enable_multiscale_l4 else (ctx_len * d_emb + 12)
-        self.rng = np.random.default_rng(seed ^ 0xDA1E0002)
+        self.rng = np.random.default_rng(seed ^ (0xDA1E0003 if self.enable_multiscale_l4 else 0xDA1E0002))
 
         if self.enable_multiscale_l4:
-            self.emb = self.rng.normal(0.0, 0.12, (257, d_emb)).astype(np.float32)
-            self.h2_emb = self.rng.normal(0.0, 0.08, (self.n_hash, self.d_hash)).astype(np.float32)
-            self.h3_emb = self.rng.normal(0.0, 0.08, (self.n_hash, self.d_hash)).astype(np.float32)
-            self.h4_emb = self.rng.normal(0.0, 0.08, (self.n_hash, self.d_hash)).astype(np.float32)
-            self.h6_emb = self.rng.normal(0.0, 0.08, (self.n_hash, self.d_hash)).astype(np.float32)
-            w1 = self.rng.normal(0.0, math.sqrt(2.0 / self.d_in), (d_hid, self.d_in)).astype(np.float32)
-            w2 = self.rng.normal(0.0, math.sqrt(2.0 / d_hid), (256, d_hid)).astype(np.float32)
+            self.d_hid = 384
+            self.d_hid2 = 256
+            self.n_h_fields = 7
+            self.d_in = self.ctx_len * self.d_emb + self.n_h_fields * self.d_hash + 16  # 432
+            self.emb = self.rng.normal(0.0, 0.10, (257, self.d_emb)).astype(np.float32)
+            self.emb_g2 = np.full((257, 1), 0.1, dtype=np.float32)
+            self.h_embs = [
+                self.rng.normal(0.0, 0.06, (self.n_hash, self.d_hash)).astype(np.float32)
+                for _ in range(self.n_h_fields)
+            ]
+            self.h_g2 = [np.full((self.n_hash, 1), 0.1, dtype=np.float32) for _ in range(self.n_h_fields)]
+            w1 = self.rng.normal(0.0, math.sqrt(2.0 / self.d_in), (self.d_hid, self.d_in)).astype(np.float32)
+            w2 = self.rng.normal(0.0, math.sqrt(2.0 / self.d_hid), (self.d_hid2, self.d_hid)).astype(np.float32)
+            w3 = self.rng.normal(0.0, math.sqrt(2.0 / self.d_hid2), (256, self.d_hid2)).astype(np.float32)
+
+            self.w1_e = np.maximum(np.float32(0.0), w1)
+            self.w1_i = np.maximum(np.float32(0.0), -w1)
+            self.b1 = np.zeros(self.d_hid, dtype=np.float32)
+            self.w2_e = np.maximum(np.float32(0.0), w2)
+            self.w2_i = np.maximum(np.float32(0.0), -w2)
+            self.b2 = np.zeros(self.d_hid2, dtype=np.float32)
+            self.w3_e = np.maximum(np.float32(0.0), w3)
+            self.w3_i = np.maximum(np.float32(0.0), -w3)
+            self.b3 = np.zeros(256, dtype=np.float32)
+
+            self.m_w3 = np.zeros_like(w3)
+            self.v_w3 = np.zeros_like(w3)
+            self.m_b3 = np.zeros_like(self.b3)
+            self.v_b3 = np.zeros_like(self.b3)
         else:
-            self.emb = self.rng.normal(0.0, 0.25, (256, d_emb)).astype(np.float32)
-            self.h2_emb = None
-            self.h3_emb = None
-            self.h4_emb = None
-            self.h6_emb = None
-            w1 = self.rng.normal(0.0, math.sqrt(2.0 / (self.d_in + d_hid)), (d_hid, self.d_in)).astype(np.float32)
-            w2 = self.rng.normal(0.0, math.sqrt(2.0 / (d_hid + 256)), (256, d_hid)).astype(np.float32)
+            self.d_hid = int(d_hid)
+            self.d_hid2 = 0
+            self.n_h_fields = 0
+            self.d_in = self.ctx_len * self.d_emb + 12
+            self.emb = self.rng.normal(0.0, 0.25, (256, self.d_emb)).astype(np.float32)
+            self.emb_g2 = None
+            self.h_embs = None
+            self.h_g2 = None
+            w1 = self.rng.normal(0.0, math.sqrt(2.0 / (self.d_in + self.d_hid)), (self.d_hid, self.d_in)).astype(np.float32)
+            w2 = self.rng.normal(0.0, math.sqrt(2.0 / (self.d_hid + 256)), (256, self.d_hid)).astype(np.float32)
 
-        self.w1_e = np.maximum(np.float32(0.0), w1)
-        self.w1_i = np.maximum(np.float32(0.0), -w1)
-        self.b1 = np.zeros(d_hid, dtype=np.float32)
-        self.w2_e = np.maximum(np.float32(0.0), w2)
-        self.w2_i = np.maximum(np.float32(0.0), -w2)
-        self.b2 = np.zeros(256, dtype=np.float32)
+            self.w1_e = np.maximum(np.float32(0.0), w1)
+            self.w1_i = np.maximum(np.float32(0.0), -w1)
+            self.b1 = np.zeros(self.d_hid, dtype=np.float32)
+            self.w2_e = np.maximum(np.float32(0.0), w2)
+            self.w2_i = np.maximum(np.float32(0.0), -w2)
+            self.b2 = np.zeros(256, dtype=np.float32)
+            self.w3_e = None
+            self.w3_i = None
+            self.b3 = None
+            self.m_w3 = None
+            self.v_w3 = None
+            self.m_b3 = None
+            self.v_b3 = None
 
-        # Estados Adam para descenso predictivo de entropía cruzada
-        self.m_w1 = np.zeros_like(w1)
-        self.v_w1 = np.zeros_like(w1)
+        self.m_w1 = np.zeros_like(self.w1_e)
+        self.v_w1 = np.zeros_like(self.w1_e)
         self.m_b1 = np.zeros_like(self.b1)
         self.v_b1 = np.zeros_like(self.b1)
-        self.m_w2 = np.zeros_like(w2)
-        self.v_w2 = np.zeros_like(w2)
+        self.m_w2 = np.zeros_like(self.w2_e)
+        self.v_w2 = np.zeros_like(self.w2_e)
         self.m_b2 = np.zeros_like(self.b2)
         self.v_b2 = np.zeros_like(self.b2)
         self.m_emb = np.zeros_like(self.emb)
@@ -3695,12 +3725,15 @@ class DaleMountcastleNeuralByteColumn:
         self.prenatal_bytes_trained = 0
 
     def dale_violations(self) -> int:
-        return int(
+        v = int(
             np.sum(self.w1_e < 0)
             + np.sum(self.w1_i < 0)
             + np.sum(self.w2_e < 0)
             + np.sum(self.w2_i < 0)
         )
+        if self.w3_e is not None and self.w3_i is not None:
+            v += int(np.sum(self.w3_e < 0) + np.sum(self.w3_i < 0))
+        return v
 
     def synapse_stats(self) -> Dict[str, Any]:
         total = int(self.w1_e.size + self.w1_i.size + self.w2_e.size + self.w2_i.size)
@@ -3710,6 +3743,9 @@ class DaleMountcastleNeuralByteColumn:
             + np.sum(self.w2_e <= 1e-7)
             + np.sum(self.w2_i <= 1e-7)
         )
+        if self.w3_e is not None and self.w3_i is not None:
+            total += int(self.w3_e.size + self.w3_i.size)
+            zeros += int(np.sum(self.w3_e <= 1e-7) + np.sum(self.w3_i <= 1e-7))
         return {
             "total_dale_synapses": total,
             "zero_dale_synapses": zeros,
@@ -3726,13 +3762,15 @@ class DaleMountcastleNeuralByteColumn:
             + np.sum(self.b2, dtype=np.float64)
             + np.sum(self.emb, dtype=np.float64)
         )
-        if self.enable_multiscale_l4 and self.h2_emb is not None:
+        if self.w3_e is not None and self.w3_i is not None and self.b3 is not None:
             fp += float(
-                np.sum(self.h2_emb, dtype=np.float64)
-                + np.sum(self.h3_emb, dtype=np.float64)
-                + np.sum(self.h4_emb, dtype=np.float64)
-                + np.sum(self.h6_emb, dtype=np.float64)
+                np.sum(self.w3_e, dtype=np.float64)
+                + np.sum(self.w3_i, dtype=np.float64)
+                + np.sum(self.b3, dtype=np.float64)
             )
+        if self.enable_multiscale_l4 and self.h_embs is not None:
+            for he in self.h_embs:
+                fp += float(np.sum(he, dtype=np.float64))
         return fp
 
     def _build_features(self, seq: np.ndarray, idxs: np.ndarray) -> Tuple[Any, np.ndarray]:
@@ -3771,18 +3809,28 @@ class DaleMountcastleNeuralByteColumn:
                 vals = seq[pos[valid]]
                 ctx[valid, k] = vals
                 raw[valid, k] = vals.astype(np.uint32) + np.uint32(1)
-        h2 = (((raw[:, 6] * np.uint32(2654435761)) ^ (raw[:, 7] * np.uint32(40503))) & mask).astype(np.int32)
-        h3 = (((h2.astype(np.uint32) * np.uint32(16777619)) ^ (raw[:, 5] * np.uint32(2246822519))) & mask).astype(np.int32)
-        h4 = (((h3.astype(np.uint32) * np.uint32(16777619)) ^ (raw[:, 4] * np.uint32(3266489917))) & mask).astype(np.int32)
-        h6 = (
-            ((h4.astype(np.uint32) * np.uint32(16777619))
-             ^ (raw[:, 3] * np.uint32(668265263))
-             ^ (raw[:, 2] * np.uint32(374761393))) & mask
-        ).astype(np.int32)
 
-        b1 = ctx[:, -1]
-        b2 = ctx[:, -2]
-        feats = np.zeros((bsz, 12), dtype=np.float32)
+        fnv = np.uint32(16777619)
+        h2 = (((raw[:, 10] * np.uint32(2654435761)) ^ (raw[:, 11] * np.uint32(40503))) & mask).astype(np.int32)
+        h3 = (((h2.astype(np.uint32) * fnv) ^ (raw[:, 9] * np.uint32(2246822519))) & mask).astype(np.int32)
+        h4 = (((h3.astype(np.uint32) * fnv) ^ (raw[:, 8] * np.uint32(3266489917))) & mask).astype(np.int32)
+        h5 = (((h4.astype(np.uint32) * fnv) ^ (raw[:, 7] * np.uint32(668265263))) & mask).astype(np.int32)
+        h6 = (((h5.astype(np.uint32) * fnv) ^ (raw[:, 6] * np.uint32(374761393))) & mask).astype(np.int32)
+        h8 = (
+            (((h6.astype(np.uint32) * fnv) ^ (raw[:, 5] * np.uint32(2654435761))) * fnv
+             ^ (raw[:, 4] * np.uint32(2246822519))) & mask
+        ).astype(np.int32)
+        h_long = (
+            ((raw[:, 0] * np.uint32(2654435761) ^ raw[:, 1] * np.uint32(2246822519)
+              ^ raw[:, 2] * np.uint32(3266489917) ^ raw[:, 3] * np.uint32(668265263)) * fnv
+             ^ raw[:, 10] * np.uint32(40503) ^ raw[:, 11] * np.uint32(374761393)) & mask
+        ).astype(np.int32)
+        h_idxs = (h2, h3, h4, h5, h6, h8, h_long)
+
+        b1 = ctx[:, 11]
+        b2 = ctx[:, 10]
+        b3 = ctx[:, 9]
+        feats = np.zeros((bsz, 16), dtype=np.float32)
         feats[:, 0] = (b1 == 32).astype(np.float32)
         feats[:, 1] = (b1 == 10).astype(np.float32)
         feats[:, 2] = (b1 == 9).astype(np.float32)
@@ -3795,22 +3843,35 @@ class DaleMountcastleNeuralByteColumn:
         feats[:, 9] = ((b1 == 124) | (b1 == 42) | (b1 == 96) | (b1 == 35)).astype(np.float32)
         feats[:, 10] = ((b1 >= 128) & (b1 < 256)).astype(np.float32)
         feats[:, 11] = (b2 == 10).astype(np.float32)
+        feats[:, 12] = (b2 == 32).astype(np.float32)
+        feats[:, 13] = ((b2 >= 48) & (b2 <= 57)).astype(np.float32)
+        feats[:, 14] = (b3 == 10).astype(np.float32)
+        feats[:, 15] = ((b1 == 32) & (b2 == 32)).astype(np.float32)
 
-        emb_flat = self.emb[ctx].reshape(bsz, -1)
-        x = np.concatenate(
-            [emb_flat, self.h2_emb[h2], self.h3_emb[h3], self.h4_emb[h4], self.h6_emb[h6], feats],
-            axis=1,
-        )
-        return (ctx, h2, h3, h4, h6), x
+        assert self.h_embs is not None
+        parts = [self.emb[ctx].reshape(bsz, -1)]
+        for k_h in range(self.n_h_fields):
+            parts.append(self.h_embs[k_h][h_idxs[k_h]])
+        parts.append(feats)
+        return (ctx, h_idxs), np.concatenate(parts, axis=1)
 
-    def _forward(self, seq: np.ndarray, idxs: np.ndarray) -> Tuple[Any, np.ndarray, np.ndarray, np.ndarray]:
+    def _forward(self, seq: np.ndarray, idxs: np.ndarray):
         ctx_pack, x = self._build_features(seq, idxs)
-        w1 = self.w1_e - self.w1_i
-        w2 = self.w2_e - self.w2_i
-        z1 = x @ w1.T + self.b1
-        h = np.maximum(z1, np.float32(0.0)) if self.enable_multiscale_l4 else np.tanh(z1)
-        logits = h @ w2.T + self.b2
-        return ctx_pack, x, h, logits
+        if not self.enable_multiscale_l4:
+            w1 = self.w1_e - self.w1_i
+            w2 = self.w2_e - self.w2_i
+            z1 = x @ w1.T + self.b1
+            h = np.tanh(z1)
+            logits = h @ w2.T + self.b2
+            return ctx_pack, x, h, None, None, logits
+
+        z1 = x @ (self.w1_e - self.w1_i).T + self.b1
+        h1 = np.maximum(z1, np.float32(0.0))
+        z2 = h1 @ (self.w2_e - self.w2_i).T + self.b2
+        h2 = np.maximum(z2, np.float32(0.0)) + np.float32(0.5) * h1[:, :self.d_hid2]
+        assert self.w3_e is not None and self.w3_i is not None and self.b3 is not None
+        logits = h2 @ (self.w3_e - self.w3_i).T + self.b3
+        return ctx_pack, x, h1, z2, h2, logits
 
     def run_prenatal_waves(self, seed: int = 42, n_bytes: int = 4096) -> float:
         """Subrutina 4: Pre-calibración in-utero sobre ondas sintéticas puras (0 bytes del repo)."""
@@ -3837,7 +3898,7 @@ class DaleMountcastleNeuralByteColumn:
             idxs = idxs_all[s:s + batch_size]
             bsz = len(idxs)
             y = seq[idxs].astype(np.int32)
-            ctx_pack, x, h, logits = self._forward(seq, idxs)
+            ctx_pack, x, h1, z2, h2, logits = self._forward(seq, idxs)
 
             lmax = logits.max(axis=1, keepdims=True)
             ex = np.exp(logits - lmax)
@@ -3845,23 +3906,9 @@ class DaleMountcastleNeuralByteColumn:
             tot_nats += float(-np.mean(np.log(np.maximum(probs[np.arange(bsz), y], np.float32(1e-9)))))
             n_batches += 1
 
-            # L6/L1 Gradiente predictivo exacto sobre Cross-Entropy
             dlogits = probs
             dlogits[np.arange(bsz), y] -= np.float32(1.0)
             dlogits /= np.float32(bsz)
-
-            w2 = self.w2_e - self.w2_i
-            dw2 = dlogits.T @ h
-            db2 = dlogits.sum(axis=0)
-            dh = dlogits @ w2
-            if self.enable_multiscale_l4:
-                dh_pre = dh
-                dh_pre[h <= np.float32(0.0)] = np.float32(0.0)
-            else:
-                dh_pre = dh * (np.float32(1.0) - h * h)
-            dw1 = dh_pre.T @ x
-            db1 = dh_pre.sum(axis=0)
-            dx = dh_pre @ (self.w1_e - self.w1_i)
 
             self.adam_step += 1
             bc1 = np.float32(1.0 - (0.9 ** self.adam_step))
@@ -3869,43 +3916,95 @@ class DaleMountcastleNeuralByteColumn:
             lr_f = np.float32(lr)
 
             if not self.enable_multiscale_l4:
+                w2 = self.w2_e - self.w2_i
+                dw2 = dlogits.T @ h1
+                db2 = dlogits.sum(axis=0)
+                dh = dlogits @ w2
+                dh_pre = dh * (np.float32(1.0) - h1 * h1)
+                dw1 = dh_pre.T @ x
+                db1 = dh_pre.sum(axis=0)
+                dx = dh_pre @ (self.w1_e - self.w1_i)
                 ctx = ctx_pack
                 demb_flat = dx[:, :self.ctx_len * self.d_emb].reshape(bsz, self.ctx_len, self.d_emb)
                 demb = np.zeros_like(self.emb)
                 np.add.at(demb, ctx, demb_flat)
                 adam_items = (("w2", dw2), ("b2", db2), ("w1", dw1), ("b1", db1), ("emb", demb))
+                for pname, grad in adam_items:
+                    m = getattr(self, f"m_{pname}")
+                    v = getattr(self, f"v_{pname}")
+                    m *= b1_a
+                    m += (np.float32(1.0) - b1_a) * grad
+                    v *= b2_a
+                    v += (np.float32(1.0) - b2_a) * (grad * grad)
+                    upd = lr_f * (m / bc1) / (np.sqrt(v / bc2) + eps)
+                    if pname == "w1":
+                        w_eff = (self.w1_e - self.w1_i) * np.float32(0.9995) - upd
+                        self.w1_e = np.maximum(np.float32(0.0), w_eff)
+                        self.w1_i = np.maximum(np.float32(0.0), -w_eff)
+                    elif pname == "w2":
+                        w_eff = (self.w2_e - self.w2_i) * np.float32(0.9995) - upd
+                        self.w2_e = np.maximum(np.float32(0.0), w_eff)
+                        self.w2_i = np.maximum(np.float32(0.0), -w_eff)
+                    else:
+                        setattr(self, pname, getattr(self, pname) - upd)
             else:
-                ctx, h2, h3, h4, h6 = ctx_pack
-                adam_items = (("w2", dw2), ("b2", db2), ("w1", dw1), ("b1", db1))
+                assert self.w3_e is not None and self.w3_i is not None
+                assert self.h_embs is not None and self.h_g2 is not None and self.emb_g2 is not None
+                w3 = self.w3_e - self.w3_i
+                dw3 = dlogits.T @ h2
+                db3 = dlogits.sum(axis=0)
+                dh2 = dlogits @ w3
 
-            for pname, grad in adam_items:
-                m = getattr(self, f"m_{pname}")
-                v = getattr(self, f"v_{pname}")
-                m *= b1_a
-                m += (np.float32(1.0) - b1_a) * grad
-                v *= b2_a
-                v += (np.float32(1.0) - b2_a) * (grad * grad)
-                upd = lr_f * (m / bc1) / (np.sqrt(v / bc2) + eps)
-                if pname == "w1":
-                    w_eff = (self.w1_e - self.w1_i) * np.float32(0.9995) - upd
-                    self.w1_e = np.maximum(np.float32(0.0), w_eff)
-                    self.w1_i = np.maximum(np.float32(0.0), -w_eff)
-                elif pname == "w2":
-                    w_eff = (self.w2_e - self.w2_i) * np.float32(0.9995) - upd
-                    self.w2_e = np.maximum(np.float32(0.0), w_eff)
-                    self.w2_i = np.maximum(np.float32(0.0), -w_eff)
-                else:
-                    setattr(self, pname, getattr(self, pname) - upd)
+                dz2 = dh2.copy()
+                dz2[z2 <= np.float32(0.0)] = np.float32(0.0)
+                w2 = self.w2_e - self.w2_i
+                dw2 = dz2.T @ h1
+                db2 = dz2.sum(axis=0)
 
-            if self.enable_multiscale_l4:
-                lr_e = np.float32(lr * 6.0)
+                dh1 = dz2 @ w2
+                dh1[:, :self.d_hid2] += np.float32(0.5) * dh2
+                dh1[h1 <= np.float32(0.0)] = np.float32(0.0)
+
+                w1 = self.w1_e - self.w1_i
+                dw1 = dh1.T @ x
+                db1 = dh1.sum(axis=0)
+                dx = dh1 @ w1
+
+                for pname, grad in (("w3", dw3), ("b3", db3), ("w2", dw2), ("b2", db2), ("w1", dw1), ("b1", db1)):
+                    m = getattr(self, f"m_{pname}")
+                    v = getattr(self, f"v_{pname}")
+                    m *= b1_a
+                    m += (np.float32(1.0) - b1_a) * grad
+                    v *= b2_a
+                    v += (np.float32(1.0) - b2_a) * (grad * grad)
+                    upd = lr_f * (m / bc1) / (np.sqrt(v / bc2) + eps)
+                    if pname in ("w1", "w2", "w3"):
+                        we = getattr(self, f"{pname}_e")
+                        wi = getattr(self, f"{pname}_i")
+                        w_eff = (we - wi) * np.float32(0.9996) - upd
+                        setattr(self, f"{pname}_e", np.maximum(np.float32(0.0), w_eff))
+                        setattr(self, f"{pname}_i", np.maximum(np.float32(0.0), -w_eff))
+                    else:
+                        setattr(self, pname, getattr(self, pname) - upd)
+
+                # Per-row AdaGrad en embeddings posicionales y los 7 campos receptivos L4
+                ctx, h_idxs = ctx_pack
+                lr_h = np.float32(lr * 28.0)
                 e_dim = self.ctx_len * self.d_emb
                 dh_s = self.d_hash
-                np.add.at(self.emb, ctx, -lr_e * dx[:, :e_dim].reshape(bsz, self.ctx_len, self.d_emb))
-                np.add.at(self.h2_emb, h2, -lr_e * dx[:, e_dim:e_dim + dh_s])
-                np.add.at(self.h3_emb, h3, -lr_e * dx[:, e_dim + dh_s:e_dim + 2 * dh_s])
-                np.add.at(self.h4_emb, h4, -lr_e * dx[:, e_dim + 2 * dh_s:e_dim + 3 * dh_s])
-                np.add.at(self.h6_emb, h6, -lr_e * dx[:, e_dim + 3 * dh_s:e_dim + 4 * dh_s])
+                d_emb_part = dx[:, :e_dim].reshape(bsz, self.ctx_len, self.d_emb)
+                g2_e = np.sum(d_emb_part * d_emb_part, axis=2)
+                np.add.at(self.emb_g2[:, 0], ctx, g2_e)
+                sc_e = lr_h / np.sqrt(self.emb_g2[ctx] + np.float32(1e-6))
+                np.add.at(self.emb, ctx, -sc_e * d_emb_part)
+
+                for k_h in range(self.n_h_fields):
+                    g_h = dx[:, e_dim + k_h * dh_s:e_dim + (k_h + 1) * dh_s]
+                    hi = h_idxs[k_h]
+                    g2_row = np.sum(g_h * g_h, axis=1)
+                    np.add.at(self.h_g2[k_h][:, 0], hi, g2_row)
+                    sc = lr_h / np.sqrt(self.h_g2[k_h][hi] + np.float32(1e-6))
+                    np.add.at(self.h_embs[k_h], hi, -sc * g_h)
 
         return (tot_nats / max(1, n_batches)) / math.log(2.0)
 
@@ -3923,6 +4022,11 @@ class DaleMountcastleNeuralByteColumn:
         self.w1_i = np.maximum(np.float32(0.0), -w1)
         self.w2_e = np.maximum(np.float32(0.0), w2)
         self.w2_i = np.maximum(np.float32(0.0), -w2)
+        if self.w3_e is not None and self.w3_i is not None:
+            w3 = self.w3_e - self.w3_i
+            w3 = np.where(np.abs(w3) < np.float32(threshold), np.float32(0.0), w3)
+            self.w3_e = np.maximum(np.float32(0.0), w3)
+            self.w3_i = np.maximum(np.float32(0.0), -w3)
         st = self.synapse_stats()
         self.pruned_synapses = st["zero_dale_synapses"]
         self.pruned_pct = st["pruned_pct"]
@@ -3936,14 +4040,14 @@ class DaleMountcastleNeuralByteColumn:
         out = np.empty((n, 256), dtype=np.float32)
         for s in range(0, n, batch_size):
             idxs = np.arange(s, min(n, s + batch_size))
-            _, _, _, logits = self._forward(seq, idxs)
+            _, _, _, _, _, logits = self._forward(seq, idxs)
             lmax = logits.max(axis=1, keepdims=True)
             ex = np.exp(logits - lmax)
             out[s:s + len(idxs)] = ex / np.maximum(ex.sum(axis=1, keepdims=True), np.float32(1e-9))
         return out
 
     def export_state_arrays(self, prefix: str) -> Tuple[Dict[str, np.ndarray], Dict[str, Any]]:
-        """Exporta todos los tensores Dale y estados Adam para guardado atómico .npz."""
+        """Exporta todos los tensores Dale, estados Adam y AdaGrad L4 para guardado atómico .npz."""
         arrs: Dict[str, np.ndarray] = {
             f"{prefix}__emb": self.emb,
             f"{prefix}__w1_e": self.w1_e,
@@ -3963,18 +4067,27 @@ class DaleMountcastleNeuralByteColumn:
             f"{prefix}__m_emb": self.m_emb,
             f"{prefix}__v_emb": self.v_emb,
         }
-        if self.enable_multiscale_l4 and self.h2_emb is not None:
-            arrs[f"{prefix}__h2_emb"] = self.h2_emb
-            arrs[f"{prefix}__h3_emb"] = self.h3_emb
-            arrs[f"{prefix}__h4_emb"] = self.h4_emb
-            arrs[f"{prefix}__h6_emb"] = self.h6_emb
+        if self.enable_multiscale_l4 and self.w3_e is not None and self.h_embs is not None:
+            arrs[f"{prefix}__w3_e"] = self.w3_e
+            arrs[f"{prefix}__w3_i"] = self.w3_i
+            arrs[f"{prefix}__b3"] = self.b3
+            arrs[f"{prefix}__m_w3"] = self.m_w3
+            arrs[f"{prefix}__v_w3"] = self.v_w3
+            arrs[f"{prefix}__m_b3"] = self.m_b3
+            arrs[f"{prefix}__v_b3"] = self.v_b3
+            arrs[f"{prefix}__emb_g2"] = self.emb_g2
+            for k_h in range(self.n_h_fields):
+                arrs[f"{prefix}__h_emb_{k_h}"] = self.h_embs[k_h]
+                arrs[f"{prefix}__h_g2_{k_h}"] = self.h_g2[k_h]
         meta = {
             "ctx_len": self.ctx_len,
             "d_emb": self.d_emb,
             "d_hid": self.d_hid,
+            "d_hid2": self.d_hid2,
             "enable_multiscale_l4": self.enable_multiscale_l4,
             "n_hash": self.n_hash,
             "d_hash": self.d_hash,
+            "n_h_fields": self.n_h_fields,
             "adam_step": int(self.adam_step),
             "pruned_synapses": int(self.pruned_synapses),
             "pruned_pct": float(self.pruned_pct),
@@ -3984,7 +4097,7 @@ class DaleMountcastleNeuralByteColumn:
         return arrs, meta
 
     def load_state_arrays(self, arrays: Any, meta: Dict[str, Any], prefix: str) -> bool:
-        """Restaura tensores Dale y estados Adam verificando finitud y 0 violaciones de Ley de Dale."""
+        """Restaura tensores Dale, Adam y AdaGrad L4 verificando finitud y 0 violaciones de Ley de Dale."""
         req_keys = (
             "emb", "w1_e", "w1_i", "b1", "w2_e", "w2_i", "b2",
             "m_w1", "v_w1", "m_b1", "v_b1", "m_w2", "v_w2", "m_b2", "v_b2", "m_emb", "v_emb",
@@ -3998,13 +4111,25 @@ class DaleMountcastleNeuralByteColumn:
             if arr.shape != cur.shape or not np.all(np.isfinite(arr)):
                 return False
         if self.enable_multiscale_l4:
-            for k in ("h2_emb", "h3_emb", "h4_emb", "h6_emb"):
+            for k in ("w3_e", "w3_i", "b3", "m_w3", "v_w3", "m_b3", "v_b3", "emb_g2"):
                 fk = f"{prefix}__{k}"
                 if fk not in arrays:
                     return False
                 arr = np.asarray(arrays[fk], dtype=np.float32)
                 cur = getattr(self, k)
                 if cur is None or arr.shape != cur.shape or not np.all(np.isfinite(arr)):
+                    return False
+            assert self.h_embs is not None and self.h_g2 is not None
+            for k_h in range(self.n_h_fields):
+                fe = f"{prefix}__h_emb_{k_h}"
+                fg = f"{prefix}__h_g2_{k_h}"
+                if fe not in arrays or fg not in arrays:
+                    return False
+                ae = np.asarray(arrays[fe], dtype=np.float32)
+                ag = np.asarray(arrays[fg], dtype=np.float32)
+                if ae.shape != self.h_embs[k_h].shape or ag.shape != self.h_g2[k_h].shape:
+                    return False
+                if not (np.all(np.isfinite(ae)) and np.all(np.isfinite(ag))):
                     return False
 
         self.emb = np.asarray(arrays[f"{prefix}__emb"], dtype=np.float32).copy()
@@ -4017,8 +4142,15 @@ class DaleMountcastleNeuralByteColumn:
         for k in ("m_w1", "v_w1", "m_b1", "v_b1", "m_w2", "v_w2", "m_b2", "v_b2", "m_emb", "v_emb"):
             setattr(self, k, np.asarray(arrays[f"{prefix}__{k}"], dtype=np.float32).copy())
         if self.enable_multiscale_l4:
-            for k in ("h2_emb", "h3_emb", "h4_emb", "h6_emb"):
+            self.w3_e = np.maximum(np.float32(0.0), np.asarray(arrays[f"{prefix}__w3_e"], dtype=np.float32)).copy()
+            self.w3_i = np.maximum(np.float32(0.0), np.asarray(arrays[f"{prefix}__w3_i"], dtype=np.float32)).copy()
+            self.b3 = np.asarray(arrays[f"{prefix}__b3"], dtype=np.float32).copy()
+            for k in ("m_w3", "v_w3", "m_b3", "v_b3", "emb_g2"):
                 setattr(self, k, np.asarray(arrays[f"{prefix}__{k}"], dtype=np.float32).copy())
+            assert self.h_embs is not None and self.h_g2 is not None
+            for k_h in range(self.n_h_fields):
+                self.h_embs[k_h] = np.asarray(arrays[f"{prefix}__h_emb_{k_h}"], dtype=np.float32).copy()
+                self.h_g2[k_h] = np.asarray(arrays[f"{prefix}__h_g2_{k_h}"], dtype=np.float32).copy()
 
         self.adam_step = int(meta.get("adam_step", self.adam_step))
         self.pruned_synapses = int(meta.get("pruned_synapses", self.pruned_synapses))
@@ -4712,16 +4844,177 @@ class HippocampalCA3LongRangeMatch:
         return out
 
 
+class PrefrontalCausalWorkingMemory:
+    """
+    Memoria de Trabajo Prefrontal Causal (WM-CA1, ventana deslizante de 4,096 B):
+      - 100% READ-ONLY (estado efímero estrictamente local a `predict_256`, descartado al retornar ->
+        0 mutaciones sobre el modelo congelado, `state_fingerprint()` idéntico antes/después).
+      - 100% CAUSAL (`P(b_i | b_{max(0, i-window):i})`, 0 lookahead, `max_diff_prefix == 0.0`).
+      - Análogo neurobiológico a un KV-cache causal de ventana 4K: combina estadística HPYP de
+        recencia local (órdenes 1..10 con expiración por ventana) + compleción exacta de patrones
+        locales de largo alcance (5..64 B) sobre los últimos `window` bytes ya observados.
+    """
+    def __init__(
+        self,
+        window: int = 4096,
+        max_order: int = 10,
+        anchor_len: int = 5,
+        max_match: int = 64,
+    ):
+        self.window = int(window)
+        self.max_order = int(max_order)
+        self.anchor_len = int(anchor_len)
+        self.max_match = int(max_match)
+
+    def state_fingerprint(self) -> Tuple[int, int, int, int]:
+        return (self.window, self.max_order, self.anchor_len, self.max_match)
+
+    def predict_256(
+        self,
+        data: bytes,
+        p_base: np.ndarray,
+        skip_mask: Optional[np.ndarray] = None,
+    ) -> Tuple[np.ndarray, np.ndarray]:
+        n = len(data)
+        out = p_base.copy()
+        wm_len = np.zeros(n, dtype=np.int16)
+        if n == 0:
+            return out, wm_len
+
+        window = self.window
+        max_order = self.max_order
+        anchor_len = self.anchor_len
+        max_match = self.max_match
+
+        # Tablas efímeras locales (descartadas al retornar -> 0 mutaciones al modelo congelado)
+        idx_anchor: Dict[bytes, List[int]] = {}
+        local_tbls: List[Dict[bytes, List[Any]]] = [{} for _ in range(max_order + 1)]
+        d_loc, th_loc = 0.62, 0.55
+
+        for i in range(n):
+            b = data[i]
+            lim_o = i if i < max_order else max_order
+
+            # --- PREDECIR b_i USANDO EXCLUSIVAMENTE b_{max(0, i-window):i} (100% CAUSAL) ---
+            if skip_mask is None or not skip_mask[i]:
+                row_base = p_base[i]
+                anchor_best_ml = 0
+                votes: Optional[Dict[int, float]] = None
+
+                # A. Coincidencia exacta local dentro de la ventana causal (5..64 B)
+                if i >= anchor_len:
+                    anc = data[i - anchor_len:i]
+                    pos_list = idx_anchor.get(anc)
+                    if pos_list is not None:
+                        min_pos = i - window
+                        votes = {}
+                        for pos in pos_list:
+                            if pos < min_pos:
+                                continue
+                            ml = anchor_len
+                            lim = pos - (min_pos if min_pos > 0 else 0)
+                            if lim > max_match:
+                                lim = max_match
+                            if lim > i:
+                                lim = i
+                            while ml < lim and data[i - ml - 1] == data[pos - ml - 1]:
+                                ml += 1
+                            nxt = data[pos]
+                            if ml > anchor_best_ml:
+                                anchor_best_ml = ml
+                            recency = 1.0 / (1.0 + (i - pos) / 1024.0)
+                            w_v = ((ml - anchor_len + 1.0) ** 1.8) * recency
+                            votes[nxt] = votes.get(nxt, 0.0) + w_v
+
+                # B. Estadística HPYP local de recencia (órdenes 1..max_order)
+                chain = []
+                for o in range(1, lim_o + 1):
+                    nd = local_tbls[o].get(data[i - o:i])
+                    if nd is None:
+                        break
+                    if i - nd[3] > window:
+                        break
+                    chain.append((o, nd))
+
+                chain_ml = len(chain)
+                if chain:
+                    w = 1.0
+                    acc: Dict[int, float] = {}
+                    for _o, nd in reversed(chain):
+                        tot, uniq, sc, _ = nd
+                        inv = 1.0 / (tot + th_loc)
+                        w_inv = w * inv
+                        for sym, cnt in sc.items():
+                            if cnt > d_loc:
+                                acc[sym] = acc.get(sym, 0.0) + w_inv * (cnt - d_loc)
+                        w *= (th_loc + d_loc * uniq) * inv
+                        if w < 1e-7:
+                            break
+                    row = out[i]
+                    np.multiply(row_base, w, out=row)
+                    for sym, mass in acc.items():
+                        row[sym] += mass
+
+                if votes and anchor_best_ml >= anchor_len:
+                    conf = min(0.95, 1.0 - 3.0 / (anchor_best_ml - anchor_len + 3.5))
+                    tot_v = sum(votes.values())
+                    if tot_v > 0.0:
+                        row = out[i]
+                        row *= np.float32(1.0 - conf)
+                        scale = conf / tot_v
+                        for sym, v in votes.items():
+                            row[sym] += np.float32(v * scale)
+
+                wm_len[i] = anchor_best_ml if anchor_best_ml >= chain_ml else chain_ml
+
+            # --- ACTUALIZAR MEMORIA DE TRABAJO CAUSAL SIEMPRE DESPUÉS DE PREDECIR b_i ---
+            if i >= anchor_len:
+                anc = data[i - anchor_len:i]
+                cur = idx_anchor.get(anc)
+                if cur is None:
+                    idx_anchor[anc] = [i]
+                elif len(cur) < 6:
+                    cur.append(i)
+                else:
+                    cur.pop(0)
+                    cur.append(i)
+
+            for o in range(lim_o, 0, -1):
+                ctx = data[i - o:i]
+                tbl = local_tbls[o]
+                nd = tbl.get(ctx)
+                if nd is None:
+                    tbl[ctx] = [1, 1, {b: 1}, i]
+                else:
+                    if i - nd[3] > window:
+                        tbl[ctx] = [1, 1, {b: 1}, i]
+                    else:
+                        nd[3] = i
+                        sc = nd[2]
+                        c = sc.get(b)
+                        if c is None:
+                            sc[b] = 1
+                            nd[0] += 1
+                            nd[1] += 1
+                        else:
+                            sc[b] = c + 1
+                            nd[0] += 1
+                            break
+
+        return out, wm_len
+
+
 class AuraFepCorticalLanguageModel:
     """
-    Motor de Lenguaje Cortical Integrado en AURA v3 Genesis + FEP-MARCUS v3:
+    Motor de Lenguaje Cortical Integrado en AURA v3 Genesis (v4) + FEP-MARCUS v3:
       - Modo Línea Base (`enable_aura_v3_genesis=False`, FEP-MARCUS v3):
           5 expertos (HPYP-8, Skip-1, Word-4B, Shared-6, Dale-Neural 192D) con precisiones planas.
-      - Modo Completo (`enable_aura_v3_genesis=True`, AURA v3 Genesis + FEP-MARCUS v3):
-          8 vías predictivas causales fusionadas mediante Energía Libre Variacional de Friston
+      - Modo Completo (`enable_aura_v3_genesis=True`, AURA v3 Genesis v4 + FEP-MARCUS v3):
+          9 vías predictivas causales fusionadas mediante Energía Libre Variacional de Friston
           (Product-of-Experts dinámico ponderado por entropía `W[r,m] + K[r,m]*conf_m(t)` + BMA
-          híbrido en 4 regímenes morfogenéticos `[SHH, SHH-Wnt, Wnt-BMP, Deep-BMP]`, calibrado
-          exclusivamente sobre `train_cal` + OOF pre-actualización de `train` con 0% fuga):
+          híbrido en 6 regímenes `[SHH, SHH-Wnt, Wnt-BMP, Deep-BMP, WM-Mod 4..7, WM-Deep 8+]`,
+          calibrado estrictamente con partición anti-overfitting `train_cal_fit` / `train_cal_val`
+          + OOF pre-actualización de `train` con 0% fuga):
             1. Columna Cortical HPYP especialista (órdenes 0..14, Bayes Empírico `[SHH, Wnt, BMP]`)
             2. Corteza Compartida Cross-Domain HPYP (órdenes 0..14)
             3. Corteza Compartida Normalizada en Dígitos (órdenes 0..12, `0-9 -> '0'`)
@@ -4729,8 +5022,11 @@ class AuraFepCorticalLanguageModel:
             5. Corteza Léxica Cross-Domain Jerárquica 3 Niveles sin truncar + Lowercase
             6. Corteza Estructural Multi-Skip Cross-Domain (`Skip-1`, `Skip-1b`, `Skip-2`)
             7. Compleción Episódica Hipocampal CA3 de Largo Alcance (órdenes 8..64 sobre `train`)
-            8. 3 Columnas Neurales Corticales Mountcastle especializadas por dominio (L4 multi-escala
-               talamocortical 2/3/4/6B -> 256D -> 256D bajo Ley de Dale estricta `W^E, W^I >= 0`, 0 viol.)
+            8. 3 Columnas Neurales Corticales Mountcastle v3 especializadas por dominio (L4 12B +
+               7 hashes multi-escala 2/3/4/5/6/8B+skip con AdaGrad por fila -> Residual 384D -> 256D -> 256D
+               bajo Ley de Dale estricta `W^E, W^I >= 0`, 0 violaciones)
+            9. Memoria de Trabajo Prefrontal Causal WM-CA1 (ventana deslizante causal de 4,096 B,
+               100% read-only / 0 mutaciones de pesos / `max_diff_prefix == 0.0`, análogo a KV-cache 4K)
       - Soporta inferencia ciega de modalidad por Inferencia Bayesiana Causal q(k | b_{<t}),
         evaluación estrictamente congelada (0 mutaciones) y adaptación causal online efímera (Fast-Weights).
     """
@@ -4761,11 +5057,14 @@ class AuraFepCorticalLanguageModel:
             self.ca3_long_match: Optional[HippocampalCA3LongRangeMatch] = HippocampalCA3LongRangeMatch(
                 anchor_len=8, max_match=64
             )
+            self.prefrontal_wm: Optional[PrefrontalCausalWorkingMemory] = PrefrontalCausalWorkingMemory(
+                window=4096, max_order=10, anchor_len=5, max_match=64
+            )
             self.domain_neurals: Dict[str, DaleMountcastleNeuralByteColumn] = {
                 dom: DaleMountcastleNeuralByteColumn(
-                    ctx_len=8,
+                    ctx_len=12,
                     d_emb=16,
-                    d_hid=256,
+                    d_hid=384,
                     seed=seed + idx * 17,
                     enable_multiscale_l4=True,
                 )
@@ -4773,18 +5072,20 @@ class AuraFepCorticalLanguageModel:
             }
             self.neural_column = self.domain_neurals["markdown"]
 
-            # 4 regímenes morfogenéticos [SHH 0..2, SHH-Wnt 3..5, Wnt-BMP 6..9, Deep-BMP 10+] x 8 expertos:
-            # [Spec14, Shared14, DNorm12, CDNorm10, SharedWord3, SharedSkip, CA3, DaleNeuralV2]
+            # 6 regímenes [SHH 0..2, SHH-Wnt 3..5, Wnt-BMP 6..9, Deep-BMP 10+, WM-Mod 4..7, WM-Deep 8+] x 9 expertos:
+            # [Spec14, Shared14, DNorm12, CDNorm10, SharedWord3, SharedSkip, CA3, DaleNeuralV3, PrefrontalWM_4K]
             self.friston_W = np.array(
                 [
-                    [0.08, 0.14, 0.16, 0.22, 0.20, 0.08, 0.04, 0.08],
-                    [0.12, 0.14, 0.20, 0.16, 0.18, 0.08, 0.06, 0.06],
-                    [0.16, 0.16, 0.10, 0.14, 0.20, 0.08, 0.12, 0.04],
-                    [0.18, 0.14, 0.06, 0.06, 0.14, 0.06, 0.34, 0.02],
+                    [0.07, 0.12, 0.14, 0.18, 0.18, 0.07, 0.04, 0.10, 0.10],
+                    [0.10, 0.12, 0.16, 0.14, 0.16, 0.07, 0.05, 0.08, 0.12],
+                    [0.14, 0.14, 0.09, 0.11, 0.18, 0.07, 0.11, 0.06, 0.10],
+                    [0.16, 0.12, 0.06, 0.05, 0.12, 0.05, 0.30, 0.04, 0.10],
+                    [0.08, 0.08, 0.06, 0.06, 0.10, 0.04, 0.08, 0.06, 0.44],
+                    [0.05, 0.05, 0.03, 0.03, 0.06, 0.02, 0.08, 0.04, 0.64],
                 ],
                 dtype=np.float32,
             )
-            self.friston_K = np.zeros((4, 8), dtype=np.float32)
+            self.friston_K = np.zeros((6, 9), dtype=np.float32)
             self.friston_B = self.friston_W / np.maximum(self.friston_W.sum(axis=1, keepdims=True), np.float32(1e-6))
             self.regime_precisions = self.friston_W
             self.poe_alpha = 0.94
@@ -4802,6 +5103,7 @@ class AuraFepCorticalLanguageModel:
             self.shared_casedigit_norm = None
             self.shared_lex_skip = None
             self.ca3_long_match = None
+            self.prefrontal_wm = None
             self.domain_neurals = {}
             self.neural_column = DaleMountcastleNeuralByteColumn(
                 ctx_len=8, d_emb=16, d_hid=192, seed=seed, enable_multiscale_l4=False
@@ -4829,6 +5131,23 @@ class AuraFepCorticalLanguageModel:
         self.domain_neural_train_bufs: Dict[str, bytearray] = {d: bytearray() for d in self.DOMAINS}
         self.oof_cal_stacks: List[Tuple[List[np.ndarray], np.ndarray, np.ndarray]] = []
         self.last_neural_epoch_bpb = 8.0
+
+    @staticmethod
+    def _split_train_cal_buf(buf: bytes) -> Tuple[bytes, bytes]:
+        """Divide `train_cal` en `fit` (2/3, máx 4096B) y `val` disjunto (1/3, 2048B) anti-overfitting."""
+        n = len(buf)
+        if n < 128:
+            return buf, buf
+        split_idx = min(4096, (n * 2) // 3)
+        if n - split_idx < 64:
+            split_idx = n - 64
+        return buf[:split_idx], buf[split_idx:]
+
+    @staticmethod
+    def _compute_aura_v3_regimes(matched_o: np.ndarray, wm_ml: np.ndarray) -> np.ndarray:
+        """Mapea profundidad cortical (0..3) + fuerza de memoria de trabajo prefrontal (4..5) -> 6 regímenes."""
+        reg4 = np.where(matched_o <= 2, 0, np.where(matched_o <= 5, 1, np.where(matched_o <= 9, 2, 3)))
+        return np.where(wm_ml >= 8, 5, np.where(wm_ml >= 4, 4, reg4))
 
     def _total_dale_violations(self) -> int:
         if self.enable_aura_v3_genesis and self.domain_neurals:
@@ -4905,6 +5224,7 @@ class AuraFepCorticalLanguageModel:
             fp["shared_cdnorm"] = self.shared_casedigit_norm.state_fingerprint() if self.shared_casedigit_norm else None
             fp["shared_lex_skip"] = self.shared_lex_skip.state_fingerprint() if self.shared_lex_skip else None
             fp["ca3_long_match"] = self.ca3_long_match.state_fingerprint() if self.ca3_long_match else None
+            fp["prefrontal_wm"] = self.prefrontal_wm.state_fingerprint() if self.prefrontal_wm else None
             fp["domain_neurals"] = {
                 d: round(col.weight_fingerprint(), 6) for d, col in self.domain_neurals.items()
             }
@@ -4915,8 +5235,8 @@ class AuraFepCorticalLanguageModel:
         data: bytes,
         domain: str,
         enable_myelination: bool = True,
-    ) -> Tuple[List[np.ndarray], np.ndarray, np.ndarray]:
-        """Calcula los 8 expertos causales de AURA v3 Genesis (100% read-only, 0 lookahead)."""
+    ) -> Tuple[List[np.ndarray], np.ndarray, np.ndarray, np.ndarray]:
+        """Calcula los 9 expertos causales de AURA v3 Genesis v4 (100% read-only, 0 lookahead)."""
         spec = self.specialists[domain]
         my_thr = 0.965 if (enable_myelination and self.enable_aura_v3_genesis) else 0.0
         ph, _, _, mo_spec, mym = spec.predict_slab_256(data, self.base_prior, myelin_thresh=my_thr)
@@ -4929,6 +5249,7 @@ class AuraFepCorticalLanguageModel:
         assert self.shared_casedigit_norm is not None
         assert self.shared_lex_skip is not None
         assert self.ca3_long_match is not None
+        assert self.prefrontal_wm is not None
 
         pdn, _, _, _, _ = self.shared_digit_norm.predict_slab_256(
             data.translate(_DIGIT_NORM_TABLE), self.base_prior, myelin_thresh=0.0, skip_mask=skip_m
@@ -4939,13 +5260,15 @@ class AuraFepCorticalLanguageModel:
         psw, psk = self.shared_lex_skip.predict_word_skip_256(data, psh, skip_mask=skip_m)
         pca3 = self.ca3_long_match.predict_256(data, psh, skip_mask=skip_m)
         pn = self.domain_neurals[domain].predict_probs_256(data)
+        pwm, wm_ml = self.prefrontal_wm.predict_256(data, psh, skip_mask=skip_m)
         mo_max = np.maximum(mo_spec, mo_sh)
-        return [ph, psh, pdn, pcdn, psw, psk, pca3, pn], mo_max, mym
+        return [ph, psh, pdn, pcdn, psw, psk, pca3, pn, pwm], mo_max, wm_ml, mym
 
-    def _fuse_aura_v3_friston_4regime(
+    def _fuse_aura_v3_friston_6regime(
         self,
         experts: List[np.ndarray],
         matched_o: np.ndarray,
+        wm_ml: np.ndarray,
         myelin_mask: Optional[np.ndarray],
         W: Optional[np.ndarray] = None,
         K: Optional[np.ndarray] = None,
@@ -4953,7 +5276,7 @@ class AuraFepCorticalLanguageModel:
         alpha: Optional[float] = None,
     ) -> np.ndarray:
         """
-        Fusión Variacional de Friston en 4 regímenes morfogenéticos `[SHH, SHH-Wnt, Wnt-BMP, Deep-BMP]`:
+        Fusión Variacional de Friston en 6 regímenes `[SHH, SHH-Wnt, Wnt-BMP, Deep-BMP, WM-Mod, WM-Deep]`:
         combina Product-of-Experts con precisión dinámica guiada por entropía `W[r,m] + K[r,m]*conf_m(t)`
         y rescate convexo BMA, preservando exactitud en Delta^255 y atajo de mielinización saltatoria.
         """
@@ -4964,7 +5287,7 @@ class AuraFepCorticalLanguageModel:
         assert W_use is not None and K_use is not None and B_use is not None
 
         n = len(matched_o)
-        reg = np.where(matched_o <= 2, 0, np.where(matched_o <= 5, 1, np.where(matched_o <= 9, 2, 3)))
+        reg = self._compute_aura_v3_regimes(matched_o, wm_ml)
         logits = np.zeros((n, 256), dtype=np.float32)
         p_bma = np.zeros((n, 256), dtype=np.float32)
         eps = np.float32(1e-7)
@@ -4993,7 +5316,7 @@ class AuraFepCorticalLanguageModel:
     def _optimize_morphogens_on_train_cal(self, splitter: RepoTextCorpusSplitter) -> None:
         """
         Optimización Bayes Empírico de los parámetros morfogenéticos `[SHH, Wnt, BMP]` (d_o, th_o)
-        EXCLUSIVAMENTE sobre `train_cal` (0 bytes de held-out, sin reconstruir tablas).
+        EXCLUSIVAMENTE sobre `train_cal_fit` (0 bytes de held-out ni de `train_cal_val`).
         Evalúa exactamente la probabilidad escalar P(y_i | ctx_i) sobre cadenas pre-extraídas.
         """
         grid = (
@@ -5129,68 +5452,80 @@ class AuraFepCorticalLanguageModel:
                     best_pair = (ds, ths)
             col.d, col.th = best_pair
 
-        cal_all = [splitter.train_cal_buffers.get(d, b"") for d in self.DOMAINS]
-        _tune_col(self.shared_cortex, cal_all)
+        cal_fit_all = [self._split_train_cal_buf(splitter.train_cal_buffers.get(d, b""))[0] for d in self.DOMAINS]
+        _tune_col(self.shared_cortex, cal_fit_all)
         if self.shared_digit_norm is not None:
-            _tune_col(self.shared_digit_norm, cal_all, trans=_DIGIT_NORM_TABLE)
+            _tune_col(self.shared_digit_norm, cal_fit_all, trans=_DIGIT_NORM_TABLE)
         if self.shared_casedigit_norm is not None:
-            _tune_col(self.shared_casedigit_norm, cal_all, trans=_CASEDIGIT_NORM_TABLE)
-        for dom in self.DOMAINS:
-            _tune_col(self.specialists[dom], [splitter.train_cal_buffers.get(dom, b"")])
+            _tune_col(self.shared_casedigit_norm, cal_fit_all, trans=_CASEDIGIT_NORM_TABLE)
+        for idx, dom in enumerate(self.DOMAINS):
+            _tune_col(self.specialists[dom], [cal_fit_all[idx]])
 
     def _calibrate_aura_v3_friston_on_train_cal(
         self,
         splitter: RepoTextCorpusSplitter,
-        steps: int = 80,
+        steps: int = 75,
         cal_bytes_per_dom: int = 6144,
         include_oof: bool = False,
-    ) -> None:
+    ) -> float:
         """
-        Optimiza (W, K, B, alpha) de la fusión Friston de 4 regímenes minimizando Cross-Entropy
-        exacta (Energía Libre Variacional) EXCLUSIVAMENTE sobre `train_cal` (+ OOF in-train).
+        Optimiza (W, K, B, alpha) de la fusión Friston de 6 regímenes x 9 expertos minimizando
+        Cross-Entropy exacta EXCLUSIVAMENTE sobre `train_cal_fit` (+ OOF in-train) y seleccionando
+        `poe_alpha <= 0.98` exclusivamente sobre la porción disjunta `train_cal_val` (0% overfitting,
+        0 B de held-out). Retorna la NLL exacta en `train_cal_val`.
         """
-        cal_stacks: List[Tuple[List[np.ndarray], np.ndarray, np.ndarray]] = []
+        fit_stacks: List[Tuple[List[np.ndarray], np.ndarray, np.ndarray]] = []
+        val_stacks: List[Tuple[List[np.ndarray], np.ndarray, np.ndarray]] = []
         for dom in self.DOMAINS:
-            buf = splitter.train_cal_buffers.get(dom, b"")[:cal_bytes_per_dom]
-            if len(buf) < 64:
+            raw_buf = splitter.train_cal_buffers.get(dom, b"")[:cal_bytes_per_dom]
+            if len(raw_buf) < 64:
                 continue
-            exs, mo, _ = self._predict_aura_v3_experts(buf, domain=dom, enable_myelination=False)
-            y = np.frombuffer(buf, dtype=np.uint8).astype(np.int32)
-            cal_stacks.append((exs, mo, y))
-        if include_oof and self.oof_cal_stacks:
-            cal_stacks.extend(self.oof_cal_stacks)
-        if not cal_stacks:
-            return
+            fit_buf, val_buf = self._split_train_cal_buf(raw_buf)
+            if len(fit_buf) >= 64:
+                exs_f, mo_f, wm_f, _ = self._predict_aura_v3_experts(fit_buf, domain=dom, enable_myelination=False)
+                reg_f = self._compute_aura_v3_regimes(mo_f, wm_f)
+                y_f = np.frombuffer(fit_buf, dtype=np.uint8).astype(np.int32)
+                fit_stacks.append((exs_f, reg_f, y_f))
+            if len(val_buf) >= 64:
+                exs_v, mo_v, wm_v, _ = self._predict_aura_v3_experts(val_buf, domain=dom, enable_myelination=False)
+                reg_v = self._compute_aura_v3_regimes(mo_v, wm_v)
+                y_v = np.frombuffer(val_buf, dtype=np.uint8).astype(np.int32)
+                val_stacks.append((exs_v, reg_v, y_v))
 
-        M = len(cal_stacks[0][0])
-        R = 4
+        if include_oof and self.oof_cal_stacks:
+            fit_stacks.extend(self.oof_cal_stacks)
+        if not fit_stacks:
+            return float("inf")
+        if not val_stacks:
+            val_stacks = fit_stacks
+
+        M = len(fit_stacks[0][0])
+        R = 6
         W = np.full((R, M), 1.0 / M, dtype=np.float32)
         K = np.zeros((R, M), dtype=np.float32)
-
-        all_ps: List[List[np.ndarray]] = [[] for _ in range(M)]
-        all_mo: List[np.ndarray] = []
-        all_y: List[np.ndarray] = []
         eps = np.float32(1e-7)
-        for exs, mo, y in cal_stacks:
-            for m in range(M):
-                all_ps[m].append(np.maximum(exs[m].astype(np.float32, copy=False), eps))
-            all_mo.append(mo)
-            all_y.append(y)
+        inv_8ln2 = np.float32(1.0 / (8.0 * math.log(2.0)))
 
-        ps = [np.concatenate(all_ps[m], axis=0) for m in range(M)]
-        mo_cat = np.concatenate(all_mo, axis=0)
-        y_cat = np.concatenate(all_y, axis=0)
+        def _pack(stacks: List[Tuple[List[np.ndarray], np.ndarray, np.ndarray]]):
+            ps_l = [
+                np.concatenate([np.maximum(s[0][m].astype(np.float32, copy=False), eps) for s in stacks], axis=0)
+                for m in range(M)
+            ]
+            reg_l = np.concatenate([s[1] for s in stacks], axis=0)
+            y_l = np.concatenate([s[2] for s in stacks], axis=0)
+            lps_l = [np.log(p) for p in ps_l]
+            confs_l = [
+                np.clip(np.float32(1.0) + np.einsum("ij,ij->i", p, lp)[:, None] * inv_8ln2, 0.0, 1.0).astype(np.float32)
+                for p, lp in zip(ps_l, lps_l)
+            ]
+            return ps_l, lps_l, confs_l, reg_l, y_l
+
+        _ps_t, log_ps, confs, reg, y_cat = _pack(fit_stacks)
+        ps_v, lps_v, confs_v, reg_v, y_v = _pack(val_stacks)
+
         N = len(y_cat)
         ar = np.arange(N)
-        reg = np.where(mo_cat <= 2, 0, np.where(mo_cat <= 5, 1, np.where(mo_cat <= 9, 2, 3)))
         reg_idx = [np.flatnonzero(reg == r) for r in range(R)]
-
-        inv_8ln2 = np.float32(1.0 / (8.0 * math.log(2.0)))
-        log_ps = [np.log(p) for p in ps]
-        confs = [
-            np.clip(np.float32(1.0) + np.einsum("ij,ij->i", p, lp)[:, None] * inv_8ln2, 0.0, 1.0).astype(np.float32)
-            for p, lp in zip(ps, log_ps)
-        ]
         true_lps = [lp[ar, y_cat] for lp in log_ps]
 
         lr = np.float32(0.08)
@@ -5238,20 +5573,23 @@ class AuraFepCorticalLanguageModel:
         B = np.maximum(W + np.float32(0.5) * K, np.float32(1e-3))
         B /= B.sum(axis=1, keepdims=True)
 
-        logits.fill(0.0)
-        p_bma = np.zeros((N, 256), dtype=np.float32)
+        # Seleccionar poe_alpha <= 0.98 estrictamente en `train_cal_val` (garantiza >=2% masa BMA de seguridad)
+        Nv = len(y_v)
+        arv = np.arange(Nv)
+        lv = np.zeros((Nv, 256), dtype=np.float32)
+        pb = np.zeros((Nv, 256), dtype=np.float32)
         for m in range(M):
-            logits += (W[reg, m:m + 1] + K[reg, m:m + 1] * confs[m]) * log_ps[m]
-            p_bma += B[reg, m:m + 1] * ps[m]
-        logits -= logits.max(axis=1, keepdims=True)
-        np.exp(logits, out=logits)
-        p_poe = logits / np.maximum(logits.sum(axis=1, keepdims=True), np.float32(1e-9))
+            lv += (W[reg_v, m:m + 1] + K[reg_v, m:m + 1] * confs_v[m]) * lps_v[m]
+            pb += B[reg_v, m:m + 1] * ps_v[m]
+        lv -= lv.max(axis=1, keepdims=True)
+        np.exp(lv, out=lv)
+        pp = lv / np.maximum(lv.sum(axis=1, keepdims=True), np.float32(1e-9))
 
-        p_poe_y = p_poe[ar, y_cat].astype(np.float64)
-        p_bma_y = p_bma[ar, y_cat].astype(np.float64)
+        p_poe_y = pp[arv, y_v].astype(np.float64)
+        p_bma_y = pb[arv, y_v].astype(np.float64)
         best_a = 0.94
         best_nll = float("inf")
-        for cand_a in (1.0, 0.97, 0.94, 0.90, 0.85, 0.80, 0.72):
+        for cand_a in (0.98, 0.96, 0.94, 0.90, 0.85, 0.80):
             nll = float(-np.mean(np.log(np.maximum(cand_a * p_poe_y + (1.0 - cand_a) * p_bma_y, 1e-12))))
             if nll < best_nll:
                 best_nll = nll
@@ -5262,6 +5600,7 @@ class AuraFepCorticalLanguageModel:
         self.friston_B = B
         self.regime_precisions = W
         self.poe_alpha = float(best_a)
+        return float(best_nll)
 
     def train_cycle_shard(
         self,
@@ -5295,9 +5634,12 @@ class AuraFepCorticalLanguageModel:
                             continue
                         oof_buf = b"\n\n".join(docs_peek)[:1024]
                         if len(oof_buf) >= 256:
-                            exs_o, mo_o, _ = self._predict_aura_v3_experts(oof_buf, domain=dom, enable_myelination=False)
+                            exs_o, mo_o, wm_o, _ = self._predict_aura_v3_experts(
+                                oof_buf, domain=dom, enable_myelination=False
+                            )
+                            reg_o = self._compute_aura_v3_regimes(mo_o, wm_o)
                             y_o = np.frombuffer(oof_buf, dtype=np.uint8).astype(np.int32)
-                            self.oof_cal_stacks.append((exs_o, mo_o, y_o))
+                            self.oof_cal_stacks.append((exs_o, reg_o, y_o))
 
                 for dom in self.DOMAINS:
                     docs = splitter.train_shards[dom][shard_idx]
@@ -5314,7 +5656,7 @@ class AuraFepCorticalLanguageModel:
                                 self.shared_lex_skip.fit_bytes(doc)
                             if self.ca3_long_match is not None:
                                 self.ca3_long_match.fit_bytes(doc)
-                            if len(self.domain_neural_train_bufs[dom]) < 2_200_000:
+                            if len(self.domain_neural_train_bufs[dom]) < 2_600_000:
                                 self.domain_neural_train_bufs[dom].extend(doc)
                                 self.domain_neural_train_bufs[dom].append(10)
                         else:
@@ -5334,7 +5676,7 @@ class AuraFepCorticalLanguageModel:
             if self.enable_aura_v3_genesis and self.domain_neurals:
                 tot_c = max(n_shards, total_cycles or n_shards)
                 progress = min(1.0, (self.cycles_trained - 1) / max(1, tot_c))
-                lr_cycle = 1.5e-3 + 4.5e-3 * 0.5 * (1.0 + math.cos(math.pi * progress))
+                lr_cycle = 1.2e-3 + 3.8e-3 * 0.5 * (1.0 + math.cos(math.pi * progress))
                 n_samp = int(neural_samples * (1.25 if is_consolidation else 1.0))
                 dom_bpbs = []
                 for dom in self.DOMAINS:
@@ -5351,17 +5693,17 @@ class AuraFepCorticalLanguageModel:
                     is_final_c = (total_cycles is not None and self.cycles_trained >= total_cycles)
                     if self.cycles_trained == 4:
                         self._calibrate_aura_v3_friston_on_train_cal(
-                            splitter, steps=35, cal_bytes_per_dom=2048, include_oof=False
+                            splitter, steps=45, cal_bytes_per_dom=6144, include_oof=False
                         )
                     elif self.cycles_trained == n_shards and not (total_cycles is not None and total_cycles > n_shards):
                         self._optimize_morphogens_on_train_cal(splitter)
                         self._calibrate_aura_v3_friston_on_train_cal(
-                            splitter, steps=60, cal_bytes_per_dom=4096, include_oof=True
+                            splitter, steps=75, cal_bytes_per_dom=6144, include_oof=True
                         )
                     elif is_final_c:
                         self._optimize_morphogens_on_train_cal(splitter)
                         self._calibrate_aura_v3_friston_on_train_cal(
-                            splitter, steps=60, cal_bytes_per_dom=4096, include_oof=True
+                            splitter, steps=75, cal_bytes_per_dom=6144, include_oof=True
                         )
             else:
                 lr_cycle = max(1.5e-3, 4.5e-3 * (0.88 ** max(0, self.cycles_trained - 1)))
@@ -5441,7 +5783,7 @@ class AuraFepCorticalLanguageModel:
         self.swr_pruning_events += 1
         if self.enable_aura_v3_genesis and self.domain_neurals:
             for col in self.domain_neurals.values():
-                col.microglia_prune(threshold=0.012)
+                col.microglia_prune(threshold=0.006)
             neural_st = self._aggregate_neural_synapse_stats()
             pruned_branches = 0
             for dom in self.DOMAINS:
@@ -5477,11 +5819,12 @@ class AuraFepCorticalLanguageModel:
         Retorna `(p_final (N,256), p_neural (N,256), myelin_mask (N,))` estrictamente causal y read-only.
         """
         if self.enable_aura_v3_genesis:
-            experts, mo_max, mym = self._predict_aura_v3_experts(
+            experts, mo_max, wm_ml, mym = self._predict_aura_v3_experts(
                 data, domain=domain, enable_myelination=enable_myelination
             )
-            p_final = self._fuse_aura_v3_friston_4regime(experts, mo_max, mym)
-            return p_final, experts[-1], mym
+            p_final = self._fuse_aura_v3_friston_6regime(experts, mo_max, wm_ml, mym)
+            # experts[7] = DaleNeuralV3 puro (experts[8] = PrefrontalCausalWorkingMemory WM-CA1)
+            return p_final, experts[7], mym
 
         spec = self.specialists[domain]
         ph, ps, pw, mo, mym = spec.predict_slab_256(data, self.base_prior, myelin_thresh=0.0)
@@ -5549,11 +5892,12 @@ class AuraFepCorticalLanguageModel:
             n = len(buf)
             dom_probs = {}
             if self.enable_aura_v3_genesis:
-                # Reutilizar los 5 expertos compartidos (independientes de dominio) una sola vez por flujo
+                # Reutilizar los 6 expertos independientes de dominio una sola vez por flujo
                 assert self.shared_digit_norm is not None
                 assert self.shared_casedigit_norm is not None
                 assert self.shared_lex_skip is not None
                 assert self.ca3_long_match is not None
+                assert self.prefrontal_wm is not None
                 psh, _, _, mo_sh, _ = self.shared_cortex.predict_slab_256(buf, self.base_prior, myelin_thresh=0.0)
                 pdn, _, _, _, _ = self.shared_digit_norm.predict_slab_256(
                     buf.translate(_DIGIT_NORM_TABLE), self.base_prior, myelin_thresh=0.0
@@ -5563,14 +5907,15 @@ class AuraFepCorticalLanguageModel:
                 )
                 psw, psk = self.shared_lex_skip.predict_word_skip_256(buf, psh)
                 pca3 = self.ca3_long_match.predict_256(buf, psh)
+                pwm, wm_ml = self.prefrontal_wm.predict_256(buf, psh)
                 for d in self.DOMAINS:
                     ph, _, _, mo_sp, mym = self.specialists[d].predict_slab_256(
                         buf, self.base_prior, myelin_thresh=0.965
                     )
                     pn = self.domain_neurals[d].predict_probs_256(buf)
                     mo_max = np.maximum(mo_sp, mo_sh)
-                    dom_probs[d] = self._fuse_aura_v3_friston_4regime(
-                        [ph, psh, pdn, pcdn, psw, psk, pca3, pn], mo_max, mym
+                    dom_probs[d] = self._fuse_aura_v3_friston_6regime(
+                        [ph, psh, pdn, pcdn, psw, psk, pca3, pn, pwm], mo_max, wm_ml, mym
                     )
             else:
                 for d in self.DOMAINS:
@@ -5715,8 +6060,9 @@ class AuraFepCorticalLanguageModel:
         """Genera texto real byte a byte muestreando la distribución exacta P(b_t | b_{<t})."""
         rng = np.random.default_rng(seed ^ 0x6E17A7E)
         buf = bytearray(prompt.encode("utf-8"))
+        win_len = 128 if self.enable_aura_v3_genesis else 24
         for _ in range(n_bytes):
-            window = bytes(buf[-24:])
+            window = bytes(buf[-win_len:])
             pf, _, _ = self.predict_domain_probs_256(window + b" ", domain=domain, enable_myelination=False)
             probs = pf[-1].astype(np.float64)
             logp = np.log(np.maximum(probs, 1e-12)) / max(0.15, float(temperature))
@@ -5867,16 +6213,22 @@ class AuraFepCorticalLanguageModel:
         result["suite_eval_seconds"] = round(time.perf_counter() - t0, 2)
         return result
 
-    def _eval_train_cal_nll(self, splitter: RepoTextCorpusSplitter, cal_bytes_per_dom: int = 4096) -> float:
-        """Evalúa Cross-Entropy (nats) exclusivamente sobre `train_cal` (0 B held-out)."""
+    def _eval_train_cal_nll(self, splitter: RepoTextCorpusSplitter, cal_bytes_per_dom: int = 6144) -> float:
+        """
+        Evalúa Cross-Entropy (nats) exclusivamente sobre la porción disjunta `train_cal_val`
+        (NUNCA sobre `train_cal_fit` ni sobre held-out -> salvaguarda real anti-overfitting).
+        """
         tot_n = 0.0
         tot_b = 0
         for dom in self.DOMAINS:
-            buf = splitter.train_cal_buffers.get(dom, b"")[:cal_bytes_per_dom]
-            if len(buf) < 64:
+            raw_buf = splitter.train_cal_buffers.get(dom, b"")[:cal_bytes_per_dom]
+            if len(raw_buf) < 64:
                 continue
-            p_final, _, _ = self.predict_domain_probs_256(buf, domain=dom, enable_myelination=False)
-            y = np.frombuffer(buf, dtype=np.uint8).astype(np.int32)
+            _, val_buf = self._split_train_cal_buf(raw_buf)
+            if len(val_buf) < 64:
+                continue
+            p_final, _, _ = self.predict_domain_probs_256(val_buf, domain=dom, enable_myelination=False)
+            y = np.frombuffer(val_buf, dtype=np.uint8).astype(np.int32)
             py = np.maximum(p_final[np.arange(len(y)), y].astype(np.float64), 1e-12)
             tot_n += float(-np.sum(np.log(py)))
             tot_b += len(y)
@@ -5890,13 +6242,13 @@ class AuraFepCorticalLanguageModel:
         recalibrate_friston: bool = False,
     ) -> Dict[str, Any]:
         """
-        Consolidación infinita impulsada por llenado de buffer (estrictamente sobre bytes `train`,
+        Consolidación infinita v4 impulsada por llenado de buffer (estrictamente sobre bytes `train`,
         0% fuga held-out, sin duplicar conteos HPYP):
-          - Refina todas las columnas neurales DaleMountcastle con LR coseno con reinicios suaves
-            mezclando el lote recién vaciado del buffer con replay acotado de `train`.
-          - Ejecuta poda microglial respetando Ley de Dale estricta (0 violaciones).
-          - Si `recalibrate_friston=True`, recalibra `(W, K, B, alpha)` sobre `train_cal` con
-            salvaguarda monótona (solo acepta si reduce NLL en `train_cal`).
+          - Refina todas las columnas neurales DaleMountcastle v3 (AdaGrad por fila + 2 capas residuales)
+            mezclando el lote recién vaciado del buffer con replay COMPLETO sin truncar de `train`.
+          - Poda microglial periódica suave (`threshold=0.004` cada 4 ciclos) respetando Ley de Dale (0 viol.).
+          - Si `recalibrate_friston=True`, recalibra `(W, K, B, alpha)` sobre `train_cal_fit` y SOLO acepta
+            si mejora estrictamente NLL en la partición disjunta `train_cal_val` (0 overfitting).
         """
         t0 = time.perf_counter()
         gc_was = gc.isenabled()
@@ -5905,12 +6257,12 @@ class AuraFepCorticalLanguageModel:
         try:
             self.cycles_trained += 1
             buf_bytes_total = sum(len(v) for v in domain_byte_chunks.values())
-            # Ciclo coseno suave con reinicio cálido cada 8 flushes y decaimiento gradual acotado
+            # Ciclo coseno suave acotado con reinicio cálido cada 8 flushes y decaimiento gradual
             super_cycle = max(0, (self.cycles_trained - 1) // 8)
             phase_in_cycle = ((self.cycles_trained - 1) % 8) / 8.0
-            decay = max(0.35, 0.90 ** super_cycle)
-            lr_min = 4.0e-4 * decay
-            lr_max = 2.2e-3 * decay
+            decay = max(0.30, 0.88 ** super_cycle)
+            lr_min = 3.5e-4 * decay
+            lr_max = 1.6e-3 * decay
             lr_cycle = lr_min + (lr_max - lr_min) * 0.5 * (1.0 + math.cos(math.pi * phase_in_cycle))
 
             if self.enable_aura_v3_genesis and self.domain_neurals:
@@ -5918,11 +6270,10 @@ class AuraFepCorticalLanguageModel:
                 for dom in self.DOMAINS:
                     fresh = domain_byte_chunks.get(dom, b"")
                     replay = bytes(self.domain_neural_train_bufs.get(dom, b""))
-                    # Mezclar 50/50 lote fresco del buffer + replay de train sin crecer RAM
+                    # Mezclar lote fresco del buffer + replay COMPLETO de `train` (sin truncar Rust 2.08 MB!)
                     if fresh and replay:
-                        # Repetir fresh hasta ~256 KiB para balancear contra replay si fresh es pequeño
-                        rep_k = max(1, min(4, (262144 // max(1, len(fresh)))))
-                        train_blob = (fresh * rep_k) + replay[:1_048_576]
+                        rep_k = max(1, min(3, (262144 // max(1, len(fresh)))))
+                        train_blob = (fresh * rep_k) + replay
                     else:
                         train_blob = fresh or replay
                     if len(train_blob) > 32:
@@ -5933,10 +6284,11 @@ class AuraFepCorticalLanguageModel:
                 neural_bpb = float(np.mean(dom_bpbs)) if dom_bpbs else self.last_neural_epoch_bpb
                 self.last_neural_epoch_bpb = neural_bpb
 
-                # Poda microglial suave que mantiene 0 violaciones Dale
-                for col in self.domain_neurals.values():
-                    col.microglia_prune(threshold=0.010)
-                self.swr_pruning_events += 1
+                # Poda microglial periódica y suave (cada 4 consolidaciones) para no amputar pesos finos
+                if self.cycles_trained % 4 == 0:
+                    for col in self.domain_neurals.values():
+                        col.microglia_prune(threshold=0.004)
+                    self.swr_pruning_events += 1
 
                 friston_updated = False
                 if recalibrate_friston and self.friston_W is not None:
@@ -5944,12 +6296,12 @@ class AuraFepCorticalLanguageModel:
                     old_K = self.friston_K.copy() if self.friston_K is not None else None
                     old_B = self.friston_B.copy() if self.friston_B is not None else None
                     old_a = self.poe_alpha
-                    old_nll = self._eval_train_cal_nll(splitter, cal_bytes_per_dom=4096)
+                    old_val_nll = self._eval_train_cal_nll(splitter, cal_bytes_per_dom=6144)
                     self._calibrate_aura_v3_friston_on_train_cal(
-                        splitter, steps=45, cal_bytes_per_dom=4096, include_oof=bool(self.oof_cal_stacks)
+                        splitter, steps=60, cal_bytes_per_dom=6144, include_oof=bool(self.oof_cal_stacks)
                     )
-                    new_nll = self._eval_train_cal_nll(splitter, cal_bytes_per_dom=4096)
-                    if new_nll <= old_nll + 1e-6:
+                    new_val_nll = self._eval_train_cal_nll(splitter, cal_bytes_per_dom=6144)
+                    if new_val_nll < old_val_nll - 1e-5:
                         friston_updated = True
                     else:
                         self.friston_W = old_W
@@ -5990,7 +6342,7 @@ class AuraFepCorticalLanguageModel:
     ) -> Dict[str, Any]:
         """
         Guarda atómicamente TODO el estado aprendido del modelo de lenguaje:
-          - Pesos Dale + estados Adam de todas las columnas neurales Mountcastle (.npz)
+          - Pesos Dale + estados Adam + AdaGrad L4 de todas las columnas neurales Mountcastle (.npz)
           - Precisiones dinámicas de Friston (W, K, B, poe_alpha) y prior base
           - Curvas morfogenéticas [SHH, Wnt, BMP] (d, th) de todas las columnas corticales
           - Progreso de shards ingeridos, ciclos entrenados y auditoría Dale (0 violaciones)
@@ -6045,7 +6397,12 @@ class AuraFepCorticalLanguageModel:
 
         dale_v = self._total_dale_violations()
         meta: Dict[str, Any] = {
-            "format_version": "aura_v3_lm_checkpoint_v1",
+            "format_version": "aura_v3_lm_checkpoint_v2",
+            "architecture_version": (
+                "aura_v4_9exp_6reg_wm4k_daleneuralv3"
+                if self.enable_aura_v3_genesis
+                else "fep_marcus_v3_baseline_5exp"
+            ),
             "tag": tag,
             "timestamp": datetime.now().isoformat(),
             "enable_aura_v3_genesis": self.enable_aura_v3_genesis,
@@ -6089,7 +6446,7 @@ class AuraFepCorticalLanguageModel:
         """
         Restaura atómicamente el estado aprendido del LM (.npz + .json) y rehidrata de forma
         determinista únicamente los `ingested_shards` de `train` cuando se proporciona `splitter`,
-        preservando los pesos Dale, momentos Adam, parámetros de Friston y curvas morfogenéticas.
+        preservando los pesos Dale, momentos Adam, AdaGrad L4, parámetros Friston y morfógenos.
         """
         prefix_file = "best_" if tag == "best" else ""
         npz_path = os.path.join(checkpoint_dir, f"{prefix_file}aura_v3_lm_learned_state.npz")
@@ -6110,16 +6467,28 @@ class AuraFepCorticalLanguageModel:
                         self.base_prior = bp.copy()
 
                 if self.enable_aura_v3_genesis and self.domain_neurals:
+                    if not ("friston_W" in arrays and "friston_K" in arrays and "friston_B" in arrays):
+                        return None
+                    fw = np.asarray(arrays["friston_W"], dtype=np.float32)
+                    fk = np.asarray(arrays["friston_K"], dtype=np.float32)
+                    fb = np.asarray(arrays["friston_B"], dtype=np.float32)
+                    if (
+                        self.friston_W is None
+                        or fw.shape != self.friston_W.shape
+                        or fk.shape != self.friston_K.shape
+                        or fb.shape != self.friston_B.shape
+                        or not (np.all(np.isfinite(fw)) and np.all(np.isfinite(fk)) and np.all(np.isfinite(fb)))
+                    ):
+                        return None
                     nmeta = meta.get("neural_columns", {})
                     for dom, col in self.domain_neurals.items():
                         ok = col.load_state_arrays(arrays, nmeta.get(dom, {}), f"dom_{dom}")
                         if not ok:
                             return None
-                    if "friston_W" in arrays and "friston_K" in arrays and "friston_B" in arrays:
-                        self.friston_W = np.asarray(arrays["friston_W"], dtype=np.float32).copy()
-                        self.friston_K = np.asarray(arrays["friston_K"], dtype=np.float32).copy()
-                        self.friston_B = np.asarray(arrays["friston_B"], dtype=np.float32).copy()
-                        self.regime_precisions = self.friston_W
+                    self.friston_W = fw.copy()
+                    self.friston_K = fk.copy()
+                    self.friston_B = fb.copy()
+                    self.regime_precisions = self.friston_W
                 else:
                     nmeta = meta.get("neural_columns", {})
                     ok = self.neural_column.load_state_arrays(arrays, nmeta.get("shared", {}), "shared_neural")
@@ -6158,7 +6527,7 @@ class AuraFepCorticalLanguageModel:
                                         self.shared_lex_skip.fit_bytes(doc)
                                     if self.ca3_long_match is not None:
                                         self.ca3_long_match.fit_bytes(doc)
-                                    if len(self.domain_neural_train_bufs[dom]) < 2_200_000:
+                                    if len(self.domain_neural_train_bufs[dom]) < 2_600_000:
                                         self.domain_neural_train_bufs[dom].extend(doc)
                                         self.domain_neural_train_bufs[dom].append(10)
                                 else:

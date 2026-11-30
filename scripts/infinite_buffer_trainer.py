@@ -7,14 +7,15 @@ Cada vez que el buffer acotado (`BoundedLearningBuffer`: episodios cognitivos + 
 sin fuga held-out) se llena al 100%, el arnés ejecuta automáticamente:
   1. Drenado del buffer en RAM (mantiene memoria estrictamente acotada en ejecución infinita).
   2. Consolidación cognitiva (SWR + homeostasis SVD + poda microglial bajo Ley de Dale estricta)
-     y consolidación de lenguaje (ingesta de shards `train` 0..7 y luego consolidación infinita
-     con LR coseno con reinicios cálidos + recalibración monótona de Friston sobre `train_cal`).
+     y consolidación de lenguaje v4 (ingesta de shards `train` 0..7 y luego consolidación infinita
+     con DaleNeuralV3 AdaGrad + replay completo sin truncar + recalibración Friston 6x9 protegida
+     por partición disjunta `train_cal_fit / train_cal_val`).
   3. Guardado atómico a disco de TODO lo aprendido:
        - `data/checkpoints/weights_marcus_fep_7b.bin` (1,048,576 sinapsis cognitivas Dale)
        - `data/checkpoints/hopfield_bank_v2.bin` (prototipos Hopfield)
        - `data/checkpoints/world_state_fep_v2.json` (WorldState, metacognición, orquestador y cursores)
-       - `data/checkpoints/aura_v3_lm_learned_state.npz` + `aura_v3_lm_meta.json` (804,864 sinapsis LM
-         Dale + momentos Adam + precisiones Friston W/K/B/alpha + curvas morfogenéticas)
+       - `data/checkpoints/aura_v3_lm_learned_state.npz` + `aura_v3_lm_meta.json` (1,978,368 sinapsis LM
+         Dale v3 + Adam + AdaGrad L4 + precisiones Friston 6x9 W/K/B/alpha + curvas morfogenéticas)
        - Instantáneas `best_*` cada vez que se mejora el mejor BPB held-out congelado
        - Recibo criptográfico SHA-256 en `data/stream_buffer/buffer_flush_ledger.jsonl`
   4. Auditoría periódica 100% congelada (Artificial Analysis 300 preguntas + Held-Out BPB/BPC/CE/PPL

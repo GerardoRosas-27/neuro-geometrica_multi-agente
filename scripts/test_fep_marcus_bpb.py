@@ -80,8 +80,11 @@ def test_strict_causality_no_lookahead() -> None:
         b"## Arquitectura AURA v3 Genesis + FEP-MARCUS v3 (1.7021 BPB)\n"
         b"La energia libre variacional F(q, o) acota la sorpresa -ln p(o).\n"
     ) * 20
-    seq_a = b"## Arquitectura AURA v3 Genesis mide BPB y PPL en texto real 1.70."
-    cut = 30
+    seq_a = (
+        b"## Arquitectura AURA v3 Genesis mide BPB y PPL en texto real 1.70.\n"
+        b"## Arquitectura AURA v3 Genesis mide BPB y PPL con WM-CA1 causal!\n"
+    )
+    cut = 92
     seq_b = seq_a[:cut] + (b"Z" * (len(seq_a) - cut))
     assert len(seq_a) == len(seq_b)
 
@@ -95,6 +98,8 @@ def test_strict_causality_no_lookahead() -> None:
             assert lm.shared_casedigit_norm is not None
             assert lm.shared_lex_skip is not None
             assert lm.ca3_long_match is not None
+            assert lm.prefrontal_wm is not None
+            assert lm.friston_W is not None and lm.friston_W.shape == (6, 9)
             lm.shared_digit_norm.fit_bytes(train_toy)
             lm.shared_casedigit_norm.fit_bytes(train_toy)
             lm.shared_lex_skip.fit_bytes(train_toy)
@@ -113,7 +118,7 @@ def test_strict_causality_no_lookahead() -> None:
         max_norm = float(np.max(np.abs(pa.sum(axis=1) - 1.0)))
         assert max_norm < 1e-5, f"Error de normalización excesivo (genesis={genesis_flag}): {max_norm}"
         assert lm._total_dale_violations() == 0
-    print("[PASS] test_strict_causality_no_lookahead (Arm 1 & Arm 2 8-expert)")
+    print("[PASS] test_strict_causality_no_lookahead (Arm 1 & Arm 2 v4 9-expert + WM-CA1)")
 
 
 def test_anti_leakage_splitter_and_frozen_eval() -> None:
@@ -259,6 +264,7 @@ def test_infinite_buffer_fill_save_and_resume() -> None:
             recalibrate_friston=True,
         )
         assert cons_st["dale_violations"] == 0
+        assert lm1.poe_alpha <= 0.98, f"poe_alpha excedió límite anti-overfit 0.98: {lm1.poe_alpha}"
         lm_rcpt = lm1.save_learned_state(ckpt_dir, tag="latest", extra_meta={"buffer_flushes_completed": 2})
         assert lm_rcpt["dale_violations"] == 0 and lm_rcpt["npz_size_bytes"] > 100_000
 
@@ -275,6 +281,7 @@ def test_infinite_buffer_fill_save_and_resume() -> None:
         assert restored is not None
         assert lm2.cycles_trained == lm1.cycles_trained
         assert lm2.ingested_shards == lm1.ingested_shards
+        assert lm2.friston_W is not None and lm2.friston_W.shape == (6, 9)
         assert lm2._total_dale_violations() == 0
         p2, _, _ = lm2.predict_domain_probs_256(sample_ho, domain="markdown", enable_myelination=True)
         max_diff = float(np.max(np.abs(p1 - p2)))
