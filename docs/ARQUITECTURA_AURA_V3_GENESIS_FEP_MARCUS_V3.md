@@ -178,21 +178,19 @@ En investigación de IA es demasiado frecuente construir arquitecturas bio-inspi
 | **#4–#5** | **`METAFE-3S` / `METAFE-v2`** | `3.7356 [3.7194, 3.7515]` | `6.0743` / `6.1079` | `128.0 KB` | `100.0%` |
 | **#6–#7** | **`CONSTELACIÓN v4` / `ATLAS-FW`** | `3.8568` / `3.8395` | `6.0373` / `7.0170` | `128.0 KB` | `100.0%` |
 
-### 5.4 Medición Real de BPB, BPC, Cross-Entropy Loss (nats) y Perplejidad (PPL) en Held-Out Sin Fuga (`exp/aura-v3-fep-marcus-bpb`)
+### 5.4 Medición Real de BPB, BPC, Cross-Entropy Loss (nats) y Perplejidad (PPL) en Held-Out Sin Fuga — Evolución `v3 → v4` (Integrada en `main`)
 
-Integrada en [`scripts/fep_marcus_core.py`](../scripts/fep_marcus_core.py) (`AuraFepCorticalLanguageModel`, `DaleMountcastleNeuralByteColumn` con L4 multi-escala, `SharedLexicalSkipCortex`, `HippocampalCA3LongRangeMatch` y `RepoTextCorpusSplitter`) y [`scripts/marcus_fep_multiagent_infinite_loop.py`](../scripts/marcus_fep_multiagent_infinite_loop.py) manteniendo `aura-engine/crates/*.rs` intactos (`AUDIT-v3 PASS`, `SHA-256 = cc90b95f...171`). Partición estricta e inmutable sin fuga sobre texto real del repositorio (`310` archivos train `SHA=193c02657090c929` / `65` archivos held-out no vistos `SHA=cc55156e263c4dee`, `0` archivos/hashes/bloques `128 B` cross-domain compartidos, `0` solapamiento `64 B` con `eval_md`/`shift_rust`, evaluación 100% congelada):
+Integrada directamente en `main` en [`scripts/fep_marcus_core.py`](../scripts/fep_marcus_core.py) (`AuraFepCorticalLanguageModel`, `DaleMountcastleNeuralByteColumn` v3 residual con AdaGrad por fila, `SharedLexicalSkipCortex`, `HippocampalCA3LongRangeMatch`, `PrefrontalCausalWorkingMemory` `WM-CA1 4K`, `BoundedLearningBuffer` y `RepoTextCorpusSplitter`), [`scripts/infinite_buffer_trainer.py`](../scripts/infinite_buffer_trainer.py) y [`scripts/marcus_fep_multiagent_infinite_loop.py`](../scripts/marcus_fep_multiagent_infinite_loop.py) manteniendo `aura-engine/crates/*.rs` intactos (`AUDIT-v3 PASS`, `SHA-256 = cc90b95f...171`). Partición estricta e inmutable sin fuga sobre texto real del repositorio (`310` archivos train `SHA=193c02657090c929` / `65` archivos held-out no vistos `SHA=cc55156e263c4dee`, `0` archivos/hashes/bloques `128 B` compartidos, `0` solapamiento `64 B` con `eval_md`/`shift_rust`, evaluación 100% congelada):
 
-| Evaluación Held-Out (100% Congelada, `seed = 42`, Corpus Inmutable) | `FEP-MARCUS v3` (Brazo 1, 5 exp., `8` cic.) | `AURA v3 Genesis + FEP-MARCUS v3` (Brazo 2 v3, 8 exp., `10` cic.) | Ventaja Brazo 2 v3 / vs `main@120e1e8` |
-|---|:---:|:---:|:---:|
-| **Ciclo 0 Prenatal (`0 B` del repo)** | `8.0013 BPB` (`PPL 256.24`) | **`6.0904 BPB` (`PPL 68.14`)** | **`-1.9110 BPB`** in-utero sin fuga |
-| **Held-Out Estándar (`49,089 B`, `48,512 chars`)** | `1.7652 BPB` / `1.7862 BPC` / `PPL_b 3.3992` | **`1.5450 BPB` / `1.5633 BPC` / `1.0709 nats` / `PPL_b 2.9180` / `PPL_c 2.9554`** | **`-0.2202 BPB` vs B1** (`-0.2039` @ c8) / **`-2.1943` vs `main`** |
-| **Enrutamiento Bayesiano Ciego (`24,576 B`, `0` etiquetas)** | `1.6640 BPB` (`PPL_b 3.1689`, Lock `100%`) | **`1.5201 BPB` / `1.5389 BPC` / `1.0537 nats` / `PPL_b 2.8681` (Lock `100%`)** | **`-0.1439 BPB` vs B1** (supera etiquetas de extensión) |
-| **Full Confirm Held-Out (`164,629 B`, `162,829 chars`)** | `1.7966 BPB` / `1.8165 BPC` / `PPL_c 3.5222` (**FAIL**) | **`1.6027 BPB` / `1.6204 BPC` / `1.1109 nats` / `PPL_b 3.0370` / `PPL_c 3.0746`** (**PASS**) | **`-0.1939 BPB` vs B1** (`10.15×` más que v1, `3/3` mod., `ECE 0.0185`) |
-| **Solo Componente Neural Dale (Full Confirm)** | `3.8823 BPB` (`152K` sinapsis, `0` viol.) | **`3.0056 BPB` (`PPL_b 8.0310`, `805K` sinapsis Dale, `0` viol.)** | **`-0.8767 BPB` vs B1** / **`-0.7337` vs `3.7393`** |
-| **Canónico `aura-engine` `eval_md` (`6,144 B`)** | `1.8005 BPB` (`PPL_b 3.4835`) | **`1.6524 BPB` (`PPL_b 3.1436`, Top-1 `70.4%`)** | **`-0.1481 BPB` vs B1** / **`-2.0869` vs `main`** (`4.25×` PPL) |
-| **Canónico `shift_rust` (`6,144 B`, Congelado / Online)** | `2.0921` / `1.6560 BPB` | **`1.9218`** / **`1.5787 BPB`** (`PPL 2.99`, Top-1 `74.0%`) | **`-0.1704`** / **`-0.0773 BPB` vs B1** |
+| Evaluación Held-Out (100% Congelada, `seed = 42`, Corpus Inmutable) | `FEP-MARCUS v3` (Arm 1, 5 exp.) | `AURA v3` (Arm 2 v3, 8 exp.) | **`AURA v4` (Arm 2 v4, 9 exp. + `WM-CA1 4K`, `Flush #36/#40`)** | Ventaja v4 vs Arm 1 / vs `main@120e1e8` |
+|---|:---:|:---:|:---:|:---:|
+| **Held-Out Estándar (`49,089 B`, `48,512 chars`)** | `1.7652 BPB` / `PPL_b 3.3992` | `1.5450 BPB` / `PPL_b 2.9180` | **`1.467433 BPB` / `1.4849 BPC` / `1.0171 nats` / `PPL_b 2.7653` / `Top-1 73.87%`** | **`-0.2978 BPB` vs Arm 1** / **`-2.2719` vs `3.7393`** |
+| **Enrutamiento Bayesiano Ciego (`24,576 B`, `0` etiquetas)** | `1.6640 BPB` (Lock `100%`) | `1.5201 BPB` (Lock `100%`) | **`1.468013 BPB` / `PPL_b 2.7664` (Lock `100.0%`)** | **`-0.1960 BPB` vs Arm 1** |
+| **Solo Componente Neural Dale (`0` violaciones)** | `4.1223 BPB` (`152K` sinapsis) | `3.2639 BPB` (`805K` sinapsis) | **`2.772421 BPB` (`1,978,368` sinapsis Dale, `55.73%` podadas, `0` viol.)** | **`-1.3499 BPB` vs Arm 1** / **`-0.9669` vs `3.7393`** |
+| **Canónico `aura-engine` `eval_md` (`6,144 B`)** | `1.8005 BPB` (`PPL_b 3.484`) | `1.6524 BPB` (`PPL_b 3.144`) | **`1.5373 BPB` (`PPL_b 2.903`)** | **`-0.2632 BPB` vs Arm 1** / **`-2.2020` vs `main`** |
+| **Entrenamiento Infinito (`41` flushes, `2,624` eps)** | — | Deriva en Flush `#18` (`poe_alpha=1.0`) | **Estable `0` deriva (`train_cal_fit/val`), `AA 100%/100%`, `Brier 0.0009`, `Savings 32.80%`** | Guardado atómico SHA-256 + reanudación `max_diff=0.0` |
 
-*(Reporte científico completo con arquitectura de 8 expertos, fusión dinámica de Friston por entropía en 4 regímenes, progresión `v1 -> v3`, muestras verbatim, auditoría anti-fuga y autocrítica honesta en [`docs/aura_v3/RESULTADOS_BPB_AURA_V3_FEP_MARCUS_V3.md`](aura_v3/RESULTADOS_BPB_AURA_V3_FEP_MARCUS_V3.md)).*
+*(Reporte científico completo con arquitectura de 9 expertos, fusión dinámica de Friston `6×9`, progresión `v1 → v3 → v4`, muestras verbatim, auditoría anti-fuga y autocrítica honesta en [`docs/aura_v3/RESULTADOS_BPB_AURA_V3_FEP_MARCUS_V3.md`](aura_v3/RESULTADOS_BPB_AURA_V3_FEP_MARCUS_V3.md) y en el paper consolidado de las 17 arquitecturas [`docs/PAPER_CIENTIFICO_CONSOLIDADO_AURA_SPECTRAL_NERVOUS.md`](PAPER_CIENTIFICO_CONSOLIDADO_AURA_SPECTRAL_NERVOUS.md)).*
 
 ---
 
@@ -200,16 +198,16 @@ Integrada en [`scripts/fep_marcus_core.py`](../scripts/fep_marcus_core.py) (`Aur
 
 | Pregunta Científica | Arquitectura Ganadora | Razón Mecanicista |
 | :--- | :--- | :--- |
-| **¿Cuál gana globalmente?** | **`AURA v3 Genesis + FEP-MARCUS v3`** | Combina la menor Energía Libre/sorpresa, `100%` invariantes formales, `4.46×` mayor ahorro de cómputo y `50.86%` de poda física cognitiva (`50.02%` LM). |
-| **¿Cuál tiende a tener cognición?** | **`AURA v3 Genesis + FEP-MARCUS v3`** | Única con metacognición de 2º orden calibrada (`Brier = 0.0021`), veto anti-ilusión (`100%`), control dual S1/S2 y curiosidad epistémica activa $G(\pi)$. |
-| **¿Cuál tiene modelo de mundo interno?** | **`AURA v3 Genesis + FEP-MARCUS v3`** *(Simbólico/Físico/Causal)* y **`AURA v3 Genesis`** *(Dinámico/Variedades)* | Une `WorldState` auditable + física Spelke 3D + grafo causal Pearl $do(X)$ + memoria Hopfield/CA3/SWR + variedades Lie/simplécticas. |
-| **¿Cuál predice y optimiza mejor su error?** | **`AURA v3 Genesis`** *(OOD dinámica/bytes `8.1 KB`)* y **`AURA v3 Genesis + FEP-MARCUS v3`** *(FEP/ELBO & BPB/PPL)* | Líder en `new_med_log = -5.3748`, `RS-A = -6.7084`, `shift_rust = 5.0989 bpb`, `BM-6 = 40.0%`, `BM-9 = 9.70 nats`, `F_final = 36.64 nats` y Held-Out Estándar **`1.5450 BPB / PPL 2.9180`** · Full Confirm **`1.6027 BPB / 1.6204 BPC / PPL 3.0370`** (`-0.1939 BPB` vs Brazo 1). |
+| **¿Cuál gana globalmente?** | **`AURA v3 Genesis v4 + FEP-MARCUS v3`** | Combina la menor Energía Libre/sorpresa, `100%` invariantes formales, `32.8%` ahorro de cómputo, `55.7%` poda Dale LM (`0` violaciones) y **`1.467433 BPB`** held-out congelado (`0%` fuga). |
+| **¿Cuál tiende a tener cognición?** | **`AURA v3 Genesis v4 + FEP-MARCUS v3`** + **`METAFE-3S-Dial`** | Metacognición de 2º orden calibrada (`Brier = 0.0009`), veto anti-ilusión (`100%`), curiosidad epistémica activa $G(\pi)$ y refutación dual ortogonal $F_t^A \perp F_t^B$ (`-55.5%` dogmatismo abierto). |
+| **¿Cuál tiene modelo de mundo interno?** | **`AURA v3 Genesis + FEP-MARCUS v3`** *(Simbólico/Físico/Causal)* y **`Adaptive Spectral Collapse` / `AURA v3`** *(Relacional/Variedades)* | Une `WorldState` auditable + física Spelke 3D + grafo causal Pearl $do(X)$ + memoria Hopfield/CA3/`WM-CA1`/SWR + cavidad espectral adaptativa (`85.81%` / `92.03%` abducción OOD sin tabla). |
+| **¿Cuál predice y optimiza mejor su error?** | **`AURA v3 Genesis`** *(OOD dinámica/bytes `8.1 KB`)* y **`AURA v3 Genesis v4 + FEP-MARCUS v3`** *(FEP/ELBO & BPB/PPL)* | Líder en `new_med_log = -5.3748`, `RS-A = -6.7084`, `shift_rust = 5.0989 bpb`, `BM-6 = 40.0%`, `BM-9 = 9.70 nats`, y Held-Out Estándar **`1.467433 BPB / 1.4849 BPC / PPL 2.7653`** (`-0.2978 BPB` vs Arm 1). |
 
 ---
 
-## 7. Guía de Reproducibilidad Exacta (Directamente en `main` y `exp/aura-v3-fep-marcus-bpb`)
+## 7. Guía de Reproducibilidad Exacta (Directamente en `main`)
 
-Todo el código ejecutable, los crates Rust (`aura-engine/`, `marcus_neurosymbolic/`, `orbita/`) y el arnés Python 7B multi-agente están integrados directamente en `main` (y la extensión de medición real BPB/BPC/CE/PPL con Brazo 2 v3 en `exp/aura-v3-fep-marcus-bpb`):
+Todo el código ejecutable, los crates Rust (`aura-engine/`, `marcus_neurosymbolic/`, `orbita/`, `src/neuro_dialogo/`, pilares espectral y nervioso) y el arnés Python 7B multi-agente + entrenamiento infinito por buffer están consolidados y verificados directamente en `main`:
 
 ```bash
 git checkout main
@@ -222,16 +220,14 @@ cargo test --release --manifest-path aura-engine/Cargo.toml
 cargo test --release --manifest-path marcus_neurosymbolic/Cargo.toml
 cargo run --release --manifest-path marcus_neurosymbolic/Cargo.toml --bin marcus_fep_benchmark
 
-# 3. Corrida de 700 episodios desde Episodio 0 (--reset-state) en Python 7B Multi-Agente + AA:
-python3 scripts/marcus_fep_multiagent_infinite_loop.py --reset-state --max-episodes 700 --sleep-delay 0.0 --seed 42 --aura-v3-genesis
+# 3. Suite de 7 invariantes científicos de lenguaje (AURA v4, WM-CA1, anti-fuga, Ley de Dale, checkpoint bit-exacto):
+python3 -u scripts/test_fep_marcus_bpb.py
 
-# 4. Torneo en igualdad de condiciones en orbita y top5-arena:
+# 4. Entrenamiento infinito impulsado por buffer con guardado atómico automático:
+python3 -u scripts/infinite_buffer_trainer.py --reset-state --buffer-episodes 64 --buffer-bytes 524288 --max-flushes 0 --eval-every-flushes 4 --lm-shards 8 --lm-eval-bytes-per-domain 16384 --lm-neural-samples 65536 --seed 42
+
+# 5. Torneo en igualdad de condiciones en orbita y top5-arena:
 python3 scripts/run_aura_v3_in_orbita.py dev confirm
 python3 scripts/analyze_metafe3s.py --md
 python3 aura-engine/run_top5_equal.py
-
-# 5. Medición real BPB / BPC / Cross-Entropy / PPL en held-out sin fuga (rama exp/aura-v3-fep-marcus-bpb):
-git checkout exp/aura-v3-fep-marcus-bpb
-python3 -u scripts/test_fep_marcus_bpb.py
-python3 -u scripts/marcus_fep_multiagent_infinite_loop.py --reset-state --max-episodes 1000 --eval-interval 100 --sleep-delay 0.0 --seed 42 --aura-v3-genesis --lm-shards 8 --lm-cycles 10 --lm-eval-every 4 --lm-eval-bytes-per-domain 16384 --lm-neural-samples 98304
 ```
