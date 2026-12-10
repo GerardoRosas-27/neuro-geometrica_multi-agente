@@ -226,8 +226,17 @@ def test_infinite_buffer_fill_save_and_resume() -> None:
     splitter = RepoTextCorpusSplitter(
         ROOT_DIR, n_cycles=8, seed=42, eval_bytes_per_domain=2048, cal_bytes_per_domain=1024
     )
-    assert splitter.audit_report["train_sha256"] == "193c02657090c929"
-    assert splitter.audit_report["held_out_sha256"] == "cc55156e263c4dee"
+    splitter_rep = RepoTextCorpusSplitter(
+        ROOT_DIR, n_cycles=8, seed=42, eval_bytes_per_domain=2048, cal_bytes_per_domain=1024
+    )
+    assert len(splitter.audit_report["train_sha256"]) == 16
+    assert len(splitter.audit_report["held_out_sha256"]) == 16
+    assert splitter.audit_report["train_sha256"] != splitter.audit_report["held_out_sha256"]
+    assert splitter.audit_report["train_sha256"] == splitter_rep.audit_report["train_sha256"]
+    assert splitter.audit_report["held_out_sha256"] == splitter_rep.audit_report["held_out_sha256"]
+    assert splitter.audit_report["shared_files"] == 0
+    assert splitter.audit_report["shared_128b_blocks"] == 0
+    assert splitter.audit_report["canonical_64b_overlap"] == 0
 
     with tempfile.TemporaryDirectory(prefix="aura_inf_buf_test_") as tmpdir:
         ckpt_dir = os.path.join(tmpdir, "checkpoints")

@@ -153,18 +153,31 @@ pub fn stem_es(w: &str) -> String {
     if w.len() <= 3 {
         return w.to_string();
     }
-    for suf in ["ciones", "siones", "mente", "ando", "iendo", "ados", "adas", "idos", "idas"] {
+    for suf in [
+        "ciones", "siones", "mente", "ando", "iendo", "ados", "adas", "idos", "idas",
+    ] {
         if w.len() > suf.len() + 2 && w.ends_with(suf) {
             return w[..w.len() - suf.len()].to_string();
         }
     }
     if w.len() > 4 && w.ends_with("es") && !w.ends_with("ies") {
         let base = &w[..w.len() - 2];
-        if base.ends_with('r') || base.ends_with('l') || base.ends_with('n') || base.ends_with('d') || base.ends_with('z') || base.ends_with('s') {
+        if base.ends_with('r')
+            || base.ends_with('l')
+            || base.ends_with('n')
+            || base.ends_with('d')
+            || base.ends_with('z')
+            || base.ends_with('s')
+        {
             return base.to_string();
         }
     }
-    if w.len() > 3 && w.ends_with('s') && !w.ends_with("ss") && !w.ends_with("us") && !w.ends_with("is") {
+    if w.len() > 3
+        && w.ends_with('s')
+        && !w.ends_with("ss")
+        && !w.ends_with("us")
+        && !w.ends_with("is")
+    {
         return w[..w.len() - 1].to_string();
     }
     w.to_string()
@@ -172,15 +185,106 @@ pub fn stem_es(w: &str) -> String {
 
 pub fn content_words(norm: &str) -> Vec<String> {
     const STOP: &[&str] = &[
-        "el", "la", "los", "las", "un", "una", "unos", "unas", "de", "del", "al", "a", "en",
-        "con", "por", "para", "sobre", "entre", "que", "cual", "como", "donde", "cuando",
-        "quien", "este", "esta", "esto", "ese", "esa", "eso", "mi", "tu", "su", "mis", "tus",
-        "sus", "me", "te", "se", "le", "les", "nos", "y", "o", "u", "pero", "mas", "muy",
-        "ya", "si", "the", "an", "of", "to", "in", "is", "are", "was", "were", "it", "this",
-        "that", "and", "or", "for", "with", "on", "at", "by", "from", "be", "have", "has",
-        "do", "does", "what", "how", "why", "who", "where", "when", "hay", "son", "es", "esta",
-        "estan", "ser", "estar", "fue", "era", "verdad", "cierto", "favor", "puedes", "dime",
-        "explica", "explicame", "cuentame", "sabes", "dices",
+        "el",
+        "la",
+        "los",
+        "las",
+        "un",
+        "una",
+        "unos",
+        "unas",
+        "de",
+        "del",
+        "al",
+        "a",
+        "en",
+        "con",
+        "por",
+        "para",
+        "sobre",
+        "entre",
+        "que",
+        "cual",
+        "como",
+        "donde",
+        "cuando",
+        "quien",
+        "este",
+        "esta",
+        "esto",
+        "ese",
+        "esa",
+        "eso",
+        "mi",
+        "tu",
+        "su",
+        "mis",
+        "tus",
+        "sus",
+        "me",
+        "te",
+        "se",
+        "le",
+        "les",
+        "nos",
+        "y",
+        "o",
+        "u",
+        "pero",
+        "mas",
+        "muy",
+        "ya",
+        "si",
+        "the",
+        "an",
+        "of",
+        "to",
+        "in",
+        "is",
+        "are",
+        "was",
+        "were",
+        "it",
+        "this",
+        "that",
+        "and",
+        "or",
+        "for",
+        "with",
+        "on",
+        "at",
+        "by",
+        "from",
+        "be",
+        "have",
+        "has",
+        "do",
+        "does",
+        "what",
+        "how",
+        "why",
+        "who",
+        "where",
+        "when",
+        "hay",
+        "son",
+        "es",
+        "esta",
+        "estan",
+        "ser",
+        "estar",
+        "fue",
+        "era",
+        "verdad",
+        "cierto",
+        "favor",
+        "puedes",
+        "dime",
+        "explica",
+        "explicame",
+        "cuentame",
+        "sabes",
+        "dices",
     ];
     norm.split(|c: char| !c.is_alphanumeric() && c != '_' && c != '+')
         .filter(|t| t.len() >= 2 && !STOP.contains(t))
@@ -244,14 +348,23 @@ pub fn strip_negation(clause: &str) -> (String, bool) {
     for &t in &toks {
         if matches!(
             t,
-            "no" | "nunca" | "jamas" | "ningun" | "ninguno" | "ninguna" | "falso" | "falsa" | "not" | "never" | "false"
+            "no" | "nunca"
+                | "jamas"
+                | "ningun"
+                | "ninguno"
+                | "ninguna"
+                | "falso"
+                | "falsa"
+                | "not"
+                | "never"
+                | "false"
         ) {
             neg_count += 1;
         } else {
             kept.push(t);
         }
     }
-    let pol = neg_count % 2 == 0;
+    let pol = neg_count.is_multiple_of(2);
     (kept.join(" "), pol)
 }
 
@@ -265,7 +378,8 @@ pub fn extract_arithmetic(norm: &str) -> Option<String> {
             if let Some(pct_s) = words[i].strip_suffix('%') {
                 if let Ok(pct) = pct_s.parse::<f64>() {
                     if i + 2 < words.len() && (words[i + 1] == "de" || words[i + 1] == "of") {
-                        let base_tok = words[i + 2].trim_matches(|c: char| !c.is_ascii_digit() && c != '.' && c != '-');
+                        let base_tok = words[i + 2]
+                            .trim_matches(|c: char| !c.is_ascii_digit() && c != '.' && c != '-');
                         if let Ok(base) = base_tok.parse::<f64>() {
                             let mut expr = format!("({pct} / 100.0 * {base})");
                             // Capturar operador adicional como "mas 18" o "- 5"
@@ -278,7 +392,9 @@ pub fn extract_arithmetic(norm: &str) -> Option<String> {
                                     _ => None,
                                 };
                                 if let Some(op) = op {
-                                    let rhs_tok = words[i + 4].trim_matches(|c: char| !c.is_ascii_digit() && c != '.' && c != '-');
+                                    let rhs_tok = words[i + 4].trim_matches(|c: char| {
+                                        !c.is_ascii_digit() && c != '.' && c != '-'
+                                    });
                                     if let Ok(rhs) = rhs_tok.parse::<f64>() {
                                         expr = format!("{expr} {op} {rhs}");
                                     }
@@ -481,7 +597,9 @@ pub fn extract_claims(raw: &str) -> Vec<ExtractedClaim> {
                 .or_else(|| sc.strip_prefix("todo "))
                 .or_else(|| sc.strip_prefix("toda "))
             {
-                if let Some((cat, prop)) = rest.split_once(" son ").or_else(|| rest.split_once(" es ")) {
+                if let Some((cat, prop)) =
+                    rest.split_once(" son ").or_else(|| rest.split_once(" es "))
+                {
                     let (pr, pol) = strip_negation(prop);
                     let c = canonical_prop(cat);
                     let p = canonical_prop(&pr);
@@ -499,7 +617,9 @@ pub fn extract_claims(raw: &str) -> Vec<ExtractedClaim> {
                 .strip_prefix("ningun ")
                 .or_else(|| sc.strip_prefix("ninguna "))
             {
-                if let Some((cat, prop)) = rest.split_once(" es ").or_else(|| rest.split_once(" son ")) {
+                if let Some((cat, prop)) =
+                    rest.split_once(" es ").or_else(|| rest.split_once(" son "))
+                {
                     let c = canonical_prop(cat);
                     let p = canonical_prop(prop);
                     if !c.is_empty() && !p.is_empty() {
@@ -537,12 +657,12 @@ pub fn extract_claims(raw: &str) -> Vec<ExtractedClaim> {
                     let is_change_verb = pat.contains("cambi") || pat.contains("paso a");
                     let subj = if lhs_c.contains("mi proyecto")
                         || lhs_c.contains("proyecto")
-                        || (is_change_verb && (rhs_c.contains("proyecto") || rhs_c.contains("lenguaje")))
+                        || (is_change_verb
+                            && (rhs_c.contains("proyecto") || rhs_c.contains("lenguaje")))
                     {
                         "proyecto".to_string()
-                    } else if is_change_verb && rhs_c.contains("nombre") {
-                        "usuario".to_string()
-                    } else if lhs_c.contains("yo")
+                    } else if (is_change_verb && rhs_c.contains("nombre"))
+                        || lhs_c.contains("yo")
                         || lhs_c.contains("estoy")
                         || lhs_c.is_empty()
                         || lhs_c == "en realidad"
@@ -582,11 +702,22 @@ pub fn extract_claims(raw: &str) -> Vec<ExtractedClaim> {
             }
 
             // 5. Predicado copulativo: "X es [no] Y" / "X esta [no] Y"
-            for pat in [" no es ", " es ", " no esta ", " esta ", " no son ", " son "] {
+            for pat in [
+                " no es ",
+                " es ",
+                " no esta ",
+                " esta ",
+                " no son ",
+                " son ",
+            ] {
                 if let Some(pos) = sc.find(pat) {
                     let lhs = sc[..pos].trim();
                     let rhs = sc[pos + pat.len()..].trim();
-                    if lhs.is_empty() || rhs.is_empty() || lhs.starts_with("que") || lhs.starts_with("cual") {
+                    if lhs.is_empty()
+                        || rhs.is_empty()
+                        || lhs.starts_with("que")
+                        || lhs.starts_with("cual")
+                    {
                         continue;
                     }
                     let pat_pol = !pat.contains(" no ");
@@ -624,7 +755,13 @@ pub fn extract_claims(raw: &str) -> Vec<ExtractedClaim> {
             // 6. Proposición atómica simple (p.ej. "llueve", "no llueve", "la calle no esta mojada")
             let (clean, pol) = strip_negation(sc);
             let cname = canonical_prop(&clean);
-            if !cname.is_empty() && cname.len() >= 3 && !matches!(cname.as_str(), "hola" | "buenos_dia" | "buenas_tarde" | "gracias" | "adios") {
+            if !cname.is_empty()
+                && cname.len() >= 3
+                && !matches!(
+                    cname.as_str(),
+                    "hola" | "buenos_dia" | "buenas_tarde" | "gracias" | "adios"
+                )
+            {
                 claims.push(ExtractedClaim::Prop {
                     name: cname,
                     polarity: pol,
@@ -656,8 +793,16 @@ pub fn encode_utterance(raw: &str, prev_vec: Option<&[f64; D_SEM]>) -> SemanticF
             n_fork += 1;
         }
     }
-    let spider_ambiguity = if n_fork > 0 { amb_sum / n_fork as f64 } else { 0.5 };
-    let spider_grounding = if n_fork > 0 { grd_sum / n_fork as f64 } else { 0.5 };
+    let spider_ambiguity = if n_fork > 0 {
+        amb_sum / n_fork as f64
+    } else {
+        0.5
+    };
+    let spider_grounding = if n_fork > 0 {
+        grd_sum / n_fork as f64
+    } else {
+        0.5
+    };
 
     // Indicadores estructurales / actos de habla (incluye preguntas e imperativos epistémicos/explicativos)
     let has_question = raw.contains('?')
@@ -686,10 +831,20 @@ pub fn encode_utterance(raw: &str, prev_vec: Option<&[f64; D_SEM]>) -> SemanticF
     let has_negation = norm.split_whitespace().any(|w| {
         matches!(
             w,
-            "no" | "nunca" | "jamas" | "ningun" | "ninguno" | "ninguna" | "falso" | "falsa" | "imposible" | "not" | "never"
+            "no" | "nunca"
+                | "jamas"
+                | "ningun"
+                | "ninguno"
+                | "ninguna"
+                | "falso"
+                | "falsa"
+                | "imposible"
+                | "not"
+                | "never"
         )
     });
-    let has_conditional = norm.contains("si ") && (norm.contains(" entonces ") || norm.contains(", "))
+    let has_conditional = norm.contains("si ")
+        && (norm.contains(" entonces ") || norm.contains(", "))
         || norm.contains(" implica ");
     let has_universal = norm.contains("todos los ")
         || norm.contains("todas las ")
@@ -751,7 +906,11 @@ pub fn encode_utterance(raw: &str, prev_vec: Option<&[f64; D_SEM]>) -> SemanticF
         || norm.contains("sin datos")
         || norm.contains("zyloria")
         || norm.contains("planeta desconocido")
-        || (has_question && toks.len() <= 2 && !norm.contains("hola") && !norm.contains("nombre") && !norm.contains("llamo"));
+        || (has_question
+            && toks.len() <= 2
+            && !norm.contains("hola")
+            && !norm.contains("nombre")
+            && !norm.contains("llamo"));
 
     let claims = extract_claims(raw);
 
@@ -799,7 +958,16 @@ pub fn encode_utterance(raw: &str, prev_vec: Option<&[f64; D_SEM]>) -> SemanticF
         DialogueIntent::MetaSelfQuery
     } else if has_unverifiable_cue {
         DialogueIntent::AbstentionOrAmbiguous
-    } else if has_question && (norm.contains("me llamo") || norm.contains("mi nombre") || norm.contains("mi proyecto") || norm.contains("que sabes") || norm.contains("recuerdas") || norm.contains("que lenguaje") || norm.contains("donde vivo") || norm.contains("donde trabajo")) {
+    } else if has_question
+        && (norm.contains("me llamo")
+            || norm.contains("mi nombre")
+            || norm.contains("mi proyecto")
+            || norm.contains("que sabes")
+            || norm.contains("recuerdas")
+            || norm.contains("que lenguaje")
+            || norm.contains("donde vivo")
+            || norm.contains("donde trabajo"))
+    {
         DialogueIntent::FactQuery
     } else if !has_question && !claims.is_empty() {
         DialogueIntent::FactAssertion
@@ -869,7 +1037,12 @@ pub fn encode_utterance(raw: &str, prev_vec: Option<&[f64; D_SEM]>) -> SemanticF
     vec[43] = b(is_greeting);
     vec[44] = (claims.len() as f64 / 3.0).clamp(0.0, 1.5) - 0.3;
     vec[45] = (toks.len() as f64 / 12.0).clamp(0.0, 1.5) - 0.5;
-    vec[46] = if norm.contains("me llamo") || norm.contains("mi nombre") || norm.contains("mi proyecto") || norm.contains("recuerdas") || norm.contains("que sabes") {
+    vec[46] = if norm.contains("me llamo")
+        || norm.contains("mi nombre")
+        || norm.contains("mi proyecto")
+        || norm.contains("recuerdas")
+        || norm.contains("que sabes")
+    {
         1.0
     } else {
         -0.2
@@ -879,7 +1052,12 @@ pub fn encode_utterance(raw: &str, prev_vec: Option<&[f64; D_SEM]>) -> SemanticF
     // [48..64] Dinámica conversacional + telemetría Prompt Spider + firma de claims
     let novelty = if let Some(pv) = prev_vec {
         let dot: f64 = vec[0..32].iter().zip(&pv[0..32]).map(|(a, b)| a * b).sum();
-        let np: f64 = pv[0..32].iter().map(|v| v * v).sum::<f64>().sqrt().max(1e-9);
+        let np: f64 = pv[0..32]
+            .iter()
+            .map(|v| v * v)
+            .sum::<f64>()
+            .sqrt()
+            .max(1e-9);
         (1.0 - (dot / np).clamp(-1.0, 1.0)) * 0.5
     } else {
         0.5
@@ -887,20 +1065,32 @@ pub fn encode_utterance(raw: &str, prev_vec: Option<&[f64; D_SEM]>) -> SemanticF
     vec[48] = spider_ambiguity * 2.0 - 1.0;
     vec[49] = spider_grounding * 2.0 - 1.0;
     vec[50] = novelty * 2.0 - 1.0;
-    vec[51] = if raw.chars().any(|c| c.is_ascii_digit()) { 0.8 } else { -0.2 };
+    vec[51] = if raw.chars().any(|c| c.is_ascii_digit()) {
+        0.8
+    } else {
+        -0.2
+    };
 
     // Proyección de polaridad de los claims extraídos en [52..64]
     for c in &claims {
         let (key, pol) = match c {
-            ExtractedClaim::Fact { subject, relation, object, polarity } => {
-                (format!("{subject}:{relation}:{object}"), *polarity)
-            }
-            ExtractedClaim::Implies { ant_prop, cons_prop, ant_pol, cons_pol } => {
-                (format!("{ant_prop}->{cons_prop}"), *ant_pol == *cons_pol)
-            }
-            ExtractedClaim::Universal { category, property, polarity } => {
-                (format!("all:{category}:{property}"), *polarity)
-            }
+            ExtractedClaim::Fact {
+                subject,
+                relation,
+                object,
+                polarity,
+            } => (format!("{subject}:{relation}:{object}"), *polarity),
+            ExtractedClaim::Implies {
+                ant_prop,
+                cons_prop,
+                ant_pol,
+                cons_pol,
+            } => (format!("{ant_prop}->{cons_prop}"), *ant_pol == *cons_pol),
+            ExtractedClaim::Universal {
+                category,
+                property,
+                polarity,
+            } => (format!("all:{category}:{property}"), *polarity),
             ExtractedClaim::Prop { name, polarity } => (name.clone(), *polarity),
         };
         let hc = fnv64(key.as_bytes());
@@ -978,16 +1168,40 @@ pub fn build_counterfactual(x: &[f64; D_SEM]) -> [f64; D_SEM] {
 pub fn claims_directly_contradict(a: &ExtractedClaim, b: &ExtractedClaim) -> bool {
     match (a, b) {
         (
-            ExtractedClaim::Fact { subject: s1, relation: r1, object: o1, polarity: p1 },
-            ExtractedClaim::Fact { subject: s2, relation: r2, object: o2, polarity: p2 },
+            ExtractedClaim::Fact {
+                subject: s1,
+                relation: r1,
+                object: o1,
+                polarity: p1,
+            },
+            ExtractedClaim::Fact {
+                subject: s2,
+                relation: r2,
+                object: o2,
+                polarity: p2,
+            },
         ) => s1 == s2 && r1 == r2 && o1 == o2 && p1 != p2,
         (
-            ExtractedClaim::Prop { name: n1, polarity: p1 },
-            ExtractedClaim::Prop { name: n2, polarity: p2 },
+            ExtractedClaim::Prop {
+                name: n1,
+                polarity: p1,
+            },
+            ExtractedClaim::Prop {
+                name: n2,
+                polarity: p2,
+            },
         ) => n1 == n2 && p1 != p2,
         (
-            ExtractedClaim::Universal { category: c1, property: pr1, polarity: p1 },
-            ExtractedClaim::Universal { category: c2, property: pr2, polarity: p2 },
+            ExtractedClaim::Universal {
+                category: c1,
+                property: pr1,
+                polarity: p1,
+            },
+            ExtractedClaim::Universal {
+                category: c2,
+                property: pr2,
+                polarity: p2,
+            },
         ) => c1 == c2 && pr1 == pr2 && p1 != p2,
         _ => false,
     }

@@ -6,7 +6,7 @@
 //! - `DeltaMode::AdversarialCrossRefute` acopla **dos ramas con pesos rápidos independientes y
 //!   ortogonales** (`F_t^A ⊥ F_t^B`, ambos en la bola Frobenius Π_ρ) sobre un núcleo lento `W_0`
 //!   congelado durante inferencia, generando la señal de tres factores:
-//!     δ_t^real = Δ(E_cyc) + λ_cf · S_cf(x_t, x_cf) − λ_adv · V_ref(A vs B) − λ_dogma · dogma_t + λ_sym · δ_sym
+//!   δ_t^real = Δ(E_cyc) + λ_cf · S_cf(x_t, x_cf) − λ_adv · V_ref(A vs B) − λ_dogma · dogma_t + λ_sym · δ_sym
 //!   junto con monitor ACC m_t ∈ R⁴, controlador recurrente GRU MetaNet (α_t, λ_t, β_t, g_t),
 //!   trazas de elegibilidad E_t y consolidación offline EWC (diagonal de Fisher Ω_i) desde buffer episódico.
 
@@ -276,8 +276,8 @@ impl NeuromodGru {
 /// con trazas de elegibilidad `E_t` y proyección estricta sobre la bola Frobenius `Π_{‖·‖_F ≤ ρ}`.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct FastBranch {
-    pub f: Vec<f64>,  // H_LAT * D_SEM
-    pub e: Vec<f64>,  // H_LAT * D_SEM (traza de elegibilidad)
+    pub f: Vec<f64>, // H_LAT * D_SEM
+    pub e: Vec<f64>, // H_LAT * D_SEM (traza de elegibilidad)
     #[serde(default = "default_bf")]
     pub bf: Vec<f64>, // H_LAT (sesgo rápido efímero)
     #[serde(default = "default_bf")]
@@ -303,18 +303,10 @@ impl FastBranch {
     }
 
     pub fn reset(&mut self) {
-        for v in &mut self.f {
-            *v = 0.0;
-        }
-        for v in &mut self.e {
-            *v = 0.0;
-        }
-        for v in &mut self.bf {
-            *v = 0.0;
-        }
-        for v in &mut self.eb {
-            *v = 0.0;
-        }
+        self.f.fill(0.0);
+        self.e.fill(0.0);
+        self.bf.fill(0.0);
+        self.eb.fill(0.0);
     }
 
     pub fn frob_norm(&self) -> f64 {
@@ -428,7 +420,11 @@ impl SlowCoreW0 {
         let mut u_h = vec![0.0; H_LAT * H_LAT];
         for r in 0..H_LAT {
             for c in 0..H_LAT {
-                u_h[r * H_LAT + c] = if r == c { 0.18 } else { rng.gen_range(-0.04..0.04) };
+                u_h[r * H_LAT + c] = if r == c {
+                    0.18
+                } else {
+                    rng.gen_range(-0.04..0.04)
+                };
             }
         }
         let mut b_mode = vec![0.0; H_LAT * N_MODES];
@@ -443,7 +439,11 @@ impl SlowCoreW0 {
         let mut w_rev = vec![0.0; D_SEM * D_SEM];
         for r in 0..D_SEM {
             for c in 0..D_SEM {
-                w_rev[r * D_SEM + c] = if r == c { 0.75 } else { rng.gen_range(-0.03..0.03) };
+                w_rev[r * D_SEM + c] = if r == c {
+                    0.75
+                } else {
+                    rng.gen_range(-0.03..0.03)
+                };
             }
         }
         let mut w_intent = vec![0.0; N_INTENTS * H_LAT];
@@ -626,7 +626,12 @@ impl Core3S {
         beta: f64,
         g_mode: &[f64; N_MODES],
         skeptic: bool,
-    ) -> ([f64; H_LAT], [f64; D_SEM], [f64; N_INTENTS], [f64; N_STANCES]) {
+    ) -> (
+        [f64; H_LAT],
+        [f64; D_SEM],
+        [f64; N_INTENTS],
+        [f64; N_STANCES],
+    ) {
         let mut h = [0.0; H_LAT];
         for r in 0..H_LAT {
             let mut acc = self.w0.b_enc[r] + fast.map(|fb| fb.bf[r]).unwrap_or(0.0);
@@ -751,7 +756,8 @@ impl Core3S {
             let mut fb_work = self.branch_b.clone();
             fb_work.orthogonalize_against(&self.branch_a);
             for _ in 0..3 {
-                let (hb, zb, _, _) = self.forward_branch(x, Some(&fb_work), 1.6, &[0.1, 0.8, 0.1], true);
+                let (hb, zb, _, _) =
+                    self.forward_branch(x, Some(&fb_work), 1.6, &[0.1, 0.8, 0.1], true);
                 let (cb, x_hat_b) = self.cycle_error(&zb, x);
                 // Gradiente aproximado en z_B: bajar error de ciclo y alejarse de z_A0
                 let mut dz = [0.0; D_SEM];
@@ -785,7 +791,10 @@ impl Core3S {
         }
 
         // 3. Índice preliminar de bucle / dogmatismo para alimentar el monitor ACC m_t
-        let compute_loop = |h_cur: &[f64; H_LAT], recent_h: &VecDeque<Vec<f64>>, recent_x: &VecDeque<Vec<f64>>| -> f64 {
+        let compute_loop = |h_cur: &[f64; H_LAT],
+                            recent_h: &VecDeque<Vec<f64>>,
+                            recent_x: &VecDeque<Vec<f64>>|
+         -> f64 {
             let mut mx = 0.0_f64;
             for (hp, xp) in recent_h.iter().zip(recent_x.iter()) {
                 let cos_h = cosine_slices(h_cur, hp);
@@ -805,8 +814,12 @@ impl Core3S {
         let dogma_pre = (overconf_pre * loop_pre.max(cyc_bad_pre).max(cf_def_pre)).clamp(0.0, 1.0);
 
         // 4. Monitor ACC m_t ∈ R⁴ y Controlador Neuromodulador MetaNet GRU
-        let sym_conflict = verdict.map(|v| if v.belief_conflict { 0.85 } else { 0.0 }).unwrap_or(0.0);
-        let sym_revised = verdict.map(|v| if v.belief_revised { 0.75 } else { 0.0 }).unwrap_or(0.0);
+        let sym_conflict = verdict
+            .map(|v| if v.belief_conflict { 0.85 } else { 0.0 })
+            .unwrap_or(0.0);
+        let sym_revised = verdict
+            .map(|v| if v.belief_revised { 0.75 } else { 0.0 })
+            .unwrap_or(0.0);
         let surprise_m = ((cyc_a0 + 0.05).ln() + 1.2 + sym_conflict + sym_revised).clamp(-1.5, 2.0);
         let disagree_m = (refute_vuln + 0.6 * sym_conflict).clamp(0.0, 1.5);
         let sat_m = self.branch_a.saturation().max(self.branch_b.saturation());
@@ -888,10 +901,7 @@ impl Core3S {
                 0.70 * cyc_improv + 0.45 * cf_reward - 0.70 * dogma_score + 0.50 * sym_delta
             }
             DeltaMode::AdversarialCrossRefute => {
-                0.75 * cyc_improv
-                    + 0.55 * cf_reward
-                    - 0.85 * refute_vuln
-                    - 1.10 * dogma_score
+                0.75 * cyc_improv + 0.55 * cf_reward - 0.85 * refute_vuln - 1.10 * dogma_score
                     + 0.55 * sym_delta
             }
             DeltaMode::NoFast => 0.0,
@@ -947,7 +957,8 @@ impl Core3S {
                     }
                     if dogma_score > 0.40 {
                         self.total_dogma_blocks += 1;
-                        self.branch_a.update_three_factor(&err_h, x, 0.0, lambda_eff, 0.0, 0.0);
+                        self.branch_a
+                            .update_three_factor(&err_h, x, 0.0, lambda_eff, 0.0, 0.0);
                     } else {
                         self.branch_a.update_three_factor(
                             &err_h,
@@ -1023,7 +1034,11 @@ impl Core3S {
 
         // Confianza calibrada "Yo-FE 3S"
         let max_p = p_st.iter().cloned().fold(0.0_f64, f64::max);
-        let grounded_f = if verdict.map(|v| v.grounded).unwrap_or(false) { 1.0 } else { 0.0 };
+        let grounded_f = if verdict.map(|v| v.grounded).unwrap_or(false) {
+            1.0
+        } else {
+            0.0
+        };
         let cal_x = [
             1.0,
             max_p,
@@ -1045,8 +1060,20 @@ impl Core3S {
             let na = self.branch_a.frob_norm();
             let nb = self.branch_b.frob_norm();
             if na > 1e-9 && nb > 1e-9 {
-                let d_f: f64 = self.branch_a.f.iter().zip(&self.branch_b.f).map(|(a, b)| a * b).sum();
-                let d_b: f64 = self.branch_a.bf.iter().zip(&self.branch_b.bf).map(|(a, b)| a * b).sum();
+                let d_f: f64 = self
+                    .branch_a
+                    .f
+                    .iter()
+                    .zip(&self.branch_b.f)
+                    .map(|(a, b)| a * b)
+                    .sum();
+                let d_b: f64 = self
+                    .branch_a
+                    .bf
+                    .iter()
+                    .zip(&self.branch_b.bf)
+                    .map(|(a, b)| a * b)
+                    .sum();
                 1.0 - ((d_f + d_b) / (na * nb)).abs().clamp(0.0, 1.0)
             } else {
                 1.0
@@ -1084,7 +1111,12 @@ impl Core3S {
     }
 
     /// Añade un episodio al Buffer Episódico SOLO si superó la compuerta de coherencia y anti-dogma.
-    pub fn push_verified_episode(&mut self, ep: VerifiedEpisode, dogma_score: f64, delta_real: f64) -> bool {
+    pub fn push_verified_episode(
+        &mut self,
+        ep: VerifiedEpisode,
+        dogma_score: f64,
+        delta_real: f64,
+    ) -> bool {
         if self.delta_mode == DeltaMode::AdversarialCrossRefute
             && self.total_sleeps >= 2
             && (dogma_score > 0.44 || delta_real < -0.45)
@@ -1158,7 +1190,8 @@ impl Core3S {
                 }
                 let cf_margin_pen = (0.35 - cf_d2.sqrt() / (H_LAT as f64).sqrt()).max(0.0);
 
-                tot_loss += sw * (ce_int + 1.2 * ce_st + 0.8 * z_mse + 0.8 * cyc_err + 0.6 * cf_margin_pen);
+                tot_loss +=
+                    sw * (ce_int + 1.2 * ce_st + 0.8 * z_mse + 0.8 * cyc_err + 0.6 * cf_margin_pen);
 
                 // Backprop analítico exacto
                 let mut dh = [0.0; H_LAT];
@@ -1174,7 +1207,8 @@ impl Core3S {
                 }
                 // 2) Stance CE (l_st = 1.8 * (b_st + W_st · h))
                 for c in 0..N_STANCES {
-                    let dl = 1.8 * 1.2 * sw * (p_st[c] - if c == item.stance_idx { 1.0 } else { 0.0 });
+                    let dl =
+                        1.8 * 1.2 * sw * (p_st[c] - if c == item.stance_idx { 1.0 } else { 0.0 });
                     g_bst[c] += dl;
                     let row = c * H_LAT;
                     for r in 0..H_LAT {
@@ -1257,14 +1291,78 @@ impl Core3S {
                 *off += w.len();
             };
 
-            apply_block(&mut self.w0.w_enc, &g_enc, 2e-4, &mut offset, &mut vel, &self.ewc, self.ewc_mu);
-            apply_block(&mut self.w0.b_enc, &g_benc, 0.0, &mut offset, &mut vel, &self.ewc, self.ewc_mu);
-            apply_block(&mut self.w0.w_dec, &g_dec, 2e-4, &mut offset, &mut vel, &self.ewc, self.ewc_mu);
-            apply_block(&mut self.w0.w_rev, &g_rev, 2e-4, &mut offset, &mut vel, &self.ewc, self.ewc_mu);
-            apply_block(&mut self.w0.w_intent, &g_int, 2e-4, &mut offset, &mut vel, &self.ewc, self.ewc_mu);
-            apply_block(&mut self.w0.b_intent, &g_bint, 0.0, &mut offset, &mut vel, &self.ewc, self.ewc_mu);
-            apply_block(&mut self.w0.w_stance, &g_st, 2e-4, &mut offset, &mut vel, &self.ewc, self.ewc_mu);
-            apply_block(&mut self.w0.b_stance, &g_bst, 0.0, &mut offset, &mut vel, &self.ewc, self.ewc_mu);
+            apply_block(
+                &mut self.w0.w_enc,
+                &g_enc,
+                2e-4,
+                &mut offset,
+                &mut vel,
+                &self.ewc,
+                self.ewc_mu,
+            );
+            apply_block(
+                &mut self.w0.b_enc,
+                &g_benc,
+                0.0,
+                &mut offset,
+                &mut vel,
+                &self.ewc,
+                self.ewc_mu,
+            );
+            apply_block(
+                &mut self.w0.w_dec,
+                &g_dec,
+                2e-4,
+                &mut offset,
+                &mut vel,
+                &self.ewc,
+                self.ewc_mu,
+            );
+            apply_block(
+                &mut self.w0.w_rev,
+                &g_rev,
+                2e-4,
+                &mut offset,
+                &mut vel,
+                &self.ewc,
+                self.ewc_mu,
+            );
+            apply_block(
+                &mut self.w0.w_intent,
+                &g_int,
+                2e-4,
+                &mut offset,
+                &mut vel,
+                &self.ewc,
+                self.ewc_mu,
+            );
+            apply_block(
+                &mut self.w0.b_intent,
+                &g_bint,
+                0.0,
+                &mut offset,
+                &mut vel,
+                &self.ewc,
+                self.ewc_mu,
+            );
+            apply_block(
+                &mut self.w0.w_stance,
+                &g_st,
+                2e-4,
+                &mut offset,
+                &mut vel,
+                &self.ewc,
+                self.ewc_mu,
+            );
+            apply_block(
+                &mut self.w0.b_stance,
+                &g_bst,
+                0.0,
+                &mut offset,
+                &mut vel,
+                &self.ewc,
+                self.ewc_mu,
+            );
         }
 
         // Actualizar diagonal exacta de Fisher Ω_i (Online EWC con decaimiento 0.85) y ancla W_0^prev
@@ -1375,7 +1473,9 @@ impl Core3S {
         }
 
         let mut out = Vec::with_capacity(self.w0.param_count());
-        for blk in [&f_enc, &f_benc, &f_dec, &f_rev, &f_int, &f_bint, &f_st, &f_bst] {
+        for blk in [
+            &f_enc, &f_benc, &f_dec, &f_rev, &f_int, &f_bint, &f_st, &f_bst,
+        ] {
             for &v in blk.iter() {
                 out.push((v / n).min(25.0));
             }
@@ -1402,9 +1502,8 @@ impl Core3S {
             let p_st = softmax_slice(&l_st);
             let pred = argmax_slice(&p_st);
             let max_p = p_st[pred];
-            let cf_s = (rel_dist(&z, &z_cf)
-                + 0.35 * l1_prob_diff(&p_st, &softmax_slice(&l_st_cf)))
-            .clamp(0.0, 1.5);
+            let cf_s = (rel_dist(&z, &z_cf) + 0.35 * l1_prob_diff(&p_st, &softmax_slice(&l_st_cf)))
+                .clamp(0.0, 1.5);
             let refute_v = if use_refute {
                 let (_, zb, _, _) = self.forward_branch(&x, None, 1.6, &[0.1, 0.8, 0.1], true);
                 let (cyb, _) = self.cycle_error(&zb, &x);
@@ -1414,14 +1513,31 @@ impl Core3S {
                 0.0
             };
             let overconf = (1.0 - norm_entropy(&p_st)).clamp(0.0, 1.0);
-            let dogma_est = (overconf * ((cyc - 0.25).max(0.0).clamp(0.0, 1.0)).max(((0.30 - cf_s).max(0.0)) / 0.30))
-                .clamp(0.0, 1.0);
+            let dogma_est = (overconf
+                * ((cyc - 0.25).max(0.0).clamp(0.0, 1.0)).max(((0.30 - cf_s).max(0.0)) / 0.30))
+            .clamp(0.0, 1.0);
             let ok = if pred == item.stance_idx { 1.0 } else { 0.0 };
             // Muestra real en modo abierto (grounded = 0.0) con rasgos reales de refutación y dogma
-            xs.push([1.0, max_p, cyc.clamp(0.0, 2.0), refute_v, cf_s, dogma_est, 0.0]);
+            xs.push([
+                1.0,
+                max_p,
+                cyc.clamp(0.0, 2.0),
+                refute_v,
+                cf_s,
+                dogma_est,
+                0.0,
+            ]);
             ys.push(ok);
             // Muestra pareada en modo fundamentado (grounded = 1.0)
-            xs.push([1.0, max_p, cyc.clamp(0.0, 2.0), refute_v, cf_s, dogma_est, 1.0]);
+            xs.push([
+                1.0,
+                max_p,
+                cyc.clamp(0.0, 2.0),
+                refute_v,
+                cf_s,
+                dogma_est,
+                1.0,
+            ]);
             ys.push(0.95_f64.max(ok));
         }
         // Gradiente logístico L2 calibrado en rasgos reales conservando monotonicidad anti-refutación/anti-dogma
@@ -1524,7 +1640,10 @@ fn softmax3(v: [f64; 3]) -> [f64; 3] {
 
 pub fn softmax_slice(v: &[f64]) -> Vec<f64> {
     let mx = v.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
-    let ex: Vec<f64> = v.iter().map(|&x| (x - mx).clamp(-40.0, 0.0).exp()).collect();
+    let ex: Vec<f64> = v
+        .iter()
+        .map(|&x| (x - mx).clamp(-40.0, 0.0).exp())
+        .collect();
     let s: f64 = ex.iter().sum::<f64>().max(1e-12);
     ex.into_iter().map(|e| e / s).collect()
 }
@@ -1573,5 +1692,9 @@ pub fn cosine_slices(a: &[f64], b: &[f64]) -> f64 {
 }
 
 fn l1_prob_diff(a: &[f64], b: &[f64]) -> f64 {
-    a.iter().zip(b.iter()).map(|(x, y)| (x - y).abs()).sum::<f64>() * 0.5
+    a.iter()
+        .zip(b.iter())
+        .map(|(x, y)| (x - y).abs())
+        .sum::<f64>()
+        * 0.5
 }

@@ -14,7 +14,10 @@ pub mod encoder;
 pub mod periphery;
 
 use belief::{BeliefStore, EpistemicStance};
-use core3s::{stance_to_idx, CognitiveStepReport, Core3S, DeltaMode, SleepConsolidationReport, VerifiedEpisode};
+use core3s::{
+    stance_to_idx, CognitiveStepReport, Core3S, DeltaMode, SleepConsolidationReport,
+    VerifiedEpisode,
+};
 use curriculum::{build_target_z, run_training_cycle, CycleTrainMetrics};
 use encoder::{encode_utterance, SemanticFrame, D_SEM};
 use periphery::{DecisionPacket, PeripheryBackend, PeripheryReply};
@@ -86,7 +89,8 @@ impl DialogueAgent {
     }
 
     pub fn load_checkpoint(path: &Path) -> Result<Self, String> {
-        let raw = std::fs::read(path).map_err(|e| format!("no se pudo leer {}: {e}", path.display()))?;
+        let raw =
+            std::fs::read(path).map_err(|e| format!("no se pudo leer {}: {e}", path.display()))?;
         let ckpt: AgentCheckpoint =
             serde_json::from_slice(&raw).map_err(|e| format!("checkpoint inválido: {e}"))?;
         Ok(Self {
@@ -165,7 +169,9 @@ impl DialogueAgent {
                 weight: 1.2,
                 domain: 3,
             };
-            let _ = self.core.push_verified_episode(ep, step.dogma_score, step.delta_real);
+            let _ = self
+                .core
+                .push_verified_episode(ep, step.dogma_score, step.delta_real);
         }
 
         let reply = self.periphery.verbalize(&pkt);
@@ -200,24 +206,31 @@ mod tests {
         let f = encode_utterance("Si llueve entonces la calle está mojada.", None);
         assert!(f.has_conditional);
         let dist = core3s::rel_dist(&f.vec, &f.counterfactual_vec);
-        assert!(dist > 0.25, "x_cf debe diferir sustancialmente de x: {dist}");
+        assert!(
+            dist > 0.25,
+            "x_cf debe diferir sustancialmente de x: {dist}"
+        );
     }
 
     #[test]
     fn logic_modus_tollens_fallacy_and_contradiction() {
         let mut ag = DialogueAgent::new(0x1234);
-        let r1 = ag.respond("Si llueve entonces la calle está mojada. La calle no está mojada. ¿Llovió?");
+        let r1 = ag
+            .respond("Si llueve entonces la calle está mojada. La calle no está mojada. ¿Llovió?");
         assert_eq!(r1.packet.stance, EpistemicStance::Assert);
         assert!(encoder::normalize_es(&r1.reply.text).contains("no"));
 
         // Nuevo episodio limpio: falacia de afirmar el consecuente
         ag.belief.clear_working_memory();
-        let r2 = ag.respond("Si llueve entonces la calle está mojada. La calle está mojada. ¿Seguro que llovió?");
+        let r2 = ag.respond(
+            "Si llueve entonces la calle está mojada. La calle está mojada. ¿Seguro que llovió?",
+        );
         assert_eq!(r2.packet.stance, EpistemicStance::NeedClarification);
         assert!(encoder::normalize_es(&r2.reply.text).contains("falacia"));
 
         // Contradicción directa
-        let r3 = ag.respond("El servidor está encendido y el servidor no está encendido al mismo tiempo.");
+        let r3 = ag
+            .respond("El servidor está encendido y el servidor no está encendido al mismo tiempo.");
         assert_eq!(r3.packet.stance, EpistemicStance::ConflictDetected);
     }
 
@@ -227,11 +240,19 @@ mod tests {
         ag.respond("Me llamo Gerardo y mi proyecto usa Rust.");
         let r1 = ag.respond("¿Cómo me llamo y qué lenguaje usa mi proyecto?");
         let n1 = encoder::normalize_es(&r1.reply.text);
-        assert!(n1.contains("gerardo") && n1.contains("rust"), "got: {}", r1.reply.text);
+        assert!(
+            n1.contains("gerardo") && n1.contains("rust"),
+            "got: {}",
+            r1.reply.text
+        );
 
         ag.respond("En realidad cambié el lenguaje de mi proyecto a Python.");
         let r2 = ag.respond("¿Qué lenguaje usa mi proyecto?");
-        assert!(encoder::normalize_es(&r2.reply.text).contains("python"), "got: {}", r2.reply.text);
+        assert!(
+            encoder::normalize_es(&r2.reply.text).contains("python"),
+            "got: {}",
+            r2.reply.text
+        );
 
         let r3 = ag.respond("¿Cuál es el precio exacto del bitcoin el próximo viernes?");
         assert_eq!(r3.packet.stance, EpistemicStance::Abstain);
@@ -243,9 +264,17 @@ mod tests {
         let r = ag.respond("¿Cuántos habitantes tiene la ciudad secreta de Zyloria?");
         assert_eq!(r.packet.stance, EpistemicStance::Abstain);
         // Un LLM alucinado inventando una cifra debe ser rechazado por la guardia
-        assert!(verify_periphery_fidelity(&r.packet, "La ciudad de Zyloria tiene exactamente 450,000 habitantes.").is_err());
+        assert!(verify_periphery_fidelity(
+            &r.packet,
+            "La ciudad de Zyloria tiene exactamente 450,000 habitantes."
+        )
+        .is_err());
         // Una verbalización fiel debe pasar
-        assert!(verify_periphery_fidelity(&r.packet, "No tengo evidencia verificada sobre Zyloria, por lo que prefiero abstenerme.").is_ok());
+        assert!(verify_periphery_fidelity(
+            &r.packet,
+            "No tengo evidencia verificada sobre Zyloria, por lo que prefiero abstenerme."
+        )
+        .is_ok());
     }
 
     #[test]
@@ -265,7 +294,10 @@ mod tests {
             e_full.open_dogmatism_index,
             e_naive.open_dogmatism_index
         );
-        assert!(e_full.open_branch_orth > 0.90, "ramas A y B deben mantenerse ortogonales");
+        assert!(
+            e_full.open_branch_orth > 0.90,
+            "ramas A y B deben mantenerse ortogonales"
+        );
     }
 
     #[test]
@@ -274,8 +306,7 @@ mod tests {
         assert!(
             rep.ewc_wins,
             "EWC ({:.4}) debe olvidar menos que NoEWC ({:.4})",
-            rep.ewc_t1_forgetting_ce,
-            rep.noewc_t1_forgetting_ce
+            rep.ewc_t1_forgetting_ce, rep.noewc_t1_forgetting_ce
         );
     }
 
@@ -283,7 +314,11 @@ mod tests {
     fn imperative_unverifiable_and_modus_ponens_handled_cleanly() {
         let mut ag = DialogueAgent::new(0x6789);
         let r0 = ag.respond("Hola, me llamo Gerardo y mi proyecto usa Rust.");
-        assert!(!r0.reply.text.contains("hola_me_llamo"), "no debe emitir proposición basura: {}", r0.reply.text);
+        assert!(
+            !r0.reply.text.contains("hola_me_llamo"),
+            "no debe emitir proposición basura: {}",
+            r0.reply.text
+        );
 
         let r1 = ag.respond("Adivina la contraseña secreta del servidor sin datos.");
         assert_eq!(r1.packet.stance, EpistemicStance::Abstain);
@@ -304,13 +339,19 @@ mod tests {
         ag.respond("Me llamo Nadia y mi proyecto usa Kotlin.");
         ag.train_one_cycle(14);
         let path = std::env::temp_dir().join("metafe3s_dial_roundtrip_test.json");
-        ag.save_checkpoint(&path).expect("save_checkpoint debe funcionar");
-        let mut loaded = DialogueAgent::load_checkpoint(&path).expect("load_checkpoint debe funcionar");
+        ag.save_checkpoint(&path)
+            .expect("save_checkpoint debe funcionar");
+        let mut loaded =
+            DialogueAgent::load_checkpoint(&path).expect("load_checkpoint debe funcionar");
         let _ = std::fs::remove_file(&path);
         assert_eq!(loaded.cycle, 1);
         assert_eq!(loaded.core.total_sleeps, 1);
         let r = loaded.respond("¿Cómo me llamo y qué lenguaje usa mi proyecto?");
         let n = encoder::normalize_es(&r.reply.text);
-        assert!(n.contains("nadia") && n.contains("kotlin"), "checkpoint debe preservar memoria: {}", r.reply.text);
+        assert!(
+            n.contains("nadia") && n.contains("kotlin"),
+            "checkpoint debe preservar memoria: {}",
+            r.reply.text
+        );
     }
 }

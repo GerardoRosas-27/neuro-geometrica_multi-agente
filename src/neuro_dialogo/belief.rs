@@ -12,8 +12,8 @@
 #![allow(clippy::needless_range_loop)]
 
 use crate::neuro_dialogo::encoder::{
-    canonical_prop, claims_directly_contradict, stem_es, strip_negation,
-    DialogueIntent, ExtractedClaim, SemanticFrame,
+    canonical_prop, claims_directly_contradict, stem_es, strip_negation, DialogueIntent,
+    ExtractedClaim, SemanticFrame,
 };
 use crate::v4_dataset::{apply_rule, make_object, ObjectClass, FAMILIES};
 use rand::SeedableRng;
@@ -111,40 +111,41 @@ pub struct BeliefStore {
 
 impl BeliefStore {
     pub fn with_core_knowledge() -> Self {
-        let mut s = Self::default();
-        s.concepts = vec![
-            ConceptEntry {
-                id: "colapso_dogmatico".into(),
-                keywords: vec!["dogmat".into(), "entropi".into(), "refut".into(), "ramas".into(), "cuello".into(), "botella".into(), "auto".into()],
-                answer: "Para evitar el colapso dogmático en razonamiento abierto sin feedback externo, mi señal δ_t no premia bajar entropía a ciegas: ejecuto dos ramas con pesos rápidos independientes y ortogonales (F_t^A ⊥ F_t^B). La rama B busca activamente una contra-hipótesis consistente con tus premisas que contradiga a la rama A; además verifico reconstrucción inversa de premisa Φ_rev(z_t) ≈ x_t, sensibilidad contrafactual al negar la premisa y penalización explícita por bucles repetitivos.".into(),
-            },
-            ConceptEntry {
-                id: "arquitectura_3s".into(),
-                keywords: vec!["arquitectur".into(), "metafe".into(), "tres".into(), "escalas".into(), "funcionas".into(), "piensas".into(), "eres".into(), "modulos".into()],
-                answer: "Soy METAFE-3S-Dial, una arquitectura neuro-geométrica metacognitiva de tres escalas: (1) núcleo estructural lento W_0 congelado durante el diálogo más dos ramas rápidas acotadas F_t^A ⊥ F_t^B en bola Frobenius Π_ρ; (2) monitor de conflicto ACC m_t ∈ R⁴ y refutación cruzada adversarial; (3) controlador neuromodulador GRU MetaNet que emite α_t, λ_t, β_t y g_t; (4) plasticidad de tres factores con trazas E_t; y (5) buffer episódico con consolidación offline EWC (Fisher Ω_i). El LLM actúa únicamente como periferia lingüística congelada.".into(),
-            },
-            ConceptEntry {
-                id: "energia_libre".into(),
-                keywords: vec!["energia".into(), "libre".into(), "sorpresa".into(), "variacional".into(), "bayes".into()],
-                answer: "Aprendo minimizando Energía Libre Variacional (sorpresa de predicción más complejidad KL) y midiendo ΔF en cada turno. A diferencia de minimizar entropía de salida de forma ingenua, la Energía Libre exige explicar fielmente las observaciones (baja sorpresa de reconstrucción) manteniendo incertidumbre epistémica honesta cuando falta evidencia.".into(),
-            },
-            ConceptEntry {
-                id: "ewc_memoria".into(),
-                keywords: vec!["ewc".into(), "olvido".into(), "consolidacion".into(), "sueno".into(), "fisher".into(), "largo".into(), "plazo".into()],
-                answer: "Mis pesos rápidos F_t se descartan al cerrar cada episodio o sesión de sueño para no corromper W_0 en caliente. Solo las trayectorias que sobreviven a la refutación cruzada entran al buffer episódico y se destilan offline hacia W_0 mediante Elastic Weight Consolidation (EWC), penalizando desviaciones proporcionales a la diagonal de Fisher Ω_i para prevenir olvido catastrófico.".into(),
-            },
-            ConceptEntry {
-                id: "monitor_acc_neuromod".into(),
-                keywords: vec!["acc".into(), "cingul".into(), "neuromod".into(), "noradrenalin".into(), "acetilcolin".into(), "dopamin".into(), "reset".into(), "bucle".into()],
-                answer: "El monitor ACC extrae en cada paso m_t = [sorpresa/ciclo, desacuerdo adversarial A-vs-B, índice de estancamiento/bucles, saturación plástica ‖F_t‖_F/ρ]. La red recurrente MetaNet GRU convierte m_t en tasa de escritura α_t (noradrenalina), factor de olvido/reset λ_t, precisión inversa β_t (acetilcolina) y compuerta de modo cognitivo g_t.".into(),
-            },
-            ConceptEntry {
-                id: "periferia_llm".into(),
-                keywords: vec!["perifer".into(), "llm".into(), "gemma".into(), "verbaliz".into(), "decodif".into()],
-                answer: "El LLM nunca razona ni modifica mis pesos internos: funciona exclusivamente como periferia lingüística congelada (codificador sensorial opcional y verbalizador de mi DecisionPacket). Además aplico una guardia de fidelidad sobre su salida: si el LLM intenta inventar certezas cuando yo decidí abstenerme o señalé una contradicción, rechazo su salida.".into(),
-            },
-        ];
-        s
+        Self {
+            concepts: vec![
+                ConceptEntry {
+                    id: "colapso_dogmatico".into(),
+                    keywords: vec!["dogmat".into(), "entropi".into(), "refut".into(), "ramas".into(), "cuello".into(), "botella".into(), "auto".into()],
+                    answer: "Para evitar el colapso dogmático en razonamiento abierto sin feedback externo, mi señal δ_t no premia bajar entropía a ciegas: ejecuto dos ramas con pesos rápidos independientes y ortogonales (F_t^A ⊥ F_t^B). La rama B busca activamente una contra-hipótesis consistente con tus premisas que contradiga a la rama A; además verifico reconstrucción inversa de premisa Φ_rev(z_t) ≈ x_t, sensibilidad contrafactual al negar la premisa y penalización explícita por bucles repetitivos.".into(),
+                },
+                ConceptEntry {
+                    id: "arquitectura_3s".into(),
+                    keywords: vec!["arquitectur".into(), "metafe".into(), "tres".into(), "escalas".into(), "funcionas".into(), "piensas".into(), "eres".into(), "modulos".into()],
+                    answer: "Soy METAFE-3S-Dial, una arquitectura neuro-geométrica metacognitiva de tres escalas: (1) núcleo estructural lento W_0 congelado durante el diálogo más dos ramas rápidas acotadas F_t^A ⊥ F_t^B en bola Frobenius Π_ρ; (2) monitor de conflicto ACC m_t ∈ R⁴ y refutación cruzada adversarial; (3) controlador neuromodulador GRU MetaNet que emite α_t, λ_t, β_t y g_t; (4) plasticidad de tres factores con trazas E_t; y (5) buffer episódico con consolidación offline EWC (Fisher Ω_i). El LLM actúa únicamente como periferia lingüística congelada.".into(),
+                },
+                ConceptEntry {
+                    id: "energia_libre".into(),
+                    keywords: vec!["energia".into(), "libre".into(), "sorpresa".into(), "variacional".into(), "bayes".into()],
+                    answer: "Aprendo minimizando Energía Libre Variacional (sorpresa de predicción más complejidad KL) y midiendo ΔF en cada turno. A diferencia de minimizar entropía de salida de forma ingenua, la Energía Libre exige explicar fielmente las observaciones (baja sorpresa de reconstrucción) manteniendo incertidumbre epistémica honesta cuando falta evidencia.".into(),
+                },
+                ConceptEntry {
+                    id: "ewc_memoria".into(),
+                    keywords: vec!["ewc".into(), "olvido".into(), "consolidacion".into(), "sueno".into(), "fisher".into(), "largo".into(), "plazo".into()],
+                    answer: "Mis pesos rápidos F_t se descartan al cerrar cada episodio o sesión de sueño para no corromper W_0 en caliente. Solo las trayectorias que sobreviven a la refutación cruzada entran al buffer episódico y se destilan offline hacia W_0 mediante Elastic Weight Consolidation (EWC), penalizando desviaciones proporcionales a la diagonal de Fisher Ω_i para prevenir olvido catastrófico.".into(),
+                },
+                ConceptEntry {
+                    id: "monitor_acc_neuromod".into(),
+                    keywords: vec!["acc".into(), "cingul".into(), "neuromod".into(), "noradrenalin".into(), "acetilcolin".into(), "dopamin".into(), "reset".into(), "bucle".into()],
+                    answer: "El monitor ACC extrae en cada paso m_t = [sorpresa/ciclo, desacuerdo adversarial A-vs-B, índice de estancamiento/bucles, saturación plástica ‖F_t‖_F/ρ]. La red recurrente MetaNet GRU convierte m_t en tasa de escritura α_t (noradrenalina), factor de olvido/reset λ_t, precisión inversa β_t (acetilcolina) y compuerta de modo cognitivo g_t.".into(),
+                },
+                ConceptEntry {
+                    id: "periferia_llm".into(),
+                    keywords: vec!["perifer".into(), "llm".into(), "gemma".into(), "verbaliz".into(), "decodif".into()],
+                    answer: "El LLM nunca razona ni modifica mis pesos internos: funciona exclusivamente como periferia lingüística congelada (codificador sensorial opcional y verbalizador de mi DecisionPacket). Además aplico una guardia de fidelidad sobre su salida: si el LLM intenta inventar certezas cuando yo decidí abstenerme o señalé una contradicción, rechazo su salida.".into(),
+                },
+            ],
+            ..Self::default()
+        }
     }
 
     pub fn clear_working_memory(&mut self) {
@@ -269,7 +270,12 @@ impl BeliefStore {
 
         for cl in &frame.claims {
             match cl {
-                ExtractedClaim::Implies { ant_prop, ant_pol, cons_prop, cons_pol } => {
+                ExtractedClaim::Implies {
+                    ant_prop,
+                    ant_pol,
+                    cons_prop,
+                    cons_pol,
+                } => {
                     // Evitar duplicados exactos
                     if !self.rules.iter().any(|r| {
                         r.ant_prop == *ant_prop
@@ -293,7 +299,11 @@ impl BeliefStore {
                         ));
                     }
                 }
-                ExtractedClaim::Universal { category, property, polarity } => {
+                ExtractedClaim::Universal {
+                    category,
+                    property,
+                    polarity,
+                } => {
                     if let Some(prev) = self
                         .universals
                         .iter_mut()
@@ -303,7 +313,9 @@ impl BeliefStore {
                             if frame.has_correction {
                                 prev.polarity = *polarity;
                                 prev.turn = t;
-                                revisions.push(format!("actualizada regla universal sobre `{category}` → `{property}`"));
+                                revisions.push(format!(
+                                    "actualizada regla universal sobre `{category}` → `{property}`"
+                                ));
                             } else {
                                 conflicts.push(format!(
                                     "contradicción con regla previa: `{category}` vs `{property}`"
@@ -325,9 +337,17 @@ impl BeliefStore {
                         ));
                     }
                 }
-                ExtractedClaim::Fact { subject, relation, object, polarity } => {
+                ExtractedClaim::Fact {
+                    subject,
+                    relation,
+                    object,
+                    polarity,
+                } => {
                     // Atributos funcionales únicos (p.ej. usuario.nombre, proyecto.usa): actualización si es corrección
-                    let is_functional = matches!(relation.as_str(), "nombre" | "usa" | "vive_en" | "trabaja_en");
+                    let is_functional = matches!(
+                        relation.as_str(),
+                        "nombre" | "usa" | "vive_en" | "trabaja_en"
+                    );
                     if let Some(prev) = self.facts.iter_mut().find(|f| {
                         f.subject == *subject
                             && f.relation == *relation
@@ -345,7 +365,9 @@ impl BeliefStore {
                             if frame.has_correction {
                                 prev.polarity = *polarity;
                                 prev.turn = t;
-                                revisions.push(format!("corregí polaridad de `{subject} {relation} {object}`"));
+                                revisions.push(format!(
+                                    "corregí polaridad de `{subject} {relation} {object}`"
+                                ));
                             } else {
                                 conflicts.push(format!(
                                     "antes afirmaste `{subject} {relation} {object}` ({}) y ahora lo opuesto",
@@ -382,7 +404,10 @@ impl BeliefStore {
                         if prev_pol != *polarity {
                             if frame.has_correction {
                                 self.props.insert(name.clone(), (*polarity, t));
-                                revisions.push(format!("actualicé `{name}` a {}", if *polarity { "verdadero" } else { "falso" }));
+                                revisions.push(format!(
+                                    "actualicé `{name}` a {}",
+                                    if *polarity { "verdadero" } else { "falso" }
+                                ));
                             } else if prev_t < t {
                                 conflicts.push(format!(
                                     "en el turno {prev_t} `{name}` era {} y ahora es {}",
@@ -530,10 +555,7 @@ impl BeliefStore {
         // 10. Afirmación / registro de hechos o reglas nuevas
         if !stored_notes.is_empty() {
             let mut extra = String::new();
-            if let Some((prop, pol)) = derived
-                .iter()
-                .find(|(k, _)| !self.props.contains_key(*k))
-            {
+            if let Some((prop, pol)) = derived.iter().find(|(k, _)| !self.props.contains_key(*k)) {
                 extra = format!(
                     " Además, por deducción se sigue que `{prop}` es {}.",
                     if *pol { "verdadero" } else { "falso" }
@@ -569,7 +591,9 @@ impl BeliefStore {
     }
 
     /// Cierre deductivo (Modus Ponens, Modus Tollens, transitividad categórica).
-    pub fn deductive_closure(&self) -> (HashMap<String, bool>, HashMap<String, String>, Vec<String>) {
+    pub fn deductive_closure(
+        &self,
+    ) -> (HashMap<String, bool>, HashMap<String, String>, Vec<String>) {
         let mut known: HashMap<String, bool> = self
             .props
             .iter()
@@ -605,7 +629,10 @@ impl BeliefStore {
                             known.insert(r.cons_prop.clone(), r.cons_pol);
                             chains.insert(
                                 r.cons_prop.clone(),
-                                format!("Modus Ponens: `{ant_k}` ({ant_v}) y regla `{}` → `{}`", r.ant_prop, r.cons_prop),
+                                format!(
+                                    "Modus Ponens: `{ant_k}` ({ant_v}) y regla `{}` → `{}`",
+                                    r.ant_prop, r.cons_prop
+                                ),
                             );
                             changed = true;
                         }
@@ -642,24 +669,45 @@ impl BeliefStore {
 
     fn answer_personal_memory_query(&self, frame: &SemanticFrame) -> Option<GroundingVerdict> {
         let norm = &frame.normalized;
-        let asks_name = norm.contains("como me llamo") || norm.contains("mi nombre") || norm.contains("quien soy");
-        let asks_proj = norm.contains("mi proyecto") || norm.contains("que lenguaje") || norm.contains("que usa");
-        let asks_all = norm.contains("que sabes de mi") || norm.contains("que recuerdas") || norm.contains("que sabes sobre");
+        let asks_name = norm.contains("como me llamo")
+            || norm.contains("mi nombre")
+            || norm.contains("quien soy");
+        let asks_proj = norm.contains("mi proyecto")
+            || norm.contains("que lenguaje")
+            || norm.contains("que usa");
+        let asks_all = norm.contains("que sabes de mi")
+            || norm.contains("que recuerdas")
+            || norm.contains("que sabes sobre");
 
         if asks_name || asks_proj || asks_all {
             let mut parts = Vec::new();
             let mut ev = Vec::new();
             if asks_name || asks_all {
-                if let Some(f) = self.facts.iter().rev().find(|f| f.subject == "usuario" && f.relation == "nombre" && f.polarity) {
+                if let Some(f) = self
+                    .facts
+                    .iter()
+                    .rev()
+                    .find(|f| f.subject == "usuario" && f.relation == "nombre" && f.polarity)
+                {
                     parts.push(format!("Te llamas {}", capitalize(&f.object)));
-                    ev.push(format!("memoria turno {}: usuario.nombre = {}", f.turn, f.object));
+                    ev.push(format!(
+                        "memoria turno {}: usuario.nombre = {}",
+                        f.turn, f.object
+                    ));
                 }
             }
             if asks_proj || asks_all {
                 for f in self.facts.iter().rev() {
                     if f.subject == "proyecto" && f.polarity {
-                        parts.push(format!("tu proyecto {} {}", f.relation, f.object.replace('_', " ")));
-                        ev.push(format!("memoria turno {}: proyecto.{} = {}", f.turn, f.relation, f.object));
+                        parts.push(format!(
+                            "tu proyecto {} {}",
+                            f.relation,
+                            f.object.replace('_', " ")
+                        ));
+                        ev.push(format!(
+                            "memoria turno {}: proyecto.{} = {}",
+                            f.turn, f.relation, f.object
+                        ));
                     }
                 }
             }
@@ -671,7 +719,10 @@ impl BeliefStore {
                         f.relation,
                         f.object.replace('_', " ")
                     ));
-                    ev.push(format!("memoria turno {}: {} {} {}", f.turn, f.subject, f.relation, f.object));
+                    ev.push(format!(
+                        "memoria turno {}: {} {} {}",
+                        f.turn, f.subject, f.relation, f.object
+                    ));
                 }
             }
             if !parts.is_empty() {
@@ -681,7 +732,10 @@ impl BeliefStore {
                     stance: EpistemicStance::Assert,
                     thesis: format!("Según nuestra conversación: {}.", parts.join("; ")),
                     evidence: ev,
-                    refutation_notes: vec!["Hechos recuperados directamente del grafo de creencias sin contradicción.".into()],
+                    refutation_notes: vec![
+                        "Hechos recuperados directamente del grafo de creencias sin contradicción."
+                            .into(),
+                    ],
                     belief_conflict: false,
                     belief_revised: false,
                 });
@@ -719,8 +773,14 @@ impl BeliefStore {
         // Búsqueda general por entidad restringida estrictamente a la cláusula interrogativa
         for f in self.facts.iter().rev() {
             let subj_stem = stem_es(&f.subject);
-            if q_terms.iter().any(|qt| f.subject.contains(qt) || qt.contains(&subj_stem))
-                && (q_part.contains(&f.relation) || q_part.contains("que ") || q_part.contains("es ") || q_part.contains("usa ") || q_part.contains("vive "))
+            if q_terms
+                .iter()
+                .any(|qt| f.subject.contains(qt) || qt.contains(&subj_stem))
+                && (q_part.contains(&f.relation)
+                    || q_part.contains("que ")
+                    || q_part.contains("es ")
+                    || q_part.contains("usa ")
+                    || q_part.contains("vive "))
             {
                 return Some(GroundingVerdict {
                     grounded: true,
@@ -733,7 +793,10 @@ impl BeliefStore {
                         f.object.replace('_', " "),
                         if f.polarity { "afirmativo" } else { "negativo" }
                     ),
-                    evidence: vec![format!("memoria turno {}: {} {} {}", f.turn, f.subject, f.relation, f.object)],
+                    evidence: vec![format!(
+                        "memoria turno {}: {} {} {}",
+                        f.turn, f.subject, f.relation, f.object
+                    )],
                     refutation_notes: vec!["Consistente con memoria activa.".into()],
                     belief_conflict: false,
                     belief_revised: false,
@@ -880,12 +943,20 @@ impl BeliefStore {
                             symbolic_delta: 0.95,
                             stance: EpistemicStance::Assert,
                             thesis: if v {
-                                format!("Sí: por Modus Ponens se deduce que `{}` es verdadero.", r.cons_prop.replace('_', " "))
+                                format!(
+                                    "Sí: por Modus Ponens se deduce que `{}` es verdadero.",
+                                    r.cons_prop.replace('_', " ")
+                                )
                             } else {
-                                format!("No: se concluye que `{}` es falso.", r.cons_prop.replace('_', " "))
+                                format!(
+                                    "No: se concluye que `{}` es falso.",
+                                    r.cons_prop.replace('_', " ")
+                                )
                             },
                             evidence: vec![ev],
-                            refutation_notes: vec!["Rama B no encontró contramodelo consistente.".into()],
+                            refutation_notes: vec![
+                                "Rama B no encontró contramodelo consistente.".into()
+                            ],
                             belief_conflict: false,
                             belief_revised: false,
                         });
@@ -919,9 +990,11 @@ impl BeliefStore {
     fn check_syllogism(&self, start: &str, target: &str) -> Option<(bool, String)> {
         // 1. Cadena positiva: start ⊆ ... ⊆ target
         let mut vis: HashSet<String> = HashSet::new();
-        let mut queue: Vec<(String, Vec<String>)> = vec![(start.to_string(), vec![start.to_string()])];
+        let mut queue: Vec<(String, Vec<String>)> =
+            vec![(start.to_string(), vec![start.to_string()])];
         vis.insert(start.to_string());
-        let mut reachable_pos: Vec<(String, Vec<String>)> = vec![(start.to_string(), vec![start.to_string()])];
+        let mut reachable_pos: Vec<(String, Vec<String>)> =
+            vec![(start.to_string(), vec![start.to_string()])];
         while let Some((cur, path)) = queue.pop() {
             for u in &self.universals {
                 if u.polarity && (u.category == cur || stem_es(&u.category) == stem_es(&cur)) {
@@ -949,7 +1022,12 @@ impl BeliefStore {
                     if (m_cat && t_prop) || (t_cat && m_prop) {
                         return Some((
                             false,
-                            format!("{} y exclusión `ningún {} es {}`", path.join(" ⊆ "), u.category, u.property),
+                            format!(
+                                "{} y exclusión `ningún {} es {}`",
+                                path.join(" ⊆ "),
+                                u.category,
+                                u.property
+                            ),
                         ));
                     }
                 }
@@ -987,10 +1065,19 @@ impl BeliefStore {
         for cl in &hypo_frame.claims {
             match cl {
                 ExtractedClaim::Prop { name, polarity } => {
-                    sandbox.props.insert(name.clone(), (*polarity, sandbox.turn + 1));
+                    sandbox
+                        .props
+                        .insert(name.clone(), (*polarity, sandbox.turn + 1));
                 }
-                ExtractedClaim::Fact { subject, relation, object, polarity } => {
-                    sandbox.facts.retain(|f| !(f.subject == *subject && f.relation == *relation));
+                ExtractedClaim::Fact {
+                    subject,
+                    relation,
+                    object,
+                    polarity,
+                } => {
+                    sandbox
+                        .facts
+                        .retain(|f| !(f.subject == *subject && f.relation == *relation));
                     sandbox.facts.push(StoredFact {
                         subject: subject.clone(),
                         relation: relation.clone(),
@@ -1008,8 +1095,15 @@ impl BeliefStore {
         let mut diffs = Vec::new();
         for (k, &v) in &cf_d {
             if real_d.get(k) != Some(&v) {
-                let why = cf_chains.get(k).cloned().unwrap_or_else(|| "supuesto contrafactual".into());
-                diffs.push(format!("`{}` pasaría a ser {} ({why})", k.replace('_', " "), if v { "verdadero" } else { "falso" }));
+                let why = cf_chains
+                    .get(k)
+                    .cloned()
+                    .unwrap_or_else(|| "supuesto contrafactual".into());
+                diffs.push(format!(
+                    "`{}` pasaría a ser {} ({why})",
+                    k.replace('_', " "),
+                    if v { "verdadero" } else { "falso" }
+                ));
             }
         }
         if diffs.is_empty() && !hypo_desc.is_empty() {
@@ -1050,7 +1144,11 @@ impl BeliefStore {
         let norm = &frame.normalized;
         let mut best: Option<(usize, &ConceptEntry)> = None;
         for c in &self.concepts {
-            let hits = c.keywords.iter().filter(|kw| norm.contains(kw.as_str())).count();
+            let hits = c
+                .keywords
+                .iter()
+                .filter(|kw| norm.contains(kw.as_str()))
+                .count();
             if hits >= 1 && best.map(|(bh, _)| hits > bh).unwrap_or(true) {
                 best = Some((hits, c));
             }
@@ -1062,8 +1160,13 @@ impl BeliefStore {
                 symbolic_delta: 0.85,
                 stance: EpistemicStance::Assert,
                 thesis: c.answer.clone(),
-                evidence: vec![format!("conocimiento estructural verificado: `{}` (coincidencias={hits})", c.id)],
-                refutation_notes: vec!["Coherente con los 5 módulos activos y la telemetría interna.".into()],
+                evidence: vec![format!(
+                    "conocimiento estructural verificado: `{}` (coincidencias={hits})",
+                    c.id
+                )],
+                refutation_notes: vec![
+                    "Coherente con los 5 módulos activos y la telemetría interna.".into(),
+                ],
                 belief_conflict: false,
                 belief_revised: false,
             });
@@ -1082,7 +1185,12 @@ fn capitalize(s: &str) -> String {
 
 fn describe_claim(c: &ExtractedClaim) -> String {
     match c {
-        ExtractedClaim::Fact { subject, relation, object, polarity } => {
+        ExtractedClaim::Fact {
+            subject,
+            relation,
+            object,
+            polarity,
+        } => {
             format!(
                 "{} {} {} ({})",
                 subject.replace('_', " "),
@@ -1092,11 +1200,26 @@ fn describe_claim(c: &ExtractedClaim) -> String {
             )
         }
         ExtractedClaim::Prop { name, polarity } => {
-            format!("{} ({})", name.replace('_', " "), if *polarity { "verdadero" } else { "falso" })
+            format!(
+                "{} ({})",
+                name.replace('_', " "),
+                if *polarity { "verdadero" } else { "falso" }
+            )
         }
-        ExtractedClaim::Implies { ant_prop, cons_prop, .. } => format!("{ant_prop} → {cons_prop}"),
-        ExtractedClaim::Universal { category, property, polarity } => {
-            format!("{} {category} → {property}", if *polarity { "todos" } else { "ningún" })
+        ExtractedClaim::Implies {
+            ant_prop,
+            cons_prop,
+            ..
+        } => format!("{ant_prop} → {cons_prop}"),
+        ExtractedClaim::Universal {
+            category,
+            property,
+            polarity,
+        } => {
+            format!(
+                "{} {category} → {property}",
+                if *polarity { "todos" } else { "ningún" }
+            )
         }
     }
 }
@@ -1167,20 +1290,43 @@ fn lex_arith(s: &str) -> Result<Vec<ArithTok>, String> {
     while i < cs.len() {
         match cs[i] {
             c if c.is_whitespace() => i += 1,
-            '+' => { out.push(ArithTok::Plus); i += 1; }
-            '-' => { out.push(ArithTok::Minus); i += 1; }
-            '*' => { out.push(ArithTok::Mul); i += 1; }
-            '/' => { out.push(ArithTok::Div); i += 1; }
-            '^' => { out.push(ArithTok::Pow); i += 1; }
-            '(' => { out.push(ArithTok::LParen); i += 1; }
-            ')' => { out.push(ArithTok::RParen); i += 1; }
+            '+' => {
+                out.push(ArithTok::Plus);
+                i += 1;
+            }
+            '-' => {
+                out.push(ArithTok::Minus);
+                i += 1;
+            }
+            '*' => {
+                out.push(ArithTok::Mul);
+                i += 1;
+            }
+            '/' => {
+                out.push(ArithTok::Div);
+                i += 1;
+            }
+            '^' => {
+                out.push(ArithTok::Pow);
+                i += 1;
+            }
+            '(' => {
+                out.push(ArithTok::LParen);
+                i += 1;
+            }
+            ')' => {
+                out.push(ArithTok::RParen);
+                i += 1;
+            }
             c if c.is_ascii_digit() || c == '.' => {
                 let start = i;
                 while i < cs.len() && (cs[i].is_ascii_digit() || cs[i] == '.') {
                     i += 1;
                 }
                 let num_s: String = cs[start..i].iter().collect();
-                let n = num_s.parse::<f64>().map_err(|_| format!("número inválido: {num_s}"))?;
+                let n = num_s
+                    .parse::<f64>()
+                    .map_err(|_| format!("número inválido: {num_s}"))?;
                 out.push(ArithTok::Num(n));
             }
             other => return Err(format!("token aritmético inesperado: {other}")),
@@ -1193,8 +1339,14 @@ fn parse_add(toks: &[ArithTok], pos: &mut usize) -> Result<f64, String> {
     let mut v = parse_mul(toks, pos)?;
     while *pos < toks.len() {
         match toks[*pos] {
-            ArithTok::Plus => { *pos += 1; v += parse_mul(toks, pos)?; }
-            ArithTok::Minus => { *pos += 1; v -= parse_mul(toks, pos)?; }
+            ArithTok::Plus => {
+                *pos += 1;
+                v += parse_mul(toks, pos)?;
+            }
+            ArithTok::Minus => {
+                *pos += 1;
+                v -= parse_mul(toks, pos)?;
+            }
             _ => break,
         }
     }
@@ -1205,7 +1357,10 @@ fn parse_mul(toks: &[ArithTok], pos: &mut usize) -> Result<f64, String> {
     let mut v = parse_pow(toks, pos)?;
     while *pos < toks.len() {
         match toks[*pos] {
-            ArithTok::Mul => { *pos += 1; v *= parse_pow(toks, pos)?; }
+            ArithTok::Mul => {
+                *pos += 1;
+                v *= parse_pow(toks, pos)?;
+            }
             ArithTok::Div => {
                 *pos += 1;
                 let d = parse_pow(toks, pos)?;
@@ -1222,12 +1377,10 @@ fn parse_mul(toks: &[ArithTok], pos: &mut usize) -> Result<f64, String> {
 
 fn parse_pow(toks: &[ArithTok], pos: &mut usize) -> Result<f64, String> {
     let base = parse_unary(toks, pos)?;
-    if *pos < toks.len() {
-        if matches!(toks[*pos], ArithTok::Pow) {
-            *pos += 1;
-            let exp = parse_pow(toks, pos)?;
-            return Ok(base.powf(exp));
-        }
+    if *pos < toks.len() && matches!(toks[*pos], ArithTok::Pow) {
+        *pos += 1;
+        let exp = parse_pow(toks, pos)?;
+        return Ok(base.powf(exp));
     }
     Ok(base)
 }
@@ -1237,8 +1390,14 @@ fn parse_unary(toks: &[ArithTok], pos: &mut usize) -> Result<f64, String> {
         return Err("fin inesperado de expresión".into());
     }
     match toks[*pos] {
-        ArithTok::Minus => { *pos += 1; Ok(-parse_unary(toks, pos)?) }
-        ArithTok::Plus => { *pos += 1; parse_unary(toks, pos) }
+        ArithTok::Minus => {
+            *pos += 1;
+            Ok(-parse_unary(toks, pos)?)
+        }
+        ArithTok::Plus => {
+            *pos += 1;
+            parse_unary(toks, pos)
+        }
         ArithTok::LParen => {
             *pos += 1;
             let v = parse_add(toks, pos)?;
@@ -1248,7 +1407,10 @@ fn parse_unary(toks: &[ArithTok], pos: &mut usize) -> Result<f64, String> {
             *pos += 1;
             Ok(v)
         }
-        ArithTok::Num(n) => { *pos += 1; Ok(n) }
+        ArithTok::Num(n) => {
+            *pos += 1;
+            Ok(n)
+        }
         _ => Err("factor inválido".into()),
     }
 }

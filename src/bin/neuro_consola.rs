@@ -85,7 +85,9 @@ fn configure_periphery(ag: &mut DialogueAgent, args: &[String]) {
                     ag.periphery = b;
                     return;
                 }
-                Err(e) => eprintln!("[periferia] No se pudo abrir GGUF ({e}); usando verbalizador nativo."),
+                Err(e) => eprintln!(
+                    "[periferia] No se pudo abrir GGUF ({e}); usando verbalizador nativo."
+                ),
             }
         }
     }
@@ -152,7 +154,9 @@ fn run_infinite_train(args: &[String]) {
         .and_then(|v| v.parse().ok())
         .unwrap_or(5)
         .max(1);
-    let seed = arg(args, "--seed").map(|s| parse_seed(&s)).unwrap_or(0x35D1);
+    let seed = arg(args, "--seed")
+        .map(|s| parse_seed(&s))
+        .unwrap_or(0x35D1);
     let ckpt = PathBuf::from(arg(args, "--ckpt").unwrap_or_else(|| DEFAULT_CKPT.into()));
     let log_path = PathBuf::from(arg(args, "--log").unwrap_or_else(|| DEFAULT_LOG.into()));
 
@@ -199,11 +203,12 @@ fn run_infinite_train(args: &[String]) {
         }
         last_good = ag.core.clone();
 
-        let eval_opt = if m.cycle % eval_every == 0 || (cycles > 0 && done_this_run == cycles) {
-            Some(evaluate_sealed_and_open(&ag.core, seed))
-        } else {
-            None
-        };
+        let eval_opt =
+            if m.cycle.is_multiple_of(eval_every) || (cycles > 0 && done_this_run == cycles) {
+                Some(evaluate_sealed_and_open(&ag.core, seed))
+            } else {
+                None
+            };
 
         if let Err(e) = ag.save_checkpoint(&ckpt) {
             eprintln!("[ckpt] Error guardando: {e}");
@@ -272,7 +277,9 @@ fn run_infinite_train(args: &[String]) {
 
 /// Modo 2: Consola Interactiva de Conversación + Hilo de Entrenamiento Infinito en Segundo Plano.
 fn run_chat(args: &[String]) {
-    let seed = arg(args, "--seed").map(|s| parse_seed(&s)).unwrap_or(0x35D1);
+    let seed = arg(args, "--seed")
+        .map(|s| parse_seed(&s))
+        .unwrap_or(0x35D1);
     let warmup: u64 = arg(args, "--warmup")
         .and_then(|v| v.parse().ok())
         .unwrap_or(8);
@@ -312,12 +319,14 @@ fn run_chat(args: &[String]) {
                         g.total_sleeps = local_core.total_sleeps;
                         g.total_dogma_blocks = local_core.total_dogma_blocks;
                     }
-                    if next_cy % 10 == 0 {
+                    if next_cy.is_multiple_of(10) {
                         let tmp_ag = DialogueAgent {
                             seed,
                             cycle: next_cy,
                             core: local_core.clone(),
-                            belief: cdt_rqm_epr::neuro_dialogo::belief::BeliefStore::with_core_knowledge(),
+                            belief:
+                                cdt_rqm_epr::neuro_dialogo::belief::BeliefStore::with_core_knowledge(
+                                ),
                             periphery: PeripheryBackend::NativeVerbalizer,
                             prev_vec: None,
                             last_turn: None,
@@ -533,7 +542,10 @@ fn run_chat(args: &[String]) {
     bg_quit.store(true, Ordering::Relaxed);
     let _ = bg_handle.join();
     let _ = ag.save_checkpoint(&ckpt);
-    println!("\nSesión cerrada y checkpoint guardado en {}.", ckpt.display());
+    println!(
+        "\nSesión cerrada y checkpoint guardado en {}.",
+        ckpt.display()
+    );
 }
 
 fn print_turn(out: &cdt_rqm_epr::neuro_dialogo::TurnOutput) {

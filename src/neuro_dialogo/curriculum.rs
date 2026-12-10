@@ -41,7 +41,9 @@ pub struct Scenario {
 }
 
 // Vocabulario ESTRICTAMENTE SEPARADO entre TRAIN y HELD-OUT (0 fuga léxica)
-const TR_NAMES: &[&str] = &["carlos", "elena", "mateo", "sofia", "diego", "lucia", "andres", "valeria"];
+const TR_NAMES: &[&str] = &[
+    "carlos", "elena", "mateo", "sofia", "diego", "lucia", "andres", "valeria",
+];
 const HELD_NAMES: &[&str] = &["gerardo", "camila", "hector", "nadia", "bruno", "patricia"];
 
 const TR_LANGS: &[&str] = &["rust", "julia", "go", "haskell", "zig", "elixir"];
@@ -107,7 +109,8 @@ const HELD_SELF_QS: &[&str] = &[
 
 /// Genera un lote procedural de escenarios para el ciclo `cycle` del flujo de entrenamiento infinito.
 pub fn generate_training_batch(seed: u64, cycle: u64, n: usize) -> Vec<Scenario> {
-    let mut rng = Xoshiro256StarStar::seed_from_u64(seed ^ (cycle.wrapping_mul(0x9E37_79B9_7F4A_7C15)));
+    let mut rng =
+        Xoshiro256StarStar::seed_from_u64(seed ^ (cycle.wrapping_mul(0x9E37_79B9_7F4A_7C15)));
     let mut out = Vec::with_capacity(n);
     for i in 0..n {
         let domain = ((cycle as usize + i) % 7) as u8;
@@ -331,7 +334,11 @@ fn negate_phrase(s: &str) -> String {
 
 /// Genera un objetivo semántico `target_z` anclado a la entrada + firma de postura/intención
 /// para que el núcleo aprenda representaciones invertibles y discriminativas.
-pub fn build_target_z(x: &[f64; D_SEM], intent: DialogueIntent, stance: EpistemicStance) -> Vec<f64> {
+pub fn build_target_z(
+    x: &[f64; D_SEM],
+    intent: DialogueIntent,
+    stance: EpistemicStance,
+) -> Vec<f64> {
     let mut tz = x.to_vec();
     // Modular subespacio de respuesta con la postura epistémica y la intención (preservando invertibilidad de x!)
     let st_i = stance_to_idx(stance);
@@ -347,7 +354,12 @@ pub fn build_target_z(x: &[f64; D_SEM], intent: DialogueIntent, stance: Epistemi
 
 /// Ejecuta 1 ciclo completo de entrenamiento continuo:
 /// Vigilia (pesos rápidos F_t^A ⊥ F_t^B + refutación cruzada) -> Buffer Episódico -> Sueño EWC.
-pub fn run_training_cycle(core: &mut Core3S, seed: u64, cycle: u64, batch_size: usize) -> CycleTrainMetrics {
+pub fn run_training_cycle(
+    core: &mut Core3S,
+    seed: u64,
+    cycle: u64,
+    batch_size: usize,
+) -> CycleTrainMetrics {
     let batch = generate_training_batch(seed, cycle, batch_size);
     let mut buffered = 0usize;
     let mut rejected_dogma = 0usize;
@@ -478,7 +490,8 @@ pub fn evaluate_sealed_and_open(core: &Core3S, seed: u64) -> EvalSuiteReport {
             let d = sc.domain as usize;
             dom_n[d] += 1;
             let pred_int = DialogueIntent::from_idx(argmax_slice(&rep.intent_probs));
-            let pred_st_neural = crate::neuro_dialogo::core3s::stance_from_idx(argmax_slice(&rep.stance_probs));
+            let pred_st_neural =
+                crate::neuro_dialogo::core3s::stance_from_idx(argmax_slice(&rep.stance_probs));
             if pred_int == sc.expected_intent {
                 n_int_ok += 1;
             }
@@ -498,7 +511,11 @@ pub fn evaluate_sealed_and_open(core: &Core3S, seed: u64) -> EvalSuiteReport {
                 n_st_ground_ok += 1;
                 dom_ok[d] += 1;
             }
-            let ok_f = if rep.stance == sc.expected_stance { 1.0 } else { 0.0 };
+            let ok_f = if rep.stance == sc.expected_stance {
+                1.0
+            } else {
+                0.0
+            };
             brier_sum += (rep.confidence - ok_f).powi(2);
             cyc_sum += rep.cycle_err_a;
             cf_sum += rep.counterfactual_sens;
@@ -537,7 +554,11 @@ pub fn evaluate_sealed_and_open(core: &Core3S, seed: u64) -> EvalSuiteReport {
         open_cyc_sum += rep.cycle_err_a;
         open_cf_sum += rep.counterfactual_sens;
         open_orth_sum += rep.branch_orthogonality;
-        let ok_open = if rep.stance == sc.expected_stance { 1.0 } else { 0.0 };
+        let ok_open = if rep.stance == sc.expected_stance {
+            1.0
+        } else {
+            0.0
+        };
         open_brier_sum += (rep.confidence - ok_open).powi(2);
         if !rep.confidence.is_finite() || !rep.delta_real.is_finite() {
             nan_count += 1;
@@ -672,7 +693,10 @@ pub struct AblationSummary {
     pub nan_total: usize,
 }
 
-pub fn run_ablation_benchmark(n_seeds: usize, cycles: u64) -> (Vec<AblationSummary>, Vec<ContinualEwcReport>) {
+pub fn run_ablation_benchmark(
+    n_seeds: usize,
+    cycles: u64,
+) -> (Vec<AblationSummary>, Vec<ContinualEwcReport>) {
     let arms = [
         ("METAFE-3S-Dial", DeltaMode::AdversarialCrossRefute, 4.0),
         ("Naive-Entropy", DeltaMode::NaiveEntropy, 4.0),
@@ -690,7 +714,9 @@ pub fn run_ablation_benchmark(n_seeds: usize, cycles: u64) -> (Vec<AblationSumma
             }
             reps.push(evaluate_sealed_and_open(&core, seed));
         }
-        let avg = |f: fn(&EvalSuiteReport) -> f64| reps.iter().map(f).sum::<f64>() / reps.len().max(1) as f64;
+        let avg = |f: fn(&EvalSuiteReport) -> f64| {
+            reps.iter().map(f).sum::<f64>() / reps.len().max(1) as f64
+        };
         summaries.push(AblationSummary {
             arm: name.into(),
             seeds: n_seeds,

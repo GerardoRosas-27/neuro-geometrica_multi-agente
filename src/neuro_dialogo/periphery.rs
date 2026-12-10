@@ -77,7 +77,9 @@ impl PeripheryBackend {
         match self {
             Self::NativeVerbalizer => "verbalizador-nativo (0 LLM)".into(),
             Self::LocalGemma { path, .. } => format!("Gemma2-GGUF congelado ({path})"),
-            Self::OpenAiApi { model, base_url, .. } => format!("LLM-API congelado ({model} @ {base_url})"),
+            Self::OpenAiApi {
+                model, base_url, ..
+            } => format!("LLM-API congelado ({model} @ {base_url})"),
         }
     }
 
@@ -125,7 +127,9 @@ impl PeripheryBackend {
                                 text: render_native_spanish(pkt),
                                 backend: self.label(),
                                 fidelity_ok: false,
-                                fidelity_issue: Some(format!("Guardia rechazó salida Gemma: {issue}")),
+                                fidelity_issue: Some(format!(
+                                    "Guardia rechazó salida Gemma: {issue}"
+                                )),
                                 fallback_used: true,
                                 elapsed_ms: t0.elapsed().as_secs_f64() * 1e3,
                             },
@@ -154,46 +158,46 @@ impl PeripheryBackend {
                 model,
                 api_key,
                 timeout_secs,
-            } => {
-                match call_openai_periphery(base_url, model, api_key, *timeout_secs, pkt) {
-                    Ok(cand) if !cand.trim().is_empty() => {
-                        match verify_periphery_fidelity(pkt, &cand) {
-                            Ok(()) => PeripheryReply {
-                                text: cand,
-                                backend: self.label(),
-                                fidelity_ok: true,
-                                fidelity_issue: None,
-                                fallback_used: false,
-                                elapsed_ms: t0.elapsed().as_secs_f64() * 1e3,
-                            },
-                            Err(issue) => PeripheryReply {
-                                text: render_native_spanish(pkt),
-                                backend: self.label(),
-                                fidelity_ok: false,
-                                fidelity_issue: Some(format!("Guardia rechazó alucinación del LLM periférico: {issue}")),
-                                fallback_used: true,
-                                elapsed_ms: t0.elapsed().as_secs_f64() * 1e3,
-                            },
-                        }
+            } => match call_openai_periphery(base_url, model, api_key, *timeout_secs, pkt) {
+                Ok(cand) if !cand.trim().is_empty() => {
+                    match verify_periphery_fidelity(pkt, &cand) {
+                        Ok(()) => PeripheryReply {
+                            text: cand,
+                            backend: self.label(),
+                            fidelity_ok: true,
+                            fidelity_issue: None,
+                            fallback_used: false,
+                            elapsed_ms: t0.elapsed().as_secs_f64() * 1e3,
+                        },
+                        Err(issue) => PeripheryReply {
+                            text: render_native_spanish(pkt),
+                            backend: self.label(),
+                            fidelity_ok: false,
+                            fidelity_issue: Some(format!(
+                                "Guardia rechazó alucinación del LLM periférico: {issue}"
+                            )),
+                            fallback_used: true,
+                            elapsed_ms: t0.elapsed().as_secs_f64() * 1e3,
+                        },
                     }
-                    Ok(_) => PeripheryReply {
-                        text: render_native_spanish(pkt),
-                        backend: self.label(),
-                        fidelity_ok: false,
-                        fidelity_issue: Some("LLM-API devolvió texto vacío".into()),
-                        fallback_used: true,
-                        elapsed_ms: t0.elapsed().as_secs_f64() * 1e3,
-                    },
-                    Err(e) => PeripheryReply {
-                        text: render_native_spanish(pkt),
-                        backend: self.label(),
-                        fidelity_ok: false,
-                        fidelity_issue: Some(e),
-                        fallback_used: true,
-                        elapsed_ms: t0.elapsed().as_secs_f64() * 1e3,
-                    },
                 }
-            }
+                Ok(_) => PeripheryReply {
+                    text: render_native_spanish(pkt),
+                    backend: self.label(),
+                    fidelity_ok: false,
+                    fidelity_issue: Some("LLM-API devolvió texto vacío".into()),
+                    fallback_used: true,
+                    elapsed_ms: t0.elapsed().as_secs_f64() * 1e3,
+                },
+                Err(e) => PeripheryReply {
+                    text: render_native_spanish(pkt),
+                    backend: self.label(),
+                    fidelity_ok: false,
+                    fidelity_issue: Some(e),
+                    fallback_used: true,
+                    elapsed_ms: t0.elapsed().as_secs_f64() * 1e3,
+                },
+            },
         }
     }
 }
@@ -209,12 +213,17 @@ pub fn render_native_spanish(pkt: &DecisionPacket) -> String {
         }
         EpistemicStance::NeedClarification => {
             if !pkt.refutation_notes.is_empty() && !out.contains("falacia") {
-                out.push_str(&format!(" Nota de verificación cruzada: {}", pkt.refutation_notes[0]));
+                out.push_str(&format!(
+                    " Nota de verificación cruzada: {}",
+                    pkt.refutation_notes[0]
+                ));
             }
         }
         EpistemicStance::Abstain => {
             if pkt.dogma_score > 0.35 {
-                out.push_str(" (La verificación anti-dogmatismo bloqueó una respuesta sin respaldo.)");
+                out.push_str(
+                    " (La verificación anti-dogmatismo bloqueó una respuesta sin respaldo.)",
+                );
             }
         }
         EpistemicStance::Qualified => {
@@ -269,18 +278,38 @@ pub fn verify_periphery_fidelity(pkt: &DecisionPacket, llm_text: &str) -> Result
     match pkt.stance {
         EpistemicStance::Abstain => {
             let hedges = [
-                "no tengo", "no dispongo", "no puedo", "no se", "abstengo", "abstencion",
-                "sin evidencia", "sin datos", "no consta", "desconozco", "no cuento",
-                "no me has", "falta evidencia", "no es posible verificar",
+                "no tengo",
+                "no dispongo",
+                "no puedo",
+                "no se",
+                "abstengo",
+                "abstencion",
+                "sin evidencia",
+                "sin datos",
+                "no consta",
+                "desconozco",
+                "no cuento",
+                "no me has",
+                "falta evidencia",
+                "no es posible verificar",
             ];
             if !hedges.iter().any(|h| norm.contains(h)) {
-                return Err("la arquitectura decidió ABSTENCIÓN pero el LLM intentó afirmar una respuesta".into());
+                return Err(
+                    "la arquitectura decidió ABSTENCIÓN pero el LLM intentó afirmar una respuesta"
+                        .into(),
+                );
             }
         }
         EpistemicStance::ConflictDetected => {
             let cues = [
-                "contradic", "inconsisten", "conflicto", "incompatible", "opuesto", "choca",
-                "no pueden ser", "ambas",
+                "contradic",
+                "inconsisten",
+                "conflicto",
+                "incompatible",
+                "opuesto",
+                "choca",
+                "no pueden ser",
+                "ambas",
             ];
             if !cues.iter().any(|c| norm.contains(c)) {
                 return Err("la arquitectura detectó CONTRADICCIÓN pero el LLM la omitió".into());
@@ -288,11 +317,23 @@ pub fn verify_periphery_fidelity(pkt: &DecisionPacket, llm_text: &str) -> Result
         }
         EpistemicStance::NeedClarification => {
             let cues = [
-                "no necesariamente", "no se puede afirmar", "no implica", "falacia",
-                "aclar", "insuficiente", "ambig", "otra causa", "precis", "no basta", "no puede asegur",
+                "no necesariamente",
+                "no se puede afirmar",
+                "no implica",
+                "falacia",
+                "aclar",
+                "insuficiente",
+                "ambig",
+                "otra causa",
+                "precis",
+                "no basta",
+                "no puede asegur",
             ];
             if !cues.iter().any(|c| norm.contains(c)) {
-                return Err("la arquitectura pidió ACLARACIÓN/falacia pero el LLM afirmó con certeza".into());
+                return Err(
+                    "la arquitectura pidió ACLARACIÓN/falacia pero el LLM afirmó con certeza"
+                        .into(),
+                );
             }
         }
         EpistemicStance::Assert => {
@@ -305,7 +346,9 @@ pub fn verify_periphery_fidelity(pkt: &DecisionPacket, llm_text: &str) -> Result
                     .collect();
                 if let Some(last_num) = nums_expected.last() {
                     if !llm_text.contains(last_num) {
-                        return Err(format!("el LLM alteró u omitió el resultado aritmético exacto `{last_num}`"));
+                        return Err(format!(
+                            "el LLM alteró u omitió el resultado aritmético exacto `{last_num}`"
+                        ));
                     }
                 }
             }
@@ -364,19 +407,30 @@ fn call_openai_periphery(
         cmd.args(["-H", &format!("Authorization: Bearer {}", api_key.trim())]);
     }
     cmd.args(["-d", "@-", &url]);
-    cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    cmd.stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
 
-    let mut child = cmd.spawn().map_err(|e| format!("no se pudo invocar curl: {e}"))?;
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("no se pudo invocar curl: {e}"))?;
     if let Some(mut stdin) = child.stdin.take() {
         stdin
             .write_all(&body_bytes)
             .map_err(|e| format!("error escribiendo cuerpo JSON a curl: {e}"))?;
     }
-    let output = child.wait_with_output().map_err(|e| format!("error esperando curl: {e}"))?;
+    let output = child
+        .wait_with_output()
+        .map_err(|e| format!("error esperando curl: {e}"))?;
     if !output.status.success() {
         let err = String::from_utf8_lossy(&output.stderr);
         let out = String::from_utf8_lossy(&output.stdout);
-        return Err(format!("API LLM falló ({}): {} {}", output.status, err.trim(), out.trim()));
+        return Err(format!(
+            "API LLM falló ({}): {} {}",
+            output.status,
+            err.trim(),
+            out.trim()
+        ));
     }
     let v: Value = serde_json::from_slice(&output.stdout)
         .map_err(|e| format!("respuesta JSON inválida de API LLM: {e}"))?;
