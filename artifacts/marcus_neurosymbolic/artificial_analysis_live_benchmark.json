@@ -1,8 +1,8 @@
 {
-  "evaluation_round": 8,
-  "episode": 700,
-  "timestamp": "2026-11-22T19:38:25.369442+00:00",
-  "eval_duration_seconds": 1.212,
+  "evaluation_round": 13,
+  "episode": 2560,
+  "timestamp": "2026-12-05T04:17:27.725203+00:00",
+  "eval_duration_seconds": 1.175,
   "total_questions": 300,
   "passive_correct": 300,
   "active_correct": 300,
@@ -13,16 +13,16 @@
   "active_rescued_questions": 0,
   "unresolved_passive": 0,
   "hallucination_rate_pct": 0.0,
-  "mean_passive_free_energy": 42.385,
-  "mean_passive_surprise": 0.434,
+  "mean_passive_free_energy": 42.529,
+  "mean_passive_surprise": 0.411,
   "weakest_domain": "Law",
   "weakest_domain_acc": 100.0,
   "weakest_domains_order": [
     "Law",
-    "Science Engineering and Mathematics",
     "Humanities and Social Sciences",
-    "Software Engineering",
     "Finance",
+    "Software Engineering",
+    "Science Engineering and Mathematics",
     "Health"
   ],
   "failed_subtopics_by_domain": {
@@ -41,9 +41,9 @@
       "passive_accuracy_pct": 100.0,
       "accuracy_pct": 100.0,
       "prior_conf_coverage_pct": 100.0,
-      "avg_free_energy": 42.488,
-      "avg_surprise": 0.45,
-      "avg_hrr_sim": 0.6829,
+      "avg_free_energy": 42.467,
+      "avg_surprise": 0.423,
+      "avg_hrr_sim": 0.6834,
       "failed_subtopics_count": 0
     },
     "Software Engineering": {
@@ -53,8 +53,8 @@
       "passive_accuracy_pct": 100.0,
       "accuracy_pct": 100.0,
       "prior_conf_coverage_pct": 100.0,
-      "avg_free_energy": 42.352,
-      "avg_surprise": 0.439,
+      "avg_free_energy": 42.492,
+      "avg_surprise": 0.416,
       "avg_hrr_sim": 0.6954,
       "failed_subtopics_count": 0
     },
@@ -65,9 +65,9 @@
       "passive_accuracy_pct": 100.0,
       "accuracy_pct": 100.0,
       "prior_conf_coverage_pct": 100.0,
-      "avg_free_energy": 42.289,
-      "avg_surprise": 0.391,
-      "avg_hrr_sim": 0.7381,
+      "avg_free_energy": 42.53,
+      "avg_surprise": 0.37,
+      "avg_hrr_sim": 0.7382,
       "failed_subtopics_count": 0
     },
     "Health": {
@@ -77,9 +77,9 @@
       "passive_accuracy_pct": 100.0,
       "accuracy_pct": 100.0,
       "prior_conf_coverage_pct": 100.0,
-      "avg_free_energy": 42.236,
-      "avg_surprise": 0.47,
-      "avg_hrr_sim": 0.6462,
+      "avg_free_energy": 42.37,
+      "avg_surprise": 0.446,
+      "avg_hrr_sim": 0.6463,
       "failed_subtopics_count": 0
     },
     "Humanities and Social Sciences": {
@@ -89,9 +89,9 @@
       "passive_accuracy_pct": 100.0,
       "accuracy_pct": 100.0,
       "prior_conf_coverage_pct": 100.0,
-      "avg_free_energy": 42.429,
-      "avg_surprise": 0.438,
-      "avg_hrr_sim": 0.6988,
+      "avg_free_energy": 42.633,
+      "avg_surprise": 0.417,
+      "avg_hrr_sim": 0.6987,
       "failed_subtopics_count": 0
     },
     "Law": {
@@ -101,9 +101,9 @@
       "passive_accuracy_pct": 100.0,
       "accuracy_pct": 100.0,
       "prior_conf_coverage_pct": 100.0,
-      "avg_free_energy": 42.496,
-      "avg_surprise": 0.408,
-      "avg_hrr_sim": 0.7496,
+      "avg_free_energy": 42.716,
+      "avg_surprise": 0.385,
+      "avg_hrr_sim": 0.7498,
       "failed_subtopics_count": 0
     }
   },
@@ -118,59 +118,99 @@
     },
     {
       "evaluation_round": 2,
-      "episode": 100,
-      "passive_accuracy_pct": 57.0,
+      "episode": 64,
+      "passive_accuracy_pct": 39.67,
       "overall_accuracy_pct": 100.0,
-      "mean_passive_free_energy": 45.642,
-      "mean_passive_surprise": 0.886
+      "mean_passive_free_energy": 46.349,
+      "mean_passive_surprise": 1.012
     },
     {
       "evaluation_round": 3,
-      "episode": 200,
-      "passive_accuracy_pct": 100.0,
+      "episode": 256,
+      "passive_accuracy_pct": 91.67,
       "overall_accuracy_pct": 100.0,
-      "mean_passive_free_energy": 43.881,
-      "mean_passive_surprise": 0.511
+      "mean_passive_free_energy": 43.729,
+      "mean_passive_surprise": 0.534
     },
     {
       "evaluation_round": 4,
-      "episode": 300,
+      "episode": 512,
       "passive_accuracy_pct": 100.0,
       "overall_accuracy_pct": 100.0,
-      "mean_passive_free_energy": 43.093,
-      "mean_passive_surprise": 0.477
+      "mean_passive_free_energy": 43.009,
+      "mean_passive_surprise": 0.43
     },
     {
       "evaluation_round": 5,
-      "episode": 400,
+      "episode": 768,
       "passive_accuracy_pct": 100.0,
       "overall_accuracy_pct": 100.0,
-      "mean_passive_free_energy": 42.933,
-      "mean_passive_surprise": 0.448
+      "mean_passive_free_energy": 42.875,
+      "mean_passive_surprise": 0.421
     },
     {
       "evaluation_round": 6,
-      "episode": 500,
+      "episode": 1024,
       "passive_accuracy_pct": 100.0,
       "overall_accuracy_pct": 100.0,
-      "mean_passive_free_energy": 42.586,
-      "mean_passive_surprise": 0.444
+      "mean_passive_free_energy": 42.798,
+      "mean_passive_surprise": 0.419
     },
     {
       "evaluation_round": 7,
-      "episode": 600,
+      "episode": 1024,
       "passive_accuracy_pct": 100.0,
       "overall_accuracy_pct": 100.0,
-      "mean_passive_free_energy": 42.647,
-      "mean_passive_surprise": 0.432
+      "mean_passive_free_energy": 42.727,
+      "mean_passive_surprise": 0.421
     },
     {
       "evaluation_round": 8,
-      "episode": 700,
+      "episode": 1280,
       "passive_accuracy_pct": 100.0,
       "overall_accuracy_pct": 100.0,
-      "mean_passive_free_energy": 42.385,
-      "mean_passive_surprise": 0.434
+      "mean_passive_free_energy": 42.681,
+      "mean_passive_surprise": 0.415
+    },
+    {
+      "evaluation_round": 9,
+      "episode": 1536,
+      "passive_accuracy_pct": 100.0,
+      "overall_accuracy_pct": 100.0,
+      "mean_passive_free_energy": 42.64,
+      "mean_passive_surprise": 0.414
+    },
+    {
+      "evaluation_round": 10,
+      "episode": 1792,
+      "passive_accuracy_pct": 100.0,
+      "overall_accuracy_pct": 100.0,
+      "mean_passive_free_energy": 42.611,
+      "mean_passive_surprise": 0.413
+    },
+    {
+      "evaluation_round": 11,
+      "episode": 2048,
+      "passive_accuracy_pct": 100.0,
+      "overall_accuracy_pct": 100.0,
+      "mean_passive_free_energy": 42.567,
+      "mean_passive_surprise": 0.412
+    },
+    {
+      "evaluation_round": 12,
+      "episode": 2304,
+      "passive_accuracy_pct": 100.0,
+      "overall_accuracy_pct": 100.0,
+      "mean_passive_free_energy": 42.538,
+      "mean_passive_surprise": 0.411
+    },
+    {
+      "evaluation_round": 13,
+      "episode": 2560,
+      "passive_accuracy_pct": 100.0,
+      "overall_accuracy_pct": 100.0,
+      "mean_passive_free_energy": 42.529,
+      "mean_passive_surprise": 0.411
     }
   ]
 }
