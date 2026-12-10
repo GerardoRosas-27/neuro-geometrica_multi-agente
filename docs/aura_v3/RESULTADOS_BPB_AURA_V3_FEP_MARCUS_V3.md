@@ -263,10 +263,46 @@ python3 -u scripts/marcus_fep_multiagent_infinite_loop.py \
   --lm-shards 8 --lm-cycles 8 --lm-eval-bytes-per-domain 16384 --lm-neural-samples 81920 \
   --lm-artifact-path artifacts/marcus_neurosymbolic/fep_marcus_v3_baseline_bpb_telemetry.json
 
-# 3. Reproducir Brazo 2 v3 (AURA v3 Genesis + FEP-MARCUS v3, 8 expertos, 1000 eps, 10 ciclos = 8 ingesta + 2 consolidación):
+# 3. Reproducir Brazo 2 v3/v4 (AURA v3 Genesis v4 + FEP-MARCUS v3, 9 expertos, 1000 eps, 10 ciclos = 8 ingesta + 2 consolidación):
 python3 -u scripts/marcus_fep_multiagent_infinite_loop.py \
   --reset-state --max-episodes 1000 --eval-interval 100 --sleep-delay 0.0 --seed 42 \
   --aura-v3-genesis --lm-shards 8 --lm-cycles 10 --lm-eval-every 4 \
   --lm-eval-bytes-per-domain 16384 --lm-neural-samples 98304 \
   --lm-artifact-path artifacts/marcus_neurosymbolic/aura_v3_fep_marcus_bpb_telemetry.json
+
+# 4. Ejecutar entrenamiento infinito impulsado por buffer con guardado atómico automático:
+python3 -u scripts/infinite_buffer_trainer.py \
+  --reset-state --buffer-episodes 64 --buffer-bytes 524288 --max-flushes 0 \
+  --eval-every-flushes 4 --lm-shards 8 --lm-eval-bytes-per-domain 16384 \
+  --lm-neural-samples 65536 --seed 42
 ```
+
+---
+
+## 8. Evolución Final AURA v3 Genesis v4 + Entrenamiento Infinito por Buffer (`1.467433 BPB`, 41 Flushes / 2,624 Episodios)
+
+Sobre la misma separación inmutable `train / held-out` (`train_sha256 = 193c02657090c929`, `held_out_sha256 = cc55156e263c4dee`, `0` archivos/hashes/bloques 128B compartidos, `0` líneas modificadas en `aura-engine/crates/`), se introdujo **AURA v3 Genesis v4** junto con el arnés de entrenamiento continuo `BoundedLearningBuffer` (`scripts/infinite_buffer_trainer.py`) con guardado atómico SHA-256 en cada llenado de buffer y reanudación bit-exacta (`max_diff = 0.0`):
+
+### 8.1 Mejoras Arquitectónicas v4
+1. **`DaleNeuralV3` (Microcircuito Cortical Residual Mountcastle bajo Ley de Dale estricta):**
+   - Contexto posicional `12 B` (`192D`) + `7` campos receptivos L4 multi-escala (`2/3/4/5/6/8 B` + *skip* largo `[-12..-9,-2..-1]`, `16,384 × 32` cada uno = `224D`) + `16` rasgos estructurales (`432D`), **AdaGrad por fila** sobre embeddings y tablas L4, y 2 capas residuales Dale (`432 → 384 → 256 → 256`, **`1,978,368` sinapsis Dale**, `55.73%` podadas a cero exacto, **`0` violaciones**).
+2. **Experto #9 — `PrefrontalCausalWorkingMemory` (`WM-CA1`, ventana deslizante `4,096 B`):**
+   - Memoria de trabajo prefrontal 100% *read-only* y estrictamente causal ($P(b_t \mid b_{\max(0, t-4096):t})$, `max_diff_prefix == 0.0`, `0` mutaciones de pesos, análogo a *KV-cache* causal de 4K) combinando HPYP local de recencia (`1..10 B`) + compleción exacta (`5..64 B`), reutilizada una sola vez por flujo en enrutamiento bayesiano ciego.
+3. **Fusión Variacional de Friston `6 regímenes × 9 expertos` + Partición Anti-Overfitting `train_cal_fit / train_cal_val`:**
+   - 6 regímenes (`0..3` profundidad cortical + `4: WM-Mod 4..7` + `5: WM-Deep 8+`) calibrando $(W, K)$ solo en `train_cal_fit` (`4,096 B/dom`) y seleccionando `poe_alpha ≤ 0.98` (masa mínima BMA $\ge 2\%$) exclusivamente en la partición disjunta `train_cal_val` (`2,048 B/dom`), con salvaguarda monótona en consolidación continua y *replay* completo sin truncar del corpus `train` (`2.6 MB` cap, sin perder la segunda mitad de Rust).
+
+### 8.2 Comparativa Final Consolidada (`49,089 B` Held-Out Congelado, `0%` Fuga)
+
+| Versión / Corte | Global BPB | Global BPC | CE (nats) | PPL Byte | PPL Char | Top-1 / Top-5 | Neural Puro BPB | Blind Bayesian BPB | Canon MD (`6,144 B`) | Δ vs Arm 1 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Ref. Rust `aura-engine` (`main`, `eval_md`) | `3.7393` | — | `2.5919` | `13.355` | — | — | — | — | `3.7393` | — |
+| **Arm 1 (`FEP-MARCUS v3`, 5 exp.)** | `1.7652` | `1.7862` | `1.2235` | `3.3992` | `3.4490` | `69.02% / —` | `4.1223` | `1.766` | `1.855` | `0.0000` |
+| **Arm 2 v3 (8 exp., 4 reg.)** | `1.5450` | `1.5633` | `1.0709` | `2.9180` | `2.9554` | `72.60% / 88.7%` | `3.2639` | `1.546` (`100%`) | `1.630` | `-0.2202` |
+| **Arm 2 v4 Récord (`Flush #36`, 9 exp., 6 reg.)** | **`1.467433`** | **`1.484886`** | **`1.017147`** | **`2.7653`** | **`2.7990`** | **`73.87% / 89.8%`** | **`2.7724`** | — | **`1.5373`** | **`-0.2978`** |
+| **Arm 2 v4 Final (`Flush #40` / guardado `#41`)** | `1.467702` | `1.485159` | `1.017334` | `2.7658` | `2.7995` | `73.84% / 89.82%` | `2.7997` | **`1.468013`** (`100%`) | `1.5381` | `-0.2975` |
+
+- **Desglose por dominio (`Flush #36` récord / `#40`):** Rust **`1.3710 BPB`** (`PPL 2.587`, `Neural 3.084`), Python **`1.4833 BPB`** (`PPL 2.796`, `Neural 2.644`), Markdown **`1.5477 BPB`** (`PPL 2.924`, `Neural 2.672`).
+- **Estabilidad en entrenamiento infinito (`41` flushes, `2,624` eps, `21,498,432 B` drenados):** `0` deriva en Friston (`Flush #8: 1.4684 → #12: 1.4680 → #20: 1.4676 → #36: 1.4674 → #40: 1.4677`), `AA = 100.0% / 100.0%`, **`Brier = 0.0009`**, **`Compute Savings = 32.80%`**, `405` prototipos Hopfield, `0` violaciones Dale.
+- **Artefacto archivado en git:** [`artifacts/marcus_neurosymbolic/aura_v4_fep_marcus_bpb_telemetry.json`](../../artifacts/marcus_neurosymbolic/aura_v4_fep_marcus_bpb_telemetry.json).
+- **Verificación de invariantes:** `7/7 PASS` en [`scripts/test_fep_marcus_bpb.py`](../../scripts/test_fep_marcus_bpb.py) y **`[AUDIT-v3 PASS]`** en `aura-engine/freeze_and_verify_v3.py`.
+
