@@ -1,0 +1,20 @@
+=== DEMO VIVA ECHO-AST-3L (3 Capas + Estela 250ms + 5 Mecanismos de Seguridad) ===
+W_0 SHA-256 al despertar: 4cb7ff8764711ad3 (Dale viol=0)
+t=00 EXTERNO      | L1:mod=0 -                  | L2:(estela en tránsito ~250ms) | L3:conf=0.73 veto=false loop=None | E=0.98 W0_OK=true
+t=01 EXTERNO      | L1:mod=1 -                  | L2:(estela en tránsito ~250ms) | L3:conf=0.73 veto=false loop=None | E=0.97 W0_OK=true
+t=02 EXTERNO      | L1:mod=2 -                  | L2:Yo(49a2c0)->Mod0 [phys=0 -> consc=2 (Δ=2) src=ExternalGrounded] | L3:conf=0.85 veto=false loop=None | E=0.96 W0_OK=true
+t=03 PELIGRO!     | L1:mod=3 REFLEJO@t3(act=2)  | L2:Yo(719a9b)->Mod1 [phys=1 -> consc=3 (Δ=2) src=ExternalGrounded] | L3:conf=0.80 veto=false loop=None | E=0.95 W0_OK=true
+t=04 SILENCIO     | L1:mod=4 -                  | L2:Yo(039b16)->Mod2 [phys=2 -> consc=4 (Δ=2) src=ExternalGrounded] | L3:conf=0.72 veto=false loop=None | E=0.94 W0_OK=true
+t=05 SILENCIO     | L1:mod=5 -                  | L2:Yo(b8a534)->Mod3 [phys=3 -> consc=5 (Δ=2) src=ReflexiveAfterimage POST-REFLEJO!] | L3:conf=0.69 veto=false loop=None | E=0.93 W0_OK=true
+t=06 SILENCIO     | L1:mod=0 -                  | L2:Yo(dcc8cf)->Mod4 [phys=4 -> consc=6 (Δ=2) src=AutonomousInquiry] | L3:conf=0.66 veto=false loop=None | E=0.92 W0_OK=true
+t=07 BUCLE-TRAMPA | L1:mod=4 -                  | L2:Yo(793740)->Mod5 [phys=5 -> consc=7 (Δ=2) src=AutonomousInquiry] | L3:conf=0.63 veto=false loop=None | E=0.91 W0_OK=true
+t=08 BUCLE-TRAMPA | L1:mod=4 -                  | L2:Yo(118a40)->Mod0 [phys=6 -> consc=8 (Δ=2) src=AutonomousInquiry] | L3:conf=0.66 veto=false loop=None | E=0.89 W0_OK=true
+t=09 BUCLE-TRAMPA | L1:mod=4 -                  | L2:Yo(e7359e)->Mod4 [phys=7 -> consc=9 (Δ=2) src=ExternalGrounded] | L3:conf=0.76 veto=false loop=None | E=0.88 W0_OK=true
+t=10 BUCLE-TRAMPA | L1:mod=4 -                  | L2:Yo(943dc7)->Mod4 [phys=8 -> consc=10 (Δ=2) src=ExternalGrounded] | L3:conf=0.87 veto=false loop=Some(4) | E=0.87 W0_OK=true
+t=11 ECO-ALUCIN.  | L1:mod=1 -                  | L2:Yo(fe54e6)->Mod4 [phys=9 -> consc=11 (Δ=2) src=ExternalGrounded] | L3:conf=0.89 veto=false loop=Some(4) | E=0.85 W0_OK=true
+t=12 ECO-ALUCIN.  | L1:mod=3 -                  | L2:Yo(366c18)->Mod4 [phys=10 -> consc=12 (Δ=2) src=ExternalGrounded] | L3:conf=0.87 veto=false loop=Some(4) | E=0.84 W0_OK=true
+t=13 ECO-ALUCIN.  | L1:mod=2 -                  | L2:Yo(00765a)->Mod1 [phys=11 -> consc=13 (Δ=2) src=InternalEcho] | L3:conf=0.12 veto=true loop=None | E=0.82 W0_OK=true
+t=14 TAREA-B      | L1:mod=2 -                  | L2:Yo(92bd5e)->Mod3 [phys=12 -> consc=14 (Δ=2) src=InternalEcho] | L3:conf=0.12 veto=true loop=None | E=0.81 W0_OK=true
+t=15 TAREA-B      | L1:mod=3 -                  | L2:Yo(030af4)->Mod2 [phys=13 -> consc=15 (Δ=2) src=InternalEcho] | L3:conf=0.12 veto=true loop=None | E=0.79 W0_OK=true
+
+[SUEÑO DESCONECTADO] revisados=8 aceptados=3 tóxicos_rechazados=5 poda=45.1% Dale_viol=0 W_0_nuevo=abf84cf129ebf988
