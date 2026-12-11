@@ -1,0 +1,18 @@
+[package]
+name = "trilayer_live"
+version = "0.1.0"
+edition = "2021"
+description = "Persistent live JSON-RPC bridge for ECHO-AST-3L (TriLayerMind + EWC/SWR offline sleep + atomic checkpoints) without modifying frozen trilayer_consciousness"
+license = "MIT"
+
+[workspace]
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+opt-level = 3
+
+[dependencies]
+trilayer_consciousness = { path = "../trilayer_consciousness" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
