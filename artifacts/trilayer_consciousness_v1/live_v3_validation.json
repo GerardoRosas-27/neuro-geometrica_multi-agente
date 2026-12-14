@@ -1,7 +1,7 @@
 {
   "version": "ECHO-AST-3L-LIVE v3",
-  "timestamp": "2026-12-13T06:25:13Z",
-  "duration_s": 32.41,
+  "timestamp": "2026-12-14T01:02:06Z",
+  "duration_s": 41.27,
   "passed_count": 6,
   "all_passed": true,
   "exp1_continuity": {
@@ -11,8 +11,8 @@
     "ewc_anchor_sha256_exact": true,
     "fisher_omega_sha256_exact": true,
     "tick_counter_preserved": 61,
-    "metabolic_energy_before": 0.8112484159289802,
-    "metabolic_energy_after": 0.8112484159289802,
+    "metabolic_energy_before": 0.8106795752919937,
+    "metabolic_energy_after": 0.8106795752919937,
     "buffer_pending_preserved": 16,
     "max_frozen_prob_diff": 0.0,
     "twin_10_step_mismatches": 0,
@@ -46,22 +46,22 @@
     "phase_a_vault_retrieval_rate": 1.0,
     "phase_b_vault_retrieval_rate": 0.98,
     "phase_a_hopfield_recall_after_100": 1.0,
-    "rust_core_identity_retention_acc": 0.9688,
-    "rust_ewc_penalty_mean": 3.3e-05,
-    "phase_a_cortex_bpb_after_s1": 0.5219,
-    "phase_a_cortex_bpb_after_100_new": 0.533,
-    "phase_a_cortex_bpb_drift": 0.0111,
+    "rust_core_identity_retention_acc": 1.0,
+    "rust_ewc_penalty_mean": 4.2e-05,
+    "phase_a_cortex_bpb_after_s1": 0.5228,
+    "phase_a_cortex_bpb_after_100_new": 0.5344,
+    "phase_a_cortex_bpb_drift": 0.0116,
     "canon_md_forgetting_delta": 0.0
   },
   "exp4_generalization": {
     "passed": true,
-    "heldout_15pct_bpb_before": 5.0043,
-    "heldout_15pct_bpb_after": 2.4471,
-    "heldout_15pct_bpb_gain": -2.5573,
+    "heldout_15pct_bpb_before": 4.9953,
+    "heldout_15pct_bpb_after": 2.548,
+    "heldout_15pct_bpb_gain": -2.4473,
     "paraphrase_queries": 12,
     "paraphrase_vault_top1_rate": 1.0,
     "paraphrase_vault_top3_rate": 1.0,
-    "rust_w0_heldout_4class_acc_no_label_leak": 0.3625,
+    "rust_w0_heldout_4class_acc_no_label_leak": 0.45,
     "note_4c": "Evaluación honesta 4-clases desde texto proyectado 16D puro sin fuga de etiquetas (azar = 0.2500)."
   },
   "exp5_autonomy_conflicts": {
@@ -69,6 +69,8 @@
     "contradictory_probes": 10,
     "semantic_conflict_recall": 0.9,
     "consistent_false_positive_rate": 0.0,
+    "format_wrapped_false_positives": 0,
+    "numeric_clash_caught": true,
     "autonomous_conflict_inquiries_generated": 9,
     "rust_metacog_vetoes_on_real_conflict": 7,
     "corruptions_blocked_from_memory_rate": 1.0,
@@ -83,8 +85,8 @@
     "passed": true,
     "arms": {
       "Full_LiveV3": {
-        "heldout_bpb_gain": -2.5562,
-        "novel_bpb_gain": -4.7377,
+        "heldout_bpb_gain": -2.4652,
+        "novel_bpb_gain": -4.7379,
         "novel_vault_retrieval_rate": 1.0,
         "conflict_detection_rate_5": 1.0,
         "hopfield_prototypes": 96,
@@ -101,8 +103,8 @@
         "canon_md_forgetting_delta": 0.0
       },
       "No_Vault": {
-        "heldout_bpb_gain": -2.5562,
-        "novel_bpb_gain": -4.7377,
+        "heldout_bpb_gain": -2.4652,
+        "novel_bpb_gain": -4.7379,
         "novel_vault_retrieval_rate": 0.0,
         "conflict_detection_rate_5": 0.0,
         "hopfield_prototypes": 96,

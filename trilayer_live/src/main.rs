@@ -313,7 +313,7 @@ impl LivePersistentMind {
             reality_anchor: RealityAnchor::default(),
             ior: HabituationIorBrake::new(K_MODULES),
             body: HomeostaticBody::default(),
-            consolidator: OfflineSleepConsolidator::new(18.0),
+            consolidator: OfflineSleepConsolidator::new(24.0),
             seam_head: SeamBindingHead::new(),
             rng: make_rng(seed ^ 0xEE00_A573),
             wake_w_eff_snapshot: wake_snap,
@@ -858,6 +858,58 @@ fn eval_anchors(mind: &LivePersistentMind, anchors: &[AnchorRecord], use_fast: b
     ok as f64 / anchors.len() as f64
 }
 
+/// Construye un lote SWR balanceado **50% Identidad Núcleo / 50% Anclas Aprendidas** e
+/// intercalado 1-a-1 (estratificado por las 4 clases) para evitar el desbalance 1:7 que
+/// degradaba `RetCore` en horizontes largos (>20 sueños) bajo interferencia 16D real.
+fn rebuild_balanced_swr_replay(
+    core_anchors: &[AnchorRecord],
+    learned_anchors: &[AnchorRecord],
+) -> Vec<EpisodicTrace> {
+    let to_trace = |a: &AnchorRecord| EpisodicTrace {
+        x: a.x.to_vec(),
+        target_class: a.target % N_CLASSES,
+        source: SourceTag::ExternalGrounded,
+        was_vetoed: false,
+        dogma_score: 0.0,
+        branch_disagreement: 0.0,
+        reward_grounding: 1.0,
+        task_id: a.task_id,
+    };
+
+    if core_anchors.is_empty() {
+        return learned_anchors.iter().take(64).map(to_trace).collect();
+    }
+
+    // Muestrear hasta 64 anclas aprendidas recientes estratificadas por las 4 clases (16 por clase)
+    let per_class_cap = 16usize;
+    let mut by_class: [Vec<&AnchorRecord>; N_CLASSES] = Default::default();
+    for a in learned_anchors.iter().rev() {
+        let c = a.target % N_CLASSES;
+        if by_class[c].len() < per_class_cap {
+            by_class[c].push(a);
+        }
+    }
+    let mut learned_balanced: Vec<&AnchorRecord> = Vec::with_capacity(64);
+    for round in 0..per_class_cap {
+        for class_vec in &by_class {
+            if let Some(&item) = class_vec.get(round) {
+                learned_balanced.push(item);
+            }
+        }
+    }
+
+    // Intercalar 1:1 (exactamente 50% núcleo / 50% aprendido; mínimo 64 pasos de núcleo = 2x las 32 anclas)
+    let pairs = learned_balanced.len().max(core_anchors.len() * 2);
+    let mut out = Vec::with_capacity(pairs * 2);
+    for i in 0..pairs {
+        if let Some(&la) = learned_balanced.get(i) {
+            out.push(to_trace(la));
+        }
+        out.push(to_trace(&core_anchors[i % core_anchors.len()]));
+    }
+    out
+}
+
 fn atomic_write_json<T: Serialize>(path: &str, value: &T) -> io::Result<()> {
     let p = Path::new(path);
     if let Some(parent) = p.parent() {
@@ -1107,24 +1159,13 @@ fn main() {
                             let rm_idx = learned_anchors.len() / 2;
                             learned_anchors.remove(rm_idx);
                         }
-                        mind.consolidator.swr_anchors.push(EpisodicTrace {
-                            x: a.x.to_vec(),
-                            target_class: a.target % N_CLASSES,
-                            source: SourceTag::ExternalGrounded,
-                            was_vetoed: false,
-                            dogma_score: 0.0,
-                            branch_disagreement: 0.0,
-                            reward_grounding: 1.0,
-                            task_id: a.task_id,
-                        });
-                        if mind.consolidator.swr_anchors.len()
-                            > CORE_SWR_COUNT + MAX_LLM_SWR_ANCHORS
-                        {
-                            mind.consolidator.swr_anchors.remove(CORE_SWR_COUNT);
-                        }
                         learned_anchors.push(a);
                     }
                 }
+                // Balanceo estricto 50% núcleo / 50% aprendido e intercalado 1:1 antes de consolidar
+                mind.consolidator.ewc_mu = mind.consolidator.ewc_mu.max(24.0);
+                mind.consolidator.swr_anchors =
+                    rebuild_balanced_swr_replay(&core_anchors, &learned_anchors);
 
                 let mut hop_new_added = 0usize;
                 if let Some(hlist) = new_hopfield {
@@ -1477,5 +1518,69 @@ mod tests {
             assert!(hop.store(format!("concept_{i}"), "science".into(), &v));
         }
         assert!((hop.audit_recall() - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn test_long_horizon_30_sleeps_balanced_swr_retcore_stability() {
+        let mut bundle = build_fresh_mind(0xB703);
+        let mut min_core_ret = 1.0_f64;
+
+        for sleep_idx in 0..30 {
+            // Inyectar 18 episodios 16D de alta entropía por ciclo de vigilia (540 total -> llena MAX_LLM_SWR_ANCHORS=224!)
+            for j in 0..18 {
+                let tick = bundle.tick_counter;
+                bundle.tick_counter += 1;
+                let mut x = [0.0; D_IN];
+                for (d, slot) in x.iter_mut().enumerate() {
+                    let h = ((sleep_idx * 997 + j * 131 + d * 53 + 17) % 1009) as f64 / 504.5 - 1.0;
+                    *slot = h * 0.9;
+                }
+                let target = (sleep_idx + j) % N_CLASSES;
+                let inp = SensoryTickInput {
+                    tick,
+                    external_x: Some(x),
+                    stimulated_channel: Some(j % K_MODULES),
+                    hazard_urgency: 0.0,
+                    hazard_action: 0,
+                    contradiction_strength: 0.0,
+                    sticky_trap_module: None,
+                    phase_noise: 0.03,
+                    source: SourceTag::ExternalGrounded,
+                    grounded_target: Some(target),
+                };
+                let _ = bundle.mind.tick(&inp, 1);
+                if bundle.learned_anchors.len() >= MAX_LLM_SWR_ANCHORS {
+                    let rm = bundle.learned_anchors.len() / 2;
+                    bundle.learned_anchors.remove(rm);
+                }
+                bundle.learned_anchors.push(AnchorRecord {
+                    x,
+                    target,
+                    task_id: 1,
+                    label: format!("s{sleep_idx}_j{j}"),
+                });
+            }
+
+            bundle.mind.consolidator.ewc_mu = bundle.mind.consolidator.ewc_mu.max(24.0);
+            bundle.mind.consolidator.swr_anchors =
+                rebuild_balanced_swr_replay(&bundle.core_anchors, &bundle.learned_anchors);
+            let rep = bundle.mind.disconnected_sleep_cycle();
+            assert_eq!(rep.dale_violations, 0);
+
+            let ret_core = eval_anchors(&bundle.mind, &bundle.core_anchors, false);
+            if ret_core < min_core_ret {
+                min_core_ret = ret_core;
+            }
+        }
+
+        let final_core_ret = eval_anchors(&bundle.mind, &bundle.core_anchors, false);
+        assert!(
+            min_core_ret >= 0.9375,
+            "RetCore cayó demasiado bajo en 30 sueños: min={min_core_ret:.4}, final={final_core_ret:.4}"
+        );
+        assert!(
+            final_core_ret >= 0.96875,
+            "RetCore final insuficiente tras 30 sueños: final={final_core_ret:.4}"
+        );
     }
 }

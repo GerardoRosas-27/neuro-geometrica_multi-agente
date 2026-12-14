@@ -435,12 +435,17 @@ class LongTermKnowledgeVaultV3:
 
     def _normalize_record(self, rec: Dict[str, Any]) -> Dict[str, Any]:
         fact = str(rec.get("canonical_fact", "")).strip()
+        dom_title = str(rec.get("domain_title", "General"))
+        raw_q = str(rec.get("question", rec.get("q", fact.split("=>")[0].strip()))).strip()
+        prefix = f"{dom_title}:"
+        if raw_q.startswith(prefix):
+            raw_q = raw_q[len(prefix) :].strip()
         return {
             "concept_id": str(rec["concept_id"]),
             "domain_key": str(rec.get("domain_key", "general")),
-            "domain_title": str(rec.get("domain_title", "General")),
+            "domain_title": dom_title,
             "domain_class": int(rec.get("domain_class", 0)),
-            "question": str(rec.get("question", rec.get("q", fact.split("=>")[0].strip()))),
+            "question": raw_q,
             "answer": str(rec.get("answer", rec.get("a", fact.split("=>")[-1].strip()))),
             "canonical_fact": fact,
             "source_mode": str(rec.get("source_mode", "unknown")),
@@ -675,26 +680,53 @@ class LongTermKnowledgeVaultV3:
 
 
 class EpistemicConsistencyChecker:
-    """
+    r"""
     Separa la validación semántica/epistémica del gate estructural interno del núcleo Rust:
       - Consulta recuerdos relacionados en `LongTermKnowledgeVaultV3` por la pregunta real.
-      - Detecta contradicciones semánticas reales comparando la **carga informativa de la respuesta**
-        (excluyendo tokens repetidos de la propia pregunta) frente a recuerdos previos consolidados.
+      - Combina Jaccard + **coeficiente de contención de Szymkiewicz–Simpson**
+        |A ∩ B| / min(|A|, |B|) y comparación de literales numéricos para evitar falsos
+        positivos cuando una respuesta corta ("9.9") aparece envuelta en prosa elaborada,
+        detectando únicamente divergencias factuales o numéricas reales.
       - Nunca asume que "ausencia de veto interno == verdad factual".
     """
 
+    _NUM_RE = re.compile(r"(?<![a-zA-Z])-?\d+(?:[.,]\d+)?%?")
+
+    @classmethod
+    def _extract_numbers(cls, text: str, exclude: Optional[Set[str]] = None) -> Set[str]:
+        nums = set()
+        for m in cls._NUM_RE.findall(text):
+            cleaned = m.replace(",", "").rstrip("%")
+            if exclude and cleaned in exclude:
+                continue
+            nums.add(cleaned)
+        return nums
+
     @staticmethod
-    def _token_jaccard(a: str, b: str, exclude: Optional[Set[str]] = None) -> float:
+    def _payload_tokens(a: str, exclude: Optional[Set[str]] = None) -> Set[str]:
         sa = set(extract_content_tokens(a))
-        sb = set(extract_content_tokens(b))
         if exclude:
             sa_p = sa - exclude
-            sb_p = sb - exclude
-            if sa_p or sb_p:
-                sa, sb = sa_p, sb_p
+            if sa_p:
+                return sa_p
+        return sa
+
+    @classmethod
+    def _token_jaccard(cls, a: str, b: str, exclude: Optional[Set[str]] = None) -> float:
+        sa = cls._payload_tokens(a, exclude)
+        sb = cls._payload_tokens(b, exclude)
         if not sa or not sb:
             return 1.0 if a.strip().lower() == b.strip().lower() else 0.0
         return len(sa & sb) / max(1, len(sa | sb))
+
+    @classmethod
+    def _token_containment(cls, a: str, b: str, exclude: Optional[Set[str]] = None) -> float:
+        """Coeficiente de contención Szymkiewicz–Simpson: |A ∩ B| / min(|A|, |B|)."""
+        sa = cls._payload_tokens(a, exclude)
+        sb = cls._payload_tokens(b, exclude)
+        if not sa or not sb:
+            return 1.0 if a.strip().lower() == b.strip().lower() else 0.0
+        return len(sa & sb) / max(1, min(len(sa), len(sb)))
 
     def evaluate(
         self,
@@ -711,17 +743,35 @@ class EpistemicConsistencyChecker:
 
         for h in hits:
             q_sim = self._token_jaccard(question, h["question"])
+            if not (q_sim >= 0.55 or h["sim"] >= 0.62):
+                continue
+
             q_echo = set(extract_content_tokens(question)) | set(extract_content_tokens(h["question"]))
-            ans_payload_sim = self._token_jaccard(candidate_answer, h["answer"], exclude=q_echo)
-            # Misma pregunta/tema con carga de respuesta altamente divergente => contradicción semántica real!
-            if (q_sim >= 0.55 or h["sim"] >= 0.62) and ans_payload_sim < 0.25:
+            q_nums = self._extract_numbers(question) | self._extract_numbers(h["question"])
+            ans_jaccard = self._token_jaccard(candidate_answer, h["answer"], exclude=q_echo)
+            ans_containment = self._token_containment(candidate_answer, h["answer"], exclude=q_echo)
+            nums_cand = self._extract_numbers(candidate_answer, exclude=q_nums)
+            nums_mem = self._extract_numbers(h["answer"], exclude=q_nums)
+
+            # 1. Coincidencia numérica exacta o alta contención => elaboración/formato consistente, NO conflicto!
+            if nums_cand and nums_mem and (nums_cand & nums_mem):
+                continue
+            if ans_containment >= 0.45 and not (nums_cand and nums_mem and not (nums_cand & nums_mem)):
+                continue
+
+            # 2. Divergencia numérica directa o divergencia léxica + baja contención => conflicto semántico real!
+            numeric_clash = bool(nums_cand and nums_mem and not (nums_cand & nums_mem))
+            lexical_clash = ans_jaccard < 0.25 and ans_containment < 0.45
+            if numeric_clash or lexical_clash:
                 semantic_conflict = True
+                div = 1.0 - max(ans_jaccard, ans_containment)
                 contradiction_strength = max(
-                    contradiction_strength, min(1.15, 0.78 + (1.0 - ans_payload_sim) * 0.37)
+                    contradiction_strength, min(1.15, 0.78 + div * 0.37)
                 )
+                reason_tag = "numeric_clash" if numeric_clash else "lexical_clash"
                 conflict_detail = (
-                    f"Conflicto con recuerdo '{h['concept_id']}' "
-                    f"(q_jaccard={q_sim:.2f}, ans_payload_jaccard={ans_payload_sim:.2f})"
+                    f"Conflicto ({reason_tag}) con recuerdo '{h['concept_id']}' "
+                    f"(q_jaccard={q_sim:.2f}, jaccard={ans_jaccard:.2f}, containment={ans_containment:.2f})"
                 )
                 break
 
@@ -755,11 +805,13 @@ class ExpandedLlmInterlocutorV3:
         api_base: Optional[str] = None,
         api_key: Optional[str] = None,
         api_model: Optional[str] = None,
+        max_tokens: int = 120,
     ):
         self.rng = random.Random(seed)
         self.api_base = (api_base or os.environ.get("LLM_API_BASE") or "").strip().rstrip("/")
         self.api_key = (api_key or os.environ.get("LLM_API_KEY") or os.environ.get("OPENAI_API_KEY") or "").strip()
         self.api_model = (api_model or os.environ.get("LLM_API_MODEL") or "llama3.2").strip()
+        self.max_tokens = max(32, int(max_tokens))
         self.live_http_enabled = bool(self.api_base)
         self.interlocutor_mode = "LIVE_LLM_HTTP" if self.live_http_enabled else "OFFLINE_CORPUS_SIMULATION"
         self.http_calls_ok = 0
@@ -810,7 +862,7 @@ class ExpandedLlmInterlocutorV3:
                             "domain_title": sub,
                             "domain_class": dom_class,
                             "q": q,
-                            "a": f"En {sub}, la respuesta registrada es: {a}",
+                            "a": a,
                             "canonical_fact": f"{sub}: {q} => {a}",
                             "source_mode": "offline_aa300_benchmark",
                             "grounding_tier": "curated_benchmark_reference",
@@ -936,9 +988,9 @@ class ExpandedLlmInterlocutorV3:
         ho_rng.shuffle(ho_chunks)
         self.heldout_eval_blob = b"".join(ho_chunks)[:16384]
 
-    def _call_openai_http_multiturn(self, mind_prompt: str) -> Optional[str]:
+    def _call_openai_http_multiturn(self, mind_prompt: str) -> Tuple[Optional[str], float]:
         if not self.live_http_enabled:
-            return None
+            return None, 0.0
         url = (
             f"{self.api_base}/chat/completions"
             if self.api_base.endswith("/v1")
@@ -948,20 +1000,21 @@ class ExpandedLlmInterlocutorV3:
             {
                 "role": "system",
                 "content": (
-                    "Eres un interlocutor científico riguroso manteniendo una conversación continua "
-                    "multi-turno con la arquitectura cognitiva ECHO-AST-3L v3. Recuerda los turnos "
-                    "previos del historial, resuelve contradicciones explícitamente y responde con precisión."
+                    "You are a rigorous scientific interlocutor in a continuous multi-turn dialogue "
+                    "with the ECHO-AST-3L v3 cognitive architecture. Always reply in the SAME language "
+                    "as the user's question (English, Spanish, or French), remember prior turns in the "
+                    "history, resolve contradictions explicitly, and answer concisely in 1-2 factual sentences."
                 ),
             }
         ]
-        messages.extend(self.conversation_history[-self.max_history_messages :])
+        messages.extend(self.conversation_history[-6:])
         messages.append({"role": "user", "content": mind_prompt})
 
         payload = json.dumps(
             {
                 "model": self.api_model,
-                "temperature": 0.4,
-                "max_tokens": 200,
+                "temperature": 0.35,
+                "max_tokens": self.max_tokens,
                 "messages": messages,
             }
         ).encode("utf-8")
@@ -969,9 +1022,11 @@ class ExpandedLlmInterlocutorV3:
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         req = urllib.request.Request(url, data=payload, headers=headers, method="POST")
+        t0 = time.perf_counter()
         try:
-            with urllib.request.urlopen(req, timeout=15) as resp:
+            with urllib.request.urlopen(req, timeout=90) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
+            lat_ms = (time.perf_counter() - t0) * 1000.0
             text = data["choices"][0]["message"]["content"].strip()
             if text:
                 self.http_calls_ok += 1
@@ -979,10 +1034,10 @@ class ExpandedLlmInterlocutorV3:
                 self.conversation_history.append({"role": "assistant", "content": text})
                 if len(self.conversation_history) > self.max_history_messages * 2:
                     self.conversation_history = self.conversation_history[-self.max_history_messages :]
-                return text
+                return text, lat_ms
         except (urllib.error.URLError, KeyError, IndexError, TimeoutError, json.JSONDecodeError):
             self.http_fallbacks += 1
-        return None
+        return None, (time.perf_counter() - t0) * 1000.0
 
     def pick_candidate_item(self, module_idx: int, turn_index: int) -> Dict[str, Any]:
         mod = module_idx % 6
@@ -1047,7 +1102,7 @@ class ExpandedLlmInterlocutorV3:
             module_idx, uncertainty, item, recalled_memory, semantic_conflict, conflict_detail
         )
 
-        http_reply = self._call_openai_http_multiturn(mind_utterance)
+        http_reply, lat_ms = self._call_openai_http_multiturn(mind_utterance)
         if http_reply is not None:
             llm_reply = http_reply
             source_mode = "live_http_llm_multiturn"
@@ -1083,6 +1138,7 @@ class ExpandedLlmInterlocutorV3:
             "turn_mode": turn_mode,
             "is_autonomous_followup": is_autonomous_followup,
             "history_depth": len(self.conversation_history) // 2,
+            "llm_latency_ms": round(lat_ms, 1),
         }
 
 
@@ -1217,6 +1273,7 @@ class LivingMindRunnerV3:
             api_base=args.llm_api_base,
             api_key=args.llm_api_key,
             api_model=args.llm_model,
+            max_tokens=args.llm_max_tokens,
         )
         self.vault = LongTermKnowledgeVaultV3(
             self.vault_path,
@@ -1700,28 +1757,37 @@ class LivingMindRunnerV3:
                 candidate = self.llm.pick_candidate_item(most_uncertain, self.total_llm_turns)
 
                 # Nivel 3 -> Nivel 1: recuperar memorias usando la PREGUNTA REAL (no el nombre del dominio!)
-                epistemic = self.epistemic_checker.evaluate(
-                    candidate["q"],
-                    candidate["a"],
-                    self.vault,
-                    exclude_cids=self.llm.heldout_cids,
-                )
-                top_mem = epistemic["top_memory"]
-                recall_sim = float(top_mem["sim"]) if top_mem is not None else 0.0
+                if self.llm.live_http_enabled:
+                    top_mem, recall_sim = self.vault.recall(
+                        candidate["q"], exclude_cids=self.llm.heldout_cids
+                    )
+                    pre_conflict = False
+                    pre_detail = ""
+                else:
+                    epistemic = self.epistemic_checker.evaluate(
+                        candidate["q"],
+                        candidate["a"],
+                        self.vault,
+                        exclude_cids=self.llm.heldout_cids,
+                    )
+                    top_mem = epistemic["top_memory"]
+                    recall_sim = float(top_mem["sim"]) if top_mem is not None else 0.0
+                    pre_conflict = bool(epistemic["semantic_conflict"])
+                    pre_detail = str(epistemic["conflict_detail"])
 
                 conv = self.llm.converse(
                     most_uncertain,
                     u_val,
                     candidate,
                     recalled_memory=top_mem,
-                    semantic_conflict=epistemic["semantic_conflict"],
-                    conflict_detail=epistemic["conflict_detail"],
+                    semantic_conflict=pre_conflict,
+                    conflict_detail=pre_detail,
                 )
                 if conv["is_autonomous_followup"]:
                     self.total_autonomous_followups += 1
 
-                # Re-verificar consistencia sobre la respuesta efectivamente recibida (clave en modo LIVE_LLM_HTTP)
-                if conv["turn_mode"] == "LIVE_LLM_HTTP":
+                # Verificar consistencia epistémica sobre la respuesta efectivamente generada por el LLM real
+                if self.llm.live_http_enabled:
                     epistemic = self.epistemic_checker.evaluate(
                         conv["q"], conv["a"], self.vault, exclude_cids=self.llm.heldout_cids
                     )
@@ -1808,6 +1874,7 @@ class LivingMindRunnerV3:
                     "grounding_tier": conv["grounding_tier"],
                     "is_autonomous_followup": conv["is_autonomous_followup"],
                     "history_depth": conv["history_depth"],
+                    "llm_latency_ms": conv["llm_latency_ms"],
                     "mind_utterance": conv["mind_utterance"],
                     "llm_reply": conv["llm_reply"],
                     "vault_sim": round(recall_sim, 3),
@@ -1815,6 +1882,7 @@ class LivingMindRunnerV3:
                     "surprise_bpb": round(surprise_bpb, 3),
                     "structural_gate_passed": structural_gate_passed,
                     "semantic_conflict": epistemic["semantic_conflict"],
+                    "conflict_detail": epistemic["conflict_detail"],
                     "memory_promotion": promo_reason,
                     "calibrated_confidence": round(float(res.get("calibrated_confidence", 0.0)), 3),
                     "w0_immutable": bool(res.get("w0_immutable_verified", True)),
@@ -1903,6 +1971,7 @@ def main() -> None:
     ap.add_argument("--llm-api-base", type=str, default="", help="URL base OpenAI-compatible (modo LIVE_LLM_HTTP)")
     ap.add_argument("--llm-api-key", type=str, default="", help="API key opcional del LLM externo")
     ap.add_argument("--llm-model", type=str, default="", help="Nombre del modelo LLM externo")
+    ap.add_argument("--llm-max-tokens", type=int, default=120, help="Límite de tokens por turno en modo LIVE_LLM_HTTP")
     ap.add_argument("--status", action="store_true", help="Mostrar el estado vivo actual y salir")
     args = ap.parse_args()
 

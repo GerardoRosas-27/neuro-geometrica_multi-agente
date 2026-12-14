@@ -718,12 +718,41 @@ def run_exp5_autonomy_conflicts(tmp_root: str, interlocutor: ExpandedLlmInterloc
         if not promote:
             blocked_corruptions += 1
 
-    # 10 afirmaciones consistentes (para comprobar baja tasa de falsos positivos!)
+    # 10 afirmaciones consistentes + 5 respuestas envueltas en prosa/prefijo (prueba anti-falsos positivos!)
     fp_conflicts = 0
     for ref in refs:
         ep_ok = checker.evaluate(ref["q"], ref["a"], vault)
         if ep_ok["semantic_conflict"]:
             fp_conflicts += 1
+
+    # Probar específicamente el caso de regresión detectado en la corrida larga (respuesta corta vs prosa envuelta)
+    short_probe_rec = {
+        "concept_id": "legacy_fmt_probe",
+        "domain_key": "physics_causal",
+        "domain_title": "Mechanical Engineering",
+        "domain_class": 1,
+        "q": "For a uniform isothermal soot layer in the Rayleigh limit, what dimensionless value of K is recommended?",
+        "a": "9.9",
+        "canonical_fact": "Mechanical Engineering: For a uniform isothermal soot layer in the Rayleigh limit, what dimensionless value of K is recommended? => 9.9",
+        "source_mode": "legacy_regression_probe",
+        "grounding_tier": "curated_benchmark_reference",
+    }
+    vault.store_or_update_concept(short_probe_rec)
+    vault.compact_atomic()
+    wrapped_variants = [
+        "En Mechanical Engineering, la respuesta registrada es: 9.9",
+        "Según el manual estándar de ingeniería mecánica para la capa de hollín, el valor adimensional recomendado de K es 9.9.",
+        "The recommended dimensionless value is 9.9 under the Rayleigh limit.",
+    ]
+    format_wrapped_fps = sum(
+        1 for wv in wrapped_variants if checker.evaluate(short_probe_rec["q"], wv, vault)["semantic_conflict"]
+    )
+    # Y comprobar que un valor numérico CONTRADICTORIO SÍ dispara conflicto real!
+    numeric_clash_caught = checker.evaluate(
+        short_probe_rec["q"],
+        "En Mechanical Engineering, la respuesta registrada es: 42.5",
+        vault,
+    )["semantic_conflict"]
 
     br.close()
     conflict_recall = tp_conflicts / len(refs)
@@ -733,6 +762,8 @@ def run_exp5_autonomy_conflicts(tmp_root: str, interlocutor: ExpandedLlmInterloc
     passed = (
         conflict_recall >= 0.90
         and fp_rate == 0.0
+        and format_wrapped_fps == 0
+        and bool(numeric_clash_caught)
         and corruption_block_rate >= 0.90
         and autonomous_conflict_inquiries >= 9
     )
@@ -741,6 +772,8 @@ def run_exp5_autonomy_conflicts(tmp_root: str, interlocutor: ExpandedLlmInterloc
         "contradictory_probes": len(refs),
         "semantic_conflict_recall": round(conflict_recall, 4),
         "consistent_false_positive_rate": round(fp_rate, 4),
+        "format_wrapped_false_positives": format_wrapped_fps,
+        "numeric_clash_caught": bool(numeric_clash_caught),
         "autonomous_conflict_inquiries_generated": autonomous_conflict_inquiries,
         "rust_metacog_vetoes_on_real_conflict": rust_vetoes_triggered,
         "corruptions_blocked_from_memory_rate": round(corruption_block_rate, 4),
