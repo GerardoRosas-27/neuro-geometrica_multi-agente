@@ -1,6 +1,6 @@
-# Arquitectura #18: `ECHO-AST-3L` y Red Viva Persistente `ECHO-AST-3L-LIVE v4.0`
+# Arquitectura #18 (`main`): `ECHO-AST-3L` y Red Viva Persistente `ECHO-AST-3L-LIVE v4.0`
 
-**Estado:** Núcleo congelado `ECHO-AST-3L` consolidado en `main`; ampliación de red, entrenamiento y metacognición fiable **`v4.0`** validada en la rama `exp/trilayer-live-v4-metacog`.  
+**Estado en `main`:** Consolidada y auditada (`ECHO-AST-3L` congelado + ampliación de red, entrenamiento y metacognición Tipo-2 **`v4.0`** integrada vía merge `--no-ff` desde `exp/trilayer-live-v4-metacog`).  
 **Integridad congelada verificada:**
 - `trilayer_consciousness/`: **`[AUDIT PASS] 8/8`** (`docs/trilayer_consciousness_v1/FROZEN.json`, `0` bytes modificados post-congelación)
 - `aura-engine/crates/`: **`[AUDIT-v3 PASS]`** (`SHA-256 = cc90b95faa8a1885e308b81270a94babcb57b624a7323599edb8b38f0f366171`, `replay = EXACT`)
@@ -15,7 +15,7 @@
 
 A diferencia de un pipeline estático de "tres LLM pasándose texto" (`Flat_3xTextRelay`), **`ECHO-AST-3L`** implementa un **bucle dinámico continuo en el tiempo** con tres capas superpuestas, cinco mecanismos dinámicos biológicos y cinco barreras de seguridad contra el *"bucle de locura"* por auto-reescritura irrestricta:
 
-| Capa / Subsistemas | Implementación | Función Mecanicista Verificada |
+| Capa / Subsistemas | Implementación en `main` | Función Mecanicista Verificada |
 |---|---|---|
 | **Capa 1 — Motor Asociativo Rápido + GWT** | [`trilayer_consciousness/src/layer1_gwt.rs`](../../trilayer_consciousness/src/layer1_gwt.rs) | `K = 6` módulos en paralelo en la oscuridad, vía refleja 0-tick ante peligro, cuello de botella único GWT (`D_GWT = 8`) con coherencia de fase Kuramoto, curiosidad epistémica FEP $G(\pi)$, habituación IOR y pesos rápidos ortogonales $F_t^A \perp F_t^B$ en bola espectral $\Pi_\rho$. |
 | **Capa 2 — Estela Retardada, Costura y AST** | [`trilayer_consciousness/src/layer2_ast.rs`](../../trilayer_consciousness/src/layer2_ast.rs) | (1) **Retardo consciente** $\Delta = 2$ ticks (~250 ms) tras la ignición física o el reflejo; (2) **costura temporal** $\psi_t^{\text{seam}}$ que superpone la huella saliente con la entrante; (3) **registro explícito del vínculo** `SelfObjectLink` ("este espacio *yo* iluminó el objeto $X$") + `AstPredictor` online del propio foco interno. |
@@ -35,9 +35,10 @@ A diferencia de un pipeline estático de "tres LLM pasándose texto" (`Flat_3xTe
 | [`RESULTADOS.md`](RESULTADOS.md) | Resultados completos `DEV` y `CONFIRM` ciego (`N = 16` semillas, 8 brazos, traza `demo`, 4 figuras SVG) | **`8/8 CONFIRM PASS`** |
 | [`METACOGNITION_V4_BENCHMARK.md`](METACOGNITION_V4_BENCHMARK.md) | **Benchmark científico multi-semilla v4 (`N = 8` semillas × `160` sondas ciegas = `1,280` evaluaciones, IC 95%, `fig5` & `fig6`)** | **`PASS` (`AUROC2 = 0.9518`, `ECE = 0.0934`)** |
 | [`LIVE_V3_VALIDATION.md`](LIVE_V3_VALIDATION.md) | Suite ampliada de **8 experimentos cognitivos, metacognición y ablaciones causales** (`ECHO-AST-3L-LIVE v4.0`) | **`8/8 PASS`** |
-| [`LIVE_V3_REAL_LLM_REPORT.md`](LIVE_V3_REAL_LLM_REPORT.md) | Reporte comparativo de corridas vivas reales con `Qwen2.5-1.5B-Instruct` (v3.1 vs v3.2, Sueños `#30–#33`) | **`LIVE_LLM_HTTP` (`0` fallbacks)** |
+| [`LIVE_V3_REAL_LLM_REPORT.md`](LIVE_V3_REAL_LLM_REPORT.md) | Reporte comparativo de corridas vivas reales con `Qwen2.5-1.5B-Instruct` (v3.1, v3.2 y **v4.0 Sueño `#34`**) | **`LIVE_LLM_HTTP` (`0` fallbacks)** |
 | [`artifacts/trilayer_consciousness_v1/metacognition_v4_benchmark.json`](../../artifacts/trilayer_consciousness_v1/metacognition_v4_benchmark.json) | Datos JSON del benchmark multi-semilla v4 (`N = 8`, 2,000 bootstrap IC 95% + p-valores pareados) | **`PASS` (`0` violaciones Dale)** |
 | [`artifacts/trilayer_consciousness_v1/live_v3_validation.json`](../../artifacts/trilayer_consciousness_v1/live_v3_validation.json) | Resultados JSON de los 8 experimentos de validación y ablaciones causales v4.0 | **`8/8 PASS`** |
+| [`artifacts/trilayer_consciousness_v1/live_v4_0_real_llm_results.json`](../../artifacts/trilayer_consciousness_v1/live_v4_0_real_llm_results.json) | Telemetría íntegra de la corrida viva v4.0 con `Qwen2.5-1.5B-Instruct` (Sueño `#34`) | **`STOPPED_CLEAN` (`0` pérdidas)** |
 | [`artifacts/trilayer_consciousness_v1/confirm_report.json`](../../artifacts/trilayer_consciousness_v1/confirm_report.json) | Datos crudos `CONFIRM` (`0xB700..0xB70F`, `16` semillas × `8` brazos) | Sellado |
 
 ---
