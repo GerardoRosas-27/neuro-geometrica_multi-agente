@@ -386,6 +386,19 @@ class DedicatedLlmDialogueCortex:
         self.replay_buf = bytearray()
         self.total_bytes_ingested = 0
         self.pruning_events = 0
+        self.deep_loaded = False
+
+    def warmup_deep_column_if_needed(self, safe_bytes: bytes, n_samples: int = 8192) -> bool:
+        """En migración v3->v4 (cuando neural_deep aún no existe en disco), entrena solo neural_deep con safe_prior (0% held-out)."""
+        if self.deep_loaded or len(safe_bytes) <= 64:
+            return False
+        self.neural_deep.train_cyclic_epoch(
+            safe_bytes, n_samples=max(2048, int(n_samples)), batch_size=512, lr=1.2e-3
+        )
+        if not self.replay_buf:
+            self.replay_buf.extend(safe_bytes[-131072:])
+        self.deep_loaded = True
+        return True
 
     def total_dale_synapses(self) -> int:
         return int(self.neural.synapse_stats()["total_dale_synapses"]) + int(
@@ -548,9 +561,10 @@ class DedicatedLlmDialogueCortex:
                 exp_deep = meta.get("deep_npz_sha256", "")
                 if not exp_deep or sha256_file_full(deep_npz_path) == exp_deep:
                     with np.load(deep_npz_path, allow_pickle=False) as arrays_b:
-                        self.neural_deep.load_state_arrays(
+                        if self.neural_deep.load_state_arrays(
                             arrays_b, meta.get("col_meta_deep", {}), "llm_dial_deep"
-                        )
+                        ):
+                            self.deep_loaded = True
             return bool(ok)
         except Exception:
             return False
@@ -1716,7 +1730,7 @@ class LivingMindRunnerV3:
             flush=True,
         )
 
-        # Retrocompatibilidad v3 -> v4: actualizar prototipos 64D legados a 128D desde la bóveda 2048D sin tocar W_0
+        # Retrocompatibilidad v3 -> v4: actualizar prototipos 64D legados a 128D + Res128 warmup sin tocar W_0
         if (
             self.vault.entries
             and int(self.rust.boot_info.get("hopfield_prototypes", 0)) > 0
@@ -1731,9 +1745,22 @@ class LivingMindRunnerV3:
                 }
                 for cid, e in self.vault.entries.items()
             ]
-            bf_res = self.rust.send({"cmd": "sync_backfill_128", "entries": bf_entries})
+            bf_res = self.rust.send({"cmd": "sync_backfill128", "entries": bf_entries})
+            for k in (
+                "hopfield_recall_acc",
+                "hopfield_class_retention_acc",
+                "residual_trained_epochs",
+                "residual_sha256",
+                "residual128_retention_acc",
+                "dual_pathway_text_retention_acc",
+            ):
+                if k in bf_res:
+                    self.rust.boot_info[k] = bf_res[k]
             print(
-                f"[BOOT v4] Migración v3->v4 Hopfield 128D completada: upgraded={bf_res.get('upgraded_128d', 0)} "
+                f"[BOOT v4] Migración v3->v4 Hopfield 128D + Res128 completada: "
+                f"upgraded={bf_res.get('upgraded_128d', 0)}, "
+                f"Res128={float(bf_res.get('residual128_retention_acc', 0.0))*100:.1f}%, "
+                f"RetTri128D={float(bf_res.get('dual_pathway_text_retention_acc', 0.0))*100:.1f}% "
                 f"(W_0 intacto SHA-256={str(self.rust.boot_info.get('w0_sha256', ''))[:12]}...)",
                 flush=True,
             )
@@ -1765,7 +1792,14 @@ class LivingMindRunnerV3:
                 if cid not in self.llm.heldout_cids
             ]
             if safe_prior:
-                self.llm_cortex.ingest_tables("\n".join(safe_prior).encode("utf-8"))
+                safe_prior_bytes = "\n".join(safe_prior).encode("utf-8")
+                self.llm_cortex.ingest_tables(safe_prior_bytes)
+                if self.llm_cortex.warmup_deep_column_if_needed(safe_prior_bytes, n_samples=8192):
+                    print(
+                        f"[BOOT v4] Columna profunda neural_deep (24576 hashes) calibrada en migración v3->v4 "
+                        f"sobre {len(safe_prior)} conceptos safe_prior (0% held-out).",
+                        flush=True,
+                    )
 
         # Métricas base congeladas (snapshot inmutable de 4,096 B para que nuevos .md en docs/ no desplacen la sonda)
         self.canon_md_snapshot_path = os.path.join(self.ckpt_dir, "canonical_eval_md_frozen.bin")
@@ -2635,7 +2669,7 @@ class LivingMindRunnerV3:
             most_uncertain = int(res.get("most_uncertain_module", 0))
             unc_vec = res.get("epistemic_uncertainty", unc_vec)
 
-            if self.total_ticks % 4 == 0:
+            if self.total_ticks % 4 == 0 or self.llm.live_http_enabled:
                 audit_r = self.rust.send({"cmd": "metacog_audit"})
                 if audit_r.get("ok"):
                     self.last_metacog_audit = dict(audit_r.get("metacog_audit", self.last_metacog_audit))

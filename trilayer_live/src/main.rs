@@ -1021,6 +1021,7 @@ enum Request {
         #[serde(default)]
         action: Option<String>,
     },
+    #[serde(alias = "sync_backfill_128")]
     SyncBackfill128 {
         entries: Vec<HopfieldInput>,
     },
@@ -1821,10 +1822,26 @@ fn main() {
                         }
                     }
                 }
+                if upgraded > 0 && residual_head.trained_epochs == 0 {
+                    let res_batch: Vec<(Vec<f64>, usize)> = hopfield
+                        .prototypes
+                        .iter()
+                        .filter_map(|p| p.target_class.map(|c| (p.vec.clone(), c % N_CLASSES)))
+                        .collect();
+                    if res_batch.len() >= 4 {
+                        let _ = residual_head.sleep_train_ewc(&res_batch, 20, 0.24);
+                    }
+                }
                 serde_json::json!({
                     "ok": true,
                     "upgraded_128d": upgraded,
                     "hopfield_prototypes": hopfield.prototypes.len(),
+                    "hopfield_recall_acc": hopfield.audit_recall(),
+                    "hopfield_class_retention_acc": hopfield.audit_class_retention(),
+                    "residual_trained_epochs": residual_head.trained_epochs,
+                    "residual_sha256": residual_head.sha256_hash(),
+                    "residual128_retention_acc": eval_residual_anchors(&residual_head, &learned_anchors),
+                    "dual_pathway_text_retention_acc": eval_dual_pathway_anchors(&mind, &hopfield, &residual_head, &learned_anchors),
                 })
             }
             Request::MetacogAudit => {
