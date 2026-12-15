@@ -152,3 +152,54 @@ jobs:
         working-directory: marcus_neurosymbolic
         run: cargo test --release
 
+  trilayer_consciousness_live:
+    name: ECHO-AST-3L + ECHO-AST-3L-LIVE v3.2 (trilayer + auditoría SHA-256)
+    runs-on: ubuntu-latest
+    needs: smoke
+    env:
+      RUSTFLAGS: "-C target-cpu=x86-64-v2"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache de compilación (trilayer_consciousness)
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: trilayer_consciousness
+
+      - name: Formato, clippy, build y tests release de trilayer_consciousness
+        working-directory: trilayer_consciousness
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo build --release
+          cargo test --release
+
+      - name: Cache de compilación (trilayer_live)
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: trilayer_live
+
+      - name: Formato, clippy y tests release de trilayer_live
+        working-directory: trilayer_live
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test --release
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Auditoría criptográfica FROZEN.json (8/8) y sintaxis scripts v3.2
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          python3 scripts/trilayer_freeze_and_plot.py audit --ci
+          python3 -m py_compile scripts/live_mind_infinite_loop.py scripts/validate_live_mind_v3.py scripts/trilayer_freeze_and_plot.py
+
+

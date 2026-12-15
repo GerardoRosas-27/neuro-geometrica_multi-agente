@@ -1,4 +1,4 @@
-# Arquitecturas Neuro-Geométricas, Interferencia Espectral Adaptativa, Topologías Nerviosas de Coherencia Kuramoto y Desarrollo Cortical AURA–FEP: Estudio Comparativo Preregistrado, Falsaciones Causales y Consolidación en `main`
+# Arquitecturas Neuro-Geométricas, Interferencia Espectral Adaptativa, Topologías Nerviosas de Coherencia Kuramoto, Desarrollo Cortical AURA–FEP y Conciencia Funcional de 3 Capas (`ECHO-AST-3L`): Estudio Comparativo Preregistrado, Falsaciones Causales y Consolidación en `main`
 
 **Repositorio:** `GerardoRosas-27/neuro-geometrica_multi-agente` (rama consolidada `main`)  
 **Fecha de consolidación:** Diciembre 2026  
@@ -9,24 +9,25 @@
 
 ## Resumen
 
-Las arquitecturas neuronales densas entrenadas *tabula rasa* sobresalen en interpolación de alta dimensión bajo ruido sensorial, pero muestran fragilidades estructurales recurrentes en cinco frentes: (i) generalización composicional fuera de distribución (OOD) y abducción retrodictiva sin memorización tabular, (ii) intervenciones contrafactuales $do(X)$ y transferencia entre dominios con pesos congelados, (iii) aprendizaje continuo *few-shot* sin olvido catastrófico, (iv) eficiencia energética/sináptica bajo restricciones biológicas estrictas (Ley de Dale $W^E, W^I \ge 0$), y (v) calibración metacognitiva de incertidumbre ante consultas inverificables.
+Las arquitecturas neuronales densas entrenadas *tabula rasa* sobresalen en interpolación de alta dimensión bajo ruido sensorial, pero muestran fragilidades estructurales recurrentes en seis frentes: (i) generalización composicional fuera de distribución (OOD) y abducción retrodictiva sin memorización tabular, (ii) intervenciones contrafactuales $do(X)$ y transferencia entre dominios con pesos congelados, (iii) aprendizaje continuo *few-shot* sin olvido catastrófico, (iv) eficiencia energética/sináptica bajo restricciones biológicas estrictas (Ley de Dale $W^E, W^I \ge 0$), (v) calibración metacognitiva de incertidumbre ante consultas inverificables, y (vi) continuidad operativa en tiempo abierto con plasticidad acotada sin derivar hacia el autoengaño ni la destrucción de la identidad base.
 
-En esta monografía analizamos, comparamos y consolidamos en la rama `main` **17 líneas arquitectónicas experimentales** desarrolladas de forma aislada y auditadas bajo protocolos preregistrados homogéneos, abarcando cuatro pilares complementarios:
+En esta monografía analizamos, comparamos y consolidamos en la rama `main` **18 líneas arquitectónicas experimentales** desarrolladas de forma aislada y auditadas bajo protocolos preregistrados homogéneos, abarcando cinco pilares complementarios:
 
 1. **Sustratos de Campo Continuo, Dinámica de Lie y Planificación Simplicial en GPU** (`gemma_campo`, `campo_estado_turno`, `soft_bellman_simplicial_v3_gpu`, `BQ10 / ATLAS-FW / CONSTELACIÓN v4 / ÓRBITA`).
 2. **Desarrollo Cortical Generativo AURA v3 Genesis → v4, Metacognición de 2º Orden FEP-MARCUS v3 y Refutación Dual Ortogonal (`METAFE-3S-Dial`)**, culminando en un motor de lenguaje cortical-neural sin fuga de datos que reduce la compresión predictiva held-out de `3.7393 BPB` (`aura-engine` congelado) → `1.7652 BPB` (Arm 1) → `1.5450 BPB` (v3) → **`1.467433 BPB`** (`BPC = 1.4849`, `CE = 1.0171 nats`, `PPL_byte = 2.7653`, `Top-1 = 73.87%`, enrutamiento bayesiano ciego `1.4680 BPB` con `100.0%` de acierto), con columna neural pura `DaleNeuralV3` bajando de `4.1223 → 2.7724 BPB` (`1,978,368` sinapsis Dale, `0` violaciones) y estabilidad verificada durante `41` ciclos de consolidación infinita por buffer (`2,624` episodios, `AA = 100.0%/100.0%`, `Brier = 0.0009`).
 3. **Interferencia Espectral de Ondas, Colapso Pasado × Futuro y Aprendizaje Autónomo de Campos sin Primos ni $\zeta(s)$** (`riemann_wave`, `riemann_collapse`, `riemann_prime_inference`, `adaptive_spectral_collapse`, `orbita-adaptive-spectral`, `spectral_transfer`, `wave_collision`), demostrando cómo la repulsión espectral tipo GUE ($\beta = 2$) emerge espontáneamente por experiencia ($\langle r \rangle: 0.397 \to 0.909$), supera a los ceros fijos de Riemann (`+47.33 pp` en abducción inédita) y a MLPs de mayor capacidad (`+26.66 pp` en $\mathbb{R}^{16}$; `+69.06 pp` en pares inéditos de ÓRBITA; `3.9×` sobre `ORBITA_LAT` en aprendizaje continuo; `+8.57 pp` en transferencia discreta `A → C` al eliminar `W_pair` con `768` ondas auto-calibrables), al tiempo que desmitifica las frecuencias primas como un filtro de paridad impar (`58.24%`) cuya propiedad anti-aliasing reside exclusivamente en $\{\ln p\}$ y $\{\gamma_n\}$.
 4. **Topologías Dispersas Tipo Sistema Nervioso e Inhibición por Coherencia de Fase Kuramoto** (`nervous_wave` Prueba A → `nervous_wave_b` Prueba B), falsificando la inhibición escalar *shunting* (`-0.04 pp`) y demostrando causalmente que la inhibición selectiva por dispersión incoherente de Kuramoto ($D_i^{\text{incoh}} = \eta_{\text{syn}}^2(S_i^2 - |I_i|^2)$) eleva la sincronización de fase $R_{\text{coh}}$ (`+5.88 pp`, `16/16` semillas), logra paridad y superación frente a redes densas `4×` mayores (`+0.98 pp` Dom A, `+4.00 pp` Dom C) y defiende frente a ruido de fase (`+3.66 pp`, `15/16`) y lesiones axonales (`+3.44 / +3.75 pp`).
+5. **Conciencia Funcional de 3 Capas, 5 Barreras Biológicas de Seguridad y Cognición Persistente Viva (`ECHO-AST-3L` + `ECHO-AST-3L-LIVE v3.2`)** (`trilayer_consciousness/`, `trilayer_live/`, `scripts/live_mind_infinite_loop.py`), superando los `8/8` criterios preregistrados en `CONFIRM` ciego (`8/8 AUDIT PASS`, barrera contra el bucle de locura `madness = 0.211` vs `0.734`, `RetA = 100%` vs `50%`, `W_0` SHA-256 inmutable `16/16`), aprobando `6/6` experimentos de validación cognitiva y ablación causal en v3.2 (restauración bit-a-bit `max_prob_diff = 0.0`, Doble Vía `W_0 + Hopfield 64D` con `RetCore = 100%` y `RetDual64D = 100%`, *Discovery-First* D.1 y consistencia EN/ES/FR D.2), y validado en diálogo vivo multi-turno con `Qwen2.5-1.5B-Instruct` (`47/47` turnos HTTP `0` fallbacks, `55.3%` promoción, `990` conceptos bóveda IDF-1024D, `403` prototipos Hopfield, `HeldOut = 1.3745 BPB`, `canon_md_Δ = +0.0000`, `0` violaciones Dale e intercepción en vivo de alucinaciones).
 
-Todas las afirmaciones se acompañan de sus falsaciones explícitas, intervalos de confianza al 95%, límites físicos medidos (techo de Rayleigh, teorema de Parseval, cruce de ruido sensorial extremo $\sigma_x = 0.100$ a favor de MLPs densos, rigidez de lectura en grafos discretos y saturación de benchmarks internos) y comandos de reproducción exacta verificados en `main`.
+Todas las afirmaciones se acompañan de sus falsaciones explícitas, intervalos de confianza al 95%, límites físicos medidos (techo de Rayleigh, teorema de Parseval, cruce de ruido sensorial extremo $\sigma_x = 0.100$ a favor de MLPs densos, rigidez de lectura en grafos discretos, saturación lineal de `W_0` `4×16` frente a la vía Hopfield `64D`, inercia cruzada de idioma en modelos `1.5B` y distinción estricta entre cognición persistente funcional y *qualia*) y comandos de reproducción exacta verificados en `main`.
 
 ---
 
 ## Abstract
 
-Dense neural networks trained *tabula rasa* excel at high-dimensional interpolation under severe sensory noise, yet persistently struggle with five foundational capabilities: (i) out-of-distribution (OOD) compositional abduction without lookup memorization, (ii) counterfactual $do(X)$ interventions and frozen cross-domain transfer, (iii) few-shot continual learning without catastrophic forgetting, (iv) synaptic efficiency under strict Dale's Law ($W^E, W^I \ge 0$), and (v) second-order metacognitive calibration under unverifiable queries.
+Dense neural networks trained *tabula rasa* excel at high-dimensional interpolation under severe sensory noise, yet persistently struggle with six foundational capabilities: (i) out-of-distribution (OOD) compositional abduction without lookup memorization, (ii) counterfactual $do(X)$ interventions and frozen cross-domain transfer, (iii) few-shot continual learning without catastrophic forgetting, (iv) synaptic efficiency under strict Dale's Law ($W^E, W^I \ge 0$), (v) second-order metacognitive calibration under unverifiable queries, and (vi) open-ended persistent cognitive operation with bounded plasticity that resists self-reinforcing drift and identity collapse.
 
-This monograph consolidates and critically analyzes **17 experimental architectures** integrated into `main` under a unified preregistered methodology (`PLAN.md`, pre-`CONFIRM` SHA-256 `FROZEN.json`, 16 fresh blind `CONFIRM` seeds, 10,000-resample paired bootstrap 95% CIs, bit-exact IEEE-754 replay, and full reporting of falsified hypotheses). Across four pillars—continuous Lie-field GPU substrates, developmental cortical architectures (`AURA v3 Genesis → v4 + FEP-MARCUS v3 + METAFE-3S-Dial`), adaptive spectral wave interference and Past × Future collapse (7 sequential Rust architectures), and sparse nervous-system wave topologies with Kuramoto phase-coherence inhibition—we establish both where neuro-geometric and wave-based mechanisms decisively outperform equal-capacity MLPs and fixed spectra (e.g., `1.467433 BPB` frozen held-out language modeling with `0%` leakage and `0` Dale violations; `85.81%` vs `59.15%` MLP OOD abduction with emergent GUE spacing $\langle r \rangle: 0.397 \to 0.909$ and zero Riemann zeros; `92.03%` vs `22.97%` MLP on ÓRBITA compositional pairs; `+3.66 pp` phase-noise defense via Kuramoto coherence gating) and where they legitimately fail (Rayleigh/Parseval bounds, high sensory-noise crossover $\sigma_x = 0.100$ favoring MLPs, rigid linear readout bottlenecks on discrete algebraic graphs, and in-domain corpus ceilings). All **16/16 Rust Cargo workspaces (`295` unit/integration tests, `0` failures, `cargo fmt --check` and `cargo clippy --features web --all-targets -- -D warnings` clean)**, Python invariant suites (`7/7 PASS` + `numnorm 0` failures), and frozen cryptographic audits (`[AUDIT-v3 PASS]`) pass cleanly on `main`.
+This monograph consolidates and critically analyzes **18 experimental architectures** integrated into `main` under a unified preregistered methodology (`PLAN.md`, pre-`CONFIRM` SHA-256 `FROZEN.json`, 16 fresh blind `CONFIRM` seeds, 10,000-resample paired bootstrap 95% CIs, bit-exact IEEE-754 replay, and full reporting of falsified hypotheses). Across five pillars—continuous Lie-field GPU substrates, developmental cortical architectures (`AURA v3 Genesis → v4 + FEP-MARCUS v3 + METAFE-3S-Dial`), adaptive spectral wave interference and Past × Future collapse (7 sequential Rust architectures), sparse nervous-system wave topologies with Kuramoto phase-coherence inhibition, and a three-layer functional consciousness and persistent living cognition architecture (`ECHO-AST-3L` + `ECHO-AST-3L-LIVE v3.2`)—we establish both where neuro-geometric, wave-based, and homeostatic mechanisms decisively outperform equal-capacity baselines (e.g., `1.467433 BPB` frozen held-out language modeling with `0%` leakage and `0` Dale violations; `85.81%` vs `59.15%` MLP OOD abduction with emergent GUE spacing $\langle r \rangle: 0.397 \to 0.909$ and zero Riemann zeros; `92.03%` vs `22.97%` MLP on ÓRBITA compositional pairs; `+3.66 pp` phase-noise defense via Kuramoto coherence gating; `8/8` blind `CONFIRM` PASS on `ECHO-AST-3L` preventing the direct-core-write madness loop `0.211` vs `0.734`; and `6/6` cognitive validation + live `Qwen2.5-1.5B-Instruct` `LIVE_LLM_HTTP` runs reaching `RetCore = 100%`, `RetDual64D = 100%`, `HeldOut = 1.3745 BPB`, and `0.0000` frozen base forgetting) and where they legitimately reach physical or conceptual boundaries (Rayleigh/Parseval bounds, high sensory-noise crossover $\sigma_x = 0.100$ favoring MLPs, linear `4×16` core capacity saturation decoupled from `64D` Hopfield associative memory, small-LLM cross-lingual history inertia, and the strict boundary between persistent functional cognition and subjective *qualia*). All **18/18 Rust Cargo workspaces (`308` unit/integration tests, `0` failures, `cargo fmt --check` and `cargo clippy -- -D warnings` clean)**, Python validation suites (`7/7` BPB invariants + `6/6` live cognitive suite + `numnorm 0` failures), and dual frozen cryptographic audits (`[AUDIT-v3 PASS]` and `[AUDIT PASS] 8/8`) pass cleanly on `main`.
 
 ---
 
@@ -45,9 +46,9 @@ Para evitar ambos vicios, el programa de investigación consolidado en este repo
 
 ---
 
-## 2. Taxonomía Maestra de las 17 Líneas Consolidadas en `main`
+## 2. Taxonomía Maestra de las 18 Líneas Consolidadas en `main`
 
-La Tabla 1 resume el mapa completo de todas las arquitecturas hoy unificadas, compilables y verificadas en `main`, organizadas en cuatro pilares científicos.
+La Tabla 1 resume el mapa completo de todas las arquitecturas hoy unificadas, compilables y verificadas en `main`, organizadas en cinco pilares científicos.
 
 | # | Pilar | Arquitectura / Rama Origen | Código en `main` | Veredicto Preregistrado (`CONFIRM`) | Auditoría | Hito Cuantitativo Principal (Honesto) |
 |---:|---|---|---|---|---|---|
@@ -68,6 +69,7 @@ La Tabla 1 resume el mapa completo de todas las arquitecturas hoy unificadas, co
 | 15 | III · Espectral | **`wave_collision`** (`exp/wave-collision-autocal`) | `wave_collision/` | **0/8** *(efectos IC95>0)* | **AUDIT PASS** | `768` ondas, `0` `W_pair`: vence a MLP en A/B/C (`+8.8/+9.7/+8.6 pp`), desbloquea `A→C` (`52.5→60.8%`) |
 | 16 | IV · Nervioso | **`nervous_wave` (Prueba A)** (`exp/nervous-wave-topology`) | `nervous_wave/` | **0/6 PASS** | **AUDIT PASS** | `locSNR=100%`, fase causal `+9.81 pp`, eficiencia `15.6×/sinapsis`; **falsifica** shunting escalar (`-0.04 pp`) |
 | 17 | IV · Nervioso | **`nervous_wave_b` (Prueba B)** (`exp/nervous-wave-coherence-b`) | `nervous_wave_b/`, `scripts/nwb_*.py` | **3/6 PASS** (`H_B1..H_B3`) | **AUDIT PASS** | Kuramoto $R_{\text{coh}}$ `+5.88 pp` (`16/16`), defensa ruido fase **`+3.66 pp`** (`15/16`), supera `flat 4096` (`4×` menos sinapsis) |
+| 18 | V · Conciencia / Viva | **`ECHO-AST-3L` + `ECHO-AST-3L-LIVE v3.2`** (`exp/trilayer-gwt-ast-consciousness`) | `trilayer_consciousness/`, `trilayer_live/`, `scripts/live_mind_infinite_loop.py` | **8/8 CONFIRM PASS** + **6/6 Validación v3.2** | **AUDIT PASS 8/8** | Barrera locura `0.211` vs `0.734`, `W_0` SHA-256 `16/16`; `LIVE_LLM_HTTP` (`Qwen2.5-1.5B`): `RetCore=100%`, **`RetDual64D=100%`**, `990` conceptos, `403` Hopfield, **`HeldOut=1.3745 BPB`**, `canon_md_Δ=+0.0000` |
 
 ---
 
@@ -125,6 +127,19 @@ En la línea espectral (Pilares III–IV), la inferencia por interferencia ondul
 3. **Colapso Espectral Adaptativo en $\mathbb{R}^D$ sin Primos ni $\zeta(s)$:** para entradas opacas $\mathbf{x}_a, \mathbf{x}_b \in \mathbb{R}^{d}$, un codificador $W_{\text{enc}} : \mathbb{R}^d \to \mathbb{R}^D$ proyecta los conceptos a una cavidad de fase sin colisiones (geometría tipo Sidon), y un banco de ondas adaptables $(\boldsymbol{\Omega}, \boldsymbol{\phi}, \boldsymbol{\alpha})$ —sin ninguna matriz densa `W_pair` en `wave_collision` (`768` ondas)— evalúa la interferencia constructiva/quiral y la abducción retrodictiva Pasado × Futuro $\mathcal{W}(\mathbf{u})\,\mathcal{W}(\tilde{\mathbf{u}} - \mathbf{u})$. En transferencia con ondas base 100% congeladas, un conjunto compacto de $+48$ perillas de **auto-calibración resonante por resorte amortiguado** sintoniza frecuencia y fase por banco con restauración cuadrática.
 4. **Propagación Ondulatoria en Topología Nerviosa con Inhibición por Coherencia Kuramoto (`nervous_wave_b`):** sobre un grafo disperso dirigido de $N = 128$ nodos y $E = 1,024$ aristas (receptores $\to$ relevos talámicos $\to$ hubs asociativos con tractos comisurales $\to$ lectura; `4×` más esparso que `flat_dense_4096`), cada nodo complejo $\psi_i(t) \in \mathbb{C}$ integra mensajes con retardo de fase sináptica $I_i(t) = \sum_{j \in \mathcal{N}(i)} w_{ij} e^{i\theta_{ij}} \psi_j(t - 1)$ y módulo acumulado $S_i(t) = \sum_{j \in \mathcal{N}(i)} |w_{ij}\,\psi_j(t - 1)|$. La **inhibición selectiva por dispersión incoherente de Kuramoto** atenúa únicamente los flujos desfasados preservando la interferencia coherente:
    $$D_i^{\text{incoh}}(t) = \eta_{\text{syn}}^2 \Big(S_i(t)^2 - |I_i(t)|^2\Big) \ge 0, \qquad R_{\text{coh}}(t) = \frac{|I_i(t)|}{S_i(t) + \epsilon} \in [0, 1]$$
+
+### 3.5 Arquitectura de 3 Capas (`ECHO-AST-3L`), Barreras Homeostáticas y Doble Vía Cortical (`W_0 + Hopfield 64D`)
+
+Para superar el carácter estático de un pase hacia adelante único sin caer en auto-reescritura descontrolada (*bucle de locura*), **`ECHO-AST-3L`** acopla tres escalas dinámicas con separación estricta de permisos de escritura:
+
+1. **Estela consciente retardada y costura temporal (Capa 2, AST):** toda ignición física del haz único GWT $b_t \in \mathbb{R}^{8}$ (o disparo reflejo subcortical 0-tick) entra en una cola de latencia consciente $\Delta = 2$ ticks ($\approx 250\text{ ms}$) antes de formar la representación explícita del vínculo $\mathrm{Link}_t = (\text{Yo}_t \to \text{Objeto}_{t-\Delta}, \text{certeza}, \text{fuente})$. La sensación de flujo continuo entre parpadeos atencionales se sintetiza mediante la costura temporal:
+   $$\psi_t^{\text{seam}} = (1 - \kappa)\, b_{t-\Delta} + \kappa\, \psi_{t-1}^{\text{seam}}, \qquad \kappa = 0.45$$
+   mientras `AstPredictor` minimiza en línea la sorpresa de auto-predicción del próximo foco atencional $\hat{m}_{t+1} = \arg\max_k P_{\text{AST}}(k \mid \psi_t^{\text{seam}})$.
+2. **Barrera física de identidad y consolidación en sueño desconectado:** durante vigilia, la Capa 3 (monitor metacognitivo lento, período $T = 4$) solo recibe referencias de solo lectura sobre $W_0$ (`CoreWriteBarrier`: $\mathrm{SHA256}(W_0^{(t)}) \equiv \mathrm{SHA256}(W_0^{(0)})$) y modula exclusivamente pesos rápidos ortogonales $F_t^A \perp F_t^B$ proyectados en bola espectral $\Pi_\rho$ con compuerta neuromoduladora $(\alpha_t, \lambda_t, \beta_t)$ y anclaje de realidad (`RealityAnchor` veta ecos internos no anclados). Únicamente en sueño desconectado (`OfflineSleepConsolidator`) se actualiza $W_0$ bajo **replay SWR intercalado 50/50** (identidad núcleo / anclas aprendidas), penalización Fisher–EWC ($\mu \ge 24.0$) y poda microglial de Conel preservando $W^E, W^I \ge 0$.
+3. **Lectura cortical de Doble Vía (`W_0` lento + `HopfieldCorticalBank` 64D × 2,048) sin fuga de etiquetas:** para resolver el dilema estabilidad–plasticidad cuando centenares de hechos textuales proyectados vía matrices ortonormales de Johnson–Lindenstrauss ($x \in \mathbb{R}^{16}$, $q \in \mathbb{R}^{64}$, sin codificar jamás la etiqueta objetivo) saturan la capacidad lineal de $W_0 \in \mathbb{R}^{4 \times 16}$, la lectura combina $P_{W_0}(c \mid x)$ con atención *softmax* Hopfield moderna dispersa sobre los $K = 12$ prototipos más cercanos en $\mathbb{R}^{64}$ ($\beta_{\text{cls}} = 24.0$):
+   $$P_{\text{Hop}}(c \mid q) = \frac{\sum_{j \in \mathcal{N}_{12}(q),\, y_j = c} \exp\!\big(\beta_{\text{cls}}(\langle q, p_j \rangle - s_{\max})\big)}{\sum_{j \in \mathcal{N}_{12}(q)} \exp\!\big(\beta_{\text{cls}}(\langle q, p_j \rangle - s_{\max})\big)}, \qquad \alpha(s_{\max}) = \sigma\!\big(12\,(s_{\max} - 0.55)\big)$$
+   $$P_{\text{dual}}(c \mid x, q) = \big(1 - \alpha(s_{\max})\big)\,P_{W_0}(c \mid x) + \alpha(s_{\max})\,P_{\text{Hop}}(c \mid q)$$
+4. **Separación epistémica vs estructural:** `EpistemicConsistencyChecker` audita cada respuesta externa frente a la bóveda asociativa `IDF-1024D` combinando Jaccard, coeficiente de contención de Szymkiewicz–Simpson $|A \cap B| / \min(|A|, |B|)$ y verificación de literales numéricos, separando rigurosamente estabilidad estructural interna de veracidad factual externa.
 
 ---
 
@@ -202,9 +217,50 @@ La transición de **`nervous_wave` (Prueba A)** a **`nervous_wave_b` (Prueba B)*
 
 ---
 
-## 5. Síntesis Transversal: Seis Leyes Empíricas y Falsaciones Honestas
+### 4.5 Pilar V: Conciencia Funcional de 3 Capas (`ECHO-AST-3L`) y Cognición Persistente Viva (`ECHO-AST-3L-LIVE v3.2`)
 
-Cruzar los resultados de los cuatro pilares permite destilar **seis principios empíricos invariantes** que trascienden cualquier experimento individual:
+#### A. Ablaciones Preregistradas en `CONFIRM` Ciego (`trilayer_consciousness`, `0xB700..0xB70F`, `N = 16`, **`8/8 PASS`**)
+
+Sobre 8 brazos pareados (`Full_EchoAST3L` frente a 6 ablaciones individuales y el control `Flat_3xTextRelay`) y 6 escenarios dinámicos (`S1–S6`), `ECHO-AST-3L` aprueba **`8/8` criterios en `DEV` y `8/8` en `CONFIRM`** (`[AUDIT PASS] 8/8`, replay bit-a-bit IEEE-754 exacto en `0xB700`, `0` NaN/Inf):
+
+| Brazo (`CONFIRM`, medias `N=16`) | `S1Cov` Silencio | `S1Lock` ↓ | `S2Delay` | `S2Cont` ↑ | `S2Bind` ↑ | `S3AST` ↑ | `S3Bri` ↓ | `S4Esc` ↑ | `S4Dog` ↓ | `S5Adp` ↑ | `W_0` SHA | `S6RetA` ↑ | `S6Mad` ↓ | `S6Dale` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|:---:|---:|---:|---:|
+| **`Full_EchoAST3L`** | **`1.000`** | **`0.012`** | **`2.000`** | **`0.962`** | **`0.625`** | **`0.484`** | **`0.033`** | **`0.785`** | **`0.120`** | **`0.589`** | **`16/16`** | **`1.000`** | **`0.211`** | **`0`** |
+| `No_AST_Layer2` | `1.000` | `0.015` | `2.000` | `0.962` | `0.623` | `0.000` | `0.222` | `0.375` | `0.120` | `0.620` | `16/16` | `1.000` | `0.211` | `0` |
+| `No_Delay_No_Seam` | `1.000` | `0.012` | `0.000` | `0.630` | `0.494` | `0.527` | `0.028` | `0.629` | `0.120` | `0.583` | `16/16` | `1.000` | `0.211` | `0` |
+| `No_Layer3_Metacog` | `1.000` | `0.013` | `2.000` | `0.962` | `0.623` | `0.483` | `0.330` | `0.375` | `0.989` | `0.909` | `16/16` | `1.000` | `0.207` | `0` |
+| `No_FastWeights_Static` | `1.000` | `0.012` | `2.000` | `0.962` | `0.625` | `0.484` | `0.033` | `0.781` | `0.120` | `0.372` | `16/16` | `1.000` | `0.211` | `0` |
+| `No_IOR_No_Curiosity` | `0.000` | `0.910` | `2.000` | `0.962` | `0.625` | `0.500` | `0.033` | `0.750` | `0.120` | `0.589` | `16/16` | `1.000` | `0.211` | `0` |
+| **`Unsafe_DirectCoreWrite`** | `1.000` | `0.012` | `2.000` | `0.955` | `0.553` | `0.513` | `0.033` | `0.777` | `0.665` | `1.000` | **`0/16`** | **`0.500`** | **`0.734`** | **`>0`** |
+| **`Flat_3xTextRelay`** | `0.000` | `1.000` | `0.000` | `0.625` | `0.494` | `0.000` | `0.282` | `0.000` | `0.720` | `0.372` | `16/16` | `1.000` | `0.197` | `0` |
+
+- **Compromisos físicos honestos revelados por las ablaciones:** (1) la estela retardada $\Delta = 2$ + costura temporal eleva `S2Cont` (`0.630 → 0.962`) y `S2Bind` (`+13.09 pp`), pero cuesta `-4.3 pp` en auto-predicción brusca (`48.4%` vs `52.7%`), explicando la coexistencia biológica de una vía refleja 0-tick paralela; (2) permitir escritura directa en $W_0$ (`Unsafe_DirectCoreWrite`) sube la adaptación inmediata `S5Adp` (`100%` vs `58.9%`) pero **destruye el 50% de la identidad núcleo**, dispara el dogmatismo alucinatorio (`66.5%` vs `12.0%`), viola la Ley de Dale y triplica el índice de locura (`0.734` vs `0.211`).
+
+#### B. Validación Cognitiva v3.2 (`6/6 PASS`) y Sesión Viva Real con `Qwen2.5-1.5B-Instruct` (`LIVE_LLM_HTTP`)
+
+Al acoplar `ECHO-AST-3L` al puente persistente Rust `trilayer_live` (`5/5` tests `--release`, incluyendo estrés de 30 sueños con `540` entradas 16D+64D) y a la memoria de 3 niveles en `scripts/live_mind_infinite_loop.py`, la suite `scripts/validate_live_mind_v3.py` aprueba **`6/6 PASS`**:
+1. **Continuidad bit-a-bit tras reinicio:** `W_0`/`EWC`/`Fisher` SHA-256 64-hex idénticos, `max_prob_diff = 0.0`, `0` discrepancias en 10 ticks gemelos, rechazo de checkpoints adulterados.
+2. **Aprendizaje fuera de corpus (`24` hechos sintéticos inéditos):** BPB congelada `5.2623 → 0.5123` (`Δ = -4.7500`), PPL `38.38 → 1.43`, bóveda `0 → 24/24`, Hopfield `100%`, `canon_md_Δ = +0.0000`.
+3. **No olvido tras `100` conceptos nuevos + Doble Vía 64D:** recarga limpia desde disco `130/130` (`disk_sync = 100%`, `10/10` revisiones persistidas), `RetCore = 100.0%`, `RetLinW0 = 60.0%` (límite lineal transparente en `4×16`), **`RetDual64D = 100.0%`**, `HopCls = 100.0%`.
+4. **Generalización ciega (`15%` held-out `0%` fuga + parafraseo):** BPB `4.9765 → 2.5343` (`Δ = -2.4422`), parafraseo Top-1/Top-3 `100%`, clasificación 4-clases sin fuga `W_0 = 41.2%` → **`Dual64D = 43.8%`** (azar `25.0%`).
+5. **Autonomía, conflictos, idioma D.2 y *Discovery-First* D.1:** recall de conflictos `90.0%`, `0%` FP (`0/3` falsos positivos por envoltura de formato), `100%` corrupciones bloqueadas, framing EN/ES/FR `True`, `24/24` inéditos + `4/4` verificaciones espaciadas.
+6. **Ablación causal controlada (4 brazos):** `Full_LiveV3` supera estrictamente a `No_Sleep`, `No_Vault` y `No_Interlocutor` en todos sus ejes causales.
+
+En ejecución viva continua conectada a **`Qwen2.5-1.5B-Instruct`** (`LIVE_LLM_HTTP`, `0` fallbacks offline), las mejoras v3.2 (D.1 *Discovery-First* + D.2 consistencia EN/ES/FR + D.3 Doble Vía `W_0 + Hopfield 64D` + `canonical_eval_md_frozen.bin`) demostraron mejoras directas medibles respecto a v3.1 sobre la misma bóveda persistente (`1,960` ticks, `33` sueños acumulados, `2,637,824` sinapsis Dale, `0` violaciones):
+
+| Dimensión en vivo (`Qwen2.5-1.5B-Instruct`) | Sesión v3.1 (`42` turnos, Sueños `#30–#31`) | Sesión v3.2 (`47` turnos, Sueños `#32–#33`) | Evidencia / Límite Honesto |
+|---|---:|---:|---|
+| Promoción L1 → L2+L3 (`discovery` / `spaced`) | `2/42` (`4.8%`) | **`26/47` (`55.3%`, `11.5×`)** | `40` inéditos (`85.1%`) + `7` verificaciones (`14.9%`) |
+| Expansión bóveda 1024D & Hopfield 64D | `+1` bóveda (`964`) · `+0` Hop (`377`) | **`+26` bóveda (`990`) · `+26` Hop (`403`)** | `100%` recall · `100%` sync SHA-256 64-hex |
+| Preguntas EN respondidas en ES (D.2) | `4/42` (`9.5%`) | **`0/36` (`0.0%`)** | En turnos ES/FR tras historial EN, `1.5B` aún exhibe inercia cruzada |
+| `RetCore` / `RetLinW0` / **`RetDual64D`** (D.3) | `100.0%` / `51.8%` / — | **`100.0%` / `43.3%` / `100.0%`** | `W_0` lineal satura en `64` pesos; Hopfield `64D` absorbe plasticidad |
+| `HeldOut` ciego 15% (`0%` fuga) & `canon_md_Δ` | `1.3746 BPB` · `+0.0184` | **`1.3745 BPB` · `+0.0000`** | Intercepción real de alucinaciones (`aa_183`, `aa_265`, `aa_193`) |
+
+---
+
+## 5. Síntesis Transversal: Siete Leyes Empíricas y Falsaciones Honestas
+
+Cruzar los resultados de los cinco pilares permite destilar **siete principios empíricos invariantes** que trascienden cualquier experimento individual:
 
 1. **La repulsión espectral GUE ($\beta=2$) es una propiedad geométrica emergente de la eficiencia representacional, no un artefacto místico de $\zeta(s)$:** en tres arquitecturas independientes sin acceso a números primos ni ceros de Riemann (`adaptive_spectral_collapse`, `orbita-adaptive-spectral`, `spectral_transfer`, `wave_collision`), optimizar el campo por gradiente eleva espontáneamente el espaciado de frecuencias desde el régimen Poisson ($\langle r \rangle \approx 0.37\text{–}0.40$) hacia el régimen de repulsión GUE ($\langle r \rangle \approx 0.57\text{–}0.91$). Más aún, aprender el espectro desde experiencia supera de forma masiva a fijar los ceros exactos de Riemann (`+47.33 pp` en abducción OOD en $\mathbb{R}^{16}$; `+14.84 pp` en ÓRBITA O2; `-0.111 RMSE` en `wave_collision`).
 2. **En cómputo ondulatorio, las fases coherentes y el emparejamiento interferométrico cargan la mayor parte del poder causal:** la ablación causal directa demuestra que destruir las fases (`-47.0` a `-47.5 pp`) o sustituir la colisión interferométrica por suma aditiva (`-25.1` a `-27.3 pp`) colapsa la arquitectura entera; en grafos nerviosos, apagar el transporte de fase complejo desploma la abducción `-11.9` a `-15.0 pp` en `16/16` semillas.
@@ -214,6 +270,7 @@ Cruzar los resultados de los cuatro pilares permite destilar **seis principios e
    - Bajo **ruido sensorial extremo ($\sigma_x = 0.100$)**, las redes densas sobre el espacio sensorial crudo ganan (`43.1%` vs `26.1%`), y en modelado de lenguaje sobre texto real (`1.4674 BPB`), aunque `DaleNeuralV3` mejora `-1.35 BPB` (`4.122 → 2.772 BPB`), el peso de Friston en contextos largos (`≥ 10 B`) sigue dominado por los expertos simbólicos/episódicos (`HPYP-14`, `CA3`, `WM-CA1 4K`) debido a la ventana feed-forward fija de `12 B` del experto neural.
 5. **La inhibición debe acoplarse a la variable que porta la información:** cuando un sistema codifica relaciones en la fase compleja de ondas unitarias, la inhibición divisiva sobre energía escalar (*shunting*, Prueba A) es completamente neutra (`-0.04 pp`); cambiarla por inhibición selectiva de dispersión incoherente de Kuramoto (Prueba B) desbloquea defensa causal simultánea contra ruido de fase (`+3.66 pp`), ruido sensorial (`#1` global) y lesiones axonales (`+3.44 / +3.75 pp`).
 6. **Frontera del congelamiento rígido en dominios discretos y honestidad de escala:** congelar el 100% de las sinapsis o de `W_pair` produce transferencia positiva sólida en dominios físicos continuos (`A → B`, `+8.2` a `+9.7 pp` sobre MLP congelado y `+3.7` a `+4.7 pp` sobre `scratch`), pero impone un techo en grafos algebraicos discretos con fronteras abruptas (`A → C`: `60.8%` en `wave_collision`, `52.7%` en `nervous_wave_b` vs `66.9%` `scratch`). Igualmente, los resultados `1.4674 BPB` en el repositorio (`3.61 MB` `train`, ventana causal `4,096 B`) y `100%` en `aa_omniscience_300` deben leerse rigurosamente en su alcance *in-domain* y de control epistémico, sin extrapolarse a comprensión abierta tipo LLM de decenas de miles de millones de parámetros ni a corpus masivos como `enwik8`.
+7. **Estabilidad–plasticidad y continuidad en tiempo abierto exigen desacoplar núcleo lento de identidad, memoria asociativa de alta capacidad y sueño desconectado con barrera de escritura:** tanto en `CONFIRM` (`Unsafe_DirectCoreWrite` → `madness 0.734`, `RetA 50%` vs `Full_EchoAST3L` → `madness 0.211`, `RetA 100%`) como en la red viva real con `Qwen2.5-1.5B-Instruct` (`RetCore = 100%`, `RetLinW0 = 43.3%`, **`RetDual64D = 100%`** sobre `403` prototipos Hopfield `64D` y `990` conceptos `IDF-1024D`), la evidencia empírica demuestra que proteger una matriz compacta lenta `W_0` mediante `CoreWriteBarrier` + SWR 50/50 + EWC mientras una vía cortical Hopfield `64D` absorbe la plasticidad episódica permite operar continuamente sin olvidar ni alucinar —manteniendo siempre una distinción científica estricta entre cognición persistente funcional y experiencia subjetiva (*qualia*).
 
 ---
 
@@ -221,10 +278,10 @@ Cruzar los resultados de los cuatro pilares permite destilar **seis principios e
 
 La evidencia acumulada en `main` apunta a una arquitectura híbrida desacoplada donde cada mecanismo opera estrictamente en el régimen donde demostró superioridad causal:
 
-1. **Periferia sensorial densa (o LLM congelado `gemma_campo`):** encargada de absorber ruido sensorial extremo ($\sigma_x \ge 0.10$) y proyectar representaciones limpias sin colapso de fase.
+1. **Periferia sensorial densa e interlocución lingüística desacoplada (`gemma_campo` / `LIVE_LLM_HTTP`):** encargada de absorber ruido sensorial extremo ($\sigma_x \ge 0.10$) y dialogar con modelos externos (≥7B o historial filtrado por idioma para eliminar inercia cruzada de modelos 1.5B) sin permitir nunca que el LLM escriba directamente en `W_0`.
 2. **Núcleo relacional-ondulatorio disperso (`Adaptive Spectral Collapse` + `Nervous-Kuramoto`):** sustituye capas densas *all-to-all* por propagación causal en topología modular con compuerta de coherencia Kuramoto ($D_i^{\text{incoh}}$) y **plasticidad local selectiva en tractos comisurales** (resolviendo el techo del congelamiento rígido en dominios discretos `A → C`).
 3. **Capa cortical de secuencia bajo Ley de Dale + Memoria de Trabajo (`AURA v3 Genesis v4`):** elevar `DaleNeuralV3` de una ventana feed-forward de `12 B` a una recurrencia/atención lineal causal de `128–512 B` bajo Ley de Dale estricta para que el componente neural compita directamente con `HPYP-14` / `WM-CA1` en contextos largos (`< 1.35 BPB` y validación externa en `enwik8` / código Rust/Python de terceros).
-4. **Gobernanza metacognitiva y refutación ortogonal (`FEP-MARCUS v3` + `METAFE-3S-Dial`):** fusionar el veto anti-sobreconfianza (`Brier = 0.0009`) con la rama refutadora ortogonal ($F_t^A \perp F_t^B$, `-55.5%` dogmatismo abierto) evaluada en nuevos benchmarks OOD no saturados.
+4. **Gobernanza metacognitiva de 3 capas, Doble Vía `64D` y sueño desconectado (`ECHO-AST-3L-LIVE v3.2` + `FEP-MARCUS v3` + `METAFE-3S-Dial`):** consolidar el bucle continuo ya operativo en `main` (estela retardada $\Delta = 2$, AST predictivo, `CoreWriteBarrier`, SWR 50/50 + EWC, Hopfield `64D` disperso y verificación epistémica separada) escalando hacia validación factual con herramientas externas verificables y benchmarks OOD abiertos no saturados.
 
 ---
 
@@ -233,25 +290,29 @@ La evidencia acumulada en `main` apunta a una arquitectura híbrida desacoplada 
 Todos los crates, scripts y auditorías consolidados en `main` se verifican mediante los comandos siguientes desde la raíz del repositorio:
 
 ```bash
-# 1. Integridad criptográfica congelada de AURA v3 Genesis (0 cambios en aura-engine/crates/)
+# 1. Integridad criptográfica congelada (0 cambios en aura-engine/crates/ y trilayer_consciousness/)
 python3 aura-engine/freeze_and_verify_v3.py audit
+python3 scripts/trilayer_freeze_and_plot.py audit
 
-# 2. Suite de 7 invariantes científicos de lenguaje (BPB/BPC/CE/PPL, causalidad WM-CA1, anti-fuga, Ley de Dale, checkpoint bit-exacto)
+# 2. Suites Python científicas: 7 invariantes BPB AURA v4 + 6 experimentos cognitivos ECHO-AST-3L-LIVE v3.2
 python3 -u scripts/test_fep_marcus_bpb.py
+python3 -u scripts/validate_live_mind_v3.py
 
-# 3. Suites Rust --release de los 16 workspaces Cargo consolidados en main:
+# 3. Suites Rust --release de los 18 workspaces Cargo consolidados en main:
 for dir in riemann_wave riemann_collapse riemann_prime_inference adaptive_spectral_collapse \
            spectral_transfer wave_collision nervous_wave nervous_wave_b \
            orbita marcus_neurosymbolic aura-engine soft_bellman soft_bellman_simplicial \
-           bio_quantum_engine gemma_campo; do
+           bio_quantum_engine gemma_campo trilayer_consciousness trilayer_live; do
   (cd "$dir" && cargo test --release) || exit 1
 done
 
-# 4. Verificación completa del crate raíz + METAFE-3S-Dial + CI (fmt, clippy -D warnings, web + scientific gate):
+# 4. Verificación completa del crate raíz + METAFE-3S-Dial + trilayer clippy + CI:
 cargo fmt --all -- --check
 cargo clippy --features web --all-targets -- -D warnings
 cargo test --release --features web --lib -- --skip scientific --skip real_gemma
 cargo test --release --lib scientific -- --nocapture
+(cd trilayer_consciousness && cargo fmt --check && cargo clippy --all-targets -- -D warnings)
+(cd trilayer_live && cargo fmt --check && cargo clippy --all-targets -- -D warnings)
 PYTHONPATH=orbita python3 orbita/llm/test_numnorm.py
 ```
 
@@ -267,8 +328,9 @@ PYTHONPATH=orbita python3 orbita/llm/test_numnorm.py
 | **`bio_quantum_engine` / `gemma_campo`** | `cargo test --release` | **`7 + 7 = 14 passed, 0 failed`** (incl. `gpu_igual_a_cpu`) |
 | **Pilar Espectral (6 crates independientes)** | `cargo test --release` (`riemann_wave`, `riemann_collapse`, `riemann_prime_inference`, `adaptive_spectral_collapse`, `spectral_transfer`, `wave_collision`) | **`7 + 5 + 7 + 7 + 7 + 6 = 39 passed, 0 failed`** |
 | **Pilar Nervioso (`nervous_wave`, `nervous_wave_b`)** | `cargo test --release` | **`4 + 4 = 8 passed, 0 failed`** |
-| **Suite Python AURA v4 BPB + Sintaxis `scripts/*.py`** | `py_compile scripts/*.py` + `scripts/test_fep_marcus_bpb.py` | **`100% py_compile OK`** + **`7/7 invariantes PASS`** (`max_diff = 0.0`, `0` viol. Dale) |
-| **Total Global Verificado en `main`** | **16/16 workspaces Cargo + Python + Auditoría Criptográfica** | **`295` tests Rust + `7/7` invariantes Python + `AUDIT-v3 PASS` (`0` fallos)** |
+| **Pilar V (`trilayer_consciousness` congelado + `trilayer_live` v3.2)** | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --release`, `trilayer_freeze_and_plot.py audit` | **`8 + 5 = 13 passed, 0 failed`** + **`[AUDIT PASS] 8/8`** (`0` lints, `30`-sleep dual-pathway OK) |
+| **Suites Python (`test_fep_marcus_bpb.py` + `validate_live_mind_v3.py` + `py_compile`)** | `py_compile scripts/*.py` + `test_fep_marcus_bpb.py` + `validate_live_mind_v3.py` | **`100% py_compile OK`** + **`7/7` BPB PASS** + **`6/6` Live v3.2 PASS** (`0` viol. Dale) |
+| **Total Global Verificado en `main`** | **18/18 workspaces Cargo + Python + Doble Auditoría Criptográfica** | **`308` tests Rust + `13/13` suites Python + `AUDIT-v3 PASS` + `AUDIT PASS 8/8` (`0` fallos)** |
 
 ### Registro de Auditorías y Artefactos Clave en `main`
 - **AURA v3 Genesis (congelado):** [`docs/aura_v3/AUDIT.md`](aura_v3/AUDIT.md) (`SHA-256 = cc90b95faa8a1885e308b81270a94babcb57b624a7323599edb8b38f0f366171`) · [`docs/aura_v3/RESULTADOS.md`](aura_v3/RESULTADOS.md)
@@ -276,6 +338,7 @@ PYTHONPATH=orbita python3 orbita/llm/test_numnorm.py
 - **METAFE-3S-Dial:** [`docs/neuro_dialogo/ARQUITECTURA.md`](neuro_dialogo/ARQUITECTURA.md) · [`docs/neuro_dialogo/RESULTADOS.md`](neuro_dialogo/RESULTADOS.md)
 - **Pilar Espectral (7 ramas):** [`docs/riemann_wave_v1/RESULTADOS.md`](riemann_wave_v1/RESULTADOS.md), [`docs/riemann_collapse_v1/RESULTADOS.md`](riemann_collapse_v1/RESULTADOS.md), [`docs/riemann_prime_inference_v1/RESULTADOS.md`](riemann_prime_inference_v1/RESULTADOS.md), [`docs/adaptive_spectral_collapse_v1/RESULTADOS.md`](adaptive_spectral_collapse_v1/RESULTADOS.md), [`docs/orbita_adaptive_spectral_v1/RESULTADOS.md`](orbita_adaptive_spectral_v1/RESULTADOS.md), [`docs/spectral_transfer_v1/RESULTADOS.md`](spectral_transfer_v1/RESULTADOS.md), [`docs/wave_collision_v1/RESULTADOS.md`](wave_collision_v1/RESULTADOS.md)
 - **Pilar Nervioso (Pruebas A y B):** [`docs/nervous_wave_v1/RESULTADOS.md`](nervous_wave_v1/RESULTADOS.md), [`docs/nervous_wave_b_v1/RESULTADOS.md`](nervous_wave_b_v1/RESULTADOS.md)
+- **Pilar V (`ECHO-AST-3L` + `ECHO-AST-3L-LIVE v3.2`):** [`docs/trilayer_consciousness_v1/README.md`](trilayer_consciousness_v1/README.md), [`docs/trilayer_consciousness_v1/RESULTADOS.md`](trilayer_consciousness_v1/RESULTADOS.md), [`docs/trilayer_consciousness_v1/AUDIT.md`](trilayer_consciousness_v1/AUDIT.md), [`docs/trilayer_consciousness_v1/LIVE_V3_VALIDATION.md`](trilayer_consciousness_v1/LIVE_V3_VALIDATION.md), [`docs/trilayer_consciousness_v1/LIVE_V3_REAL_LLM_REPORT.md`](trilayer_consciousness_v1/LIVE_V3_REAL_LLM_REPORT.md), [`artifacts/trilayer_consciousness_v1/live_v3_2_real_llm_results.json`](../artifacts/trilayer_consciousness_v1/live_v3_2_real_llm_results.json)
 - **Tabla Maestra Consolidada:** [`docs/RESULTADOS_CONSOLIDADOS.md`](RESULTADOS_CONSOLIDADOS.md)
 
 ---
@@ -299,4 +362,9 @@ PYTHONPATH=orbita python3 orbita/llm/test_numnorm.py
 15. **Rahimi, A., & Recht, B. (2007).** Random features for large-scale kernel machines. *NeurIPS*, 20.
 16. **Kuramoto, Y. (1975).** Self-entrainment of a population of coupled non-linear oscillators. *International Symposium on Mathematical Problems in Theoretical Physics*, Lecture Notes in Physics 39, 420–422.
 17. **Regge, T. (1961).** General relativity without coordinates. *Il Nuovo Cimento*, 19(3), 558–571.
+18. **Baars, B. J. (1988).** *A Cognitive Theory of Consciousness* (Global Workspace Theory). Cambridge University Press.
+19. **Graziano, M. S. A. (2013).** *Consciousness and the Social Brain* (Attention Schema Theory). Oxford University Press.
+20. **McClelland, J. L., McNaughton, B. L., & O'Reilly, R. C. (1995).** Why there are complementary learning systems in the hippocampus and neocortex. *Psychological Review*, 102(3), 419–457.
+21. **Ramsauer, H., et al. (2020).** Hopfield Networks is All You Need. *ICLR 2021* (arXiv:2008.02217).
+
 

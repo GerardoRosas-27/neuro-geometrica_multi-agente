@@ -1,7 +1,7 @@
 # Reporte Experimental `ECHO-AST-3L-LIVE v3.1 / v3.2` con LLM Real (`Qwen2.5-1.5B-Instruct`)
 
 - **Actualizado UTC:** `2026-12-15T21:22:03Z`
-- **Rama:** `exp/trilayer-gwt-ast-consciousness`
+- **Rama:** `main` (consolidada desde `exp/trilayer-gwt-ast-consciousness`)
 - **Backend LLM real:** `Qwen2.5-1.5B-Instruct-Q4_K_M` servido localmente vía `llama-server` (`llama.cpp b13171`, endpoint OpenAI-compatible `http://127.0.0.1:8088/v1`, modo explícito `LIVE_LLM_HTTP`, **`0` fallbacks offline**).
 - **Integridad congelada:** `[AUDIT PASS] 8/8` (`trilayer_consciousness/`) + `[AUDIT-v3 PASS]` (`aura-engine/crates/`) + `5/5` tests Rust en `trilayer_live` + `6/6 PASS` en `scripts/validate_live_mind_v3.py`.
 - **Artefacto JSON consolidado:** `artifacts/trilayer_consciousness_v1/live_v3_2_real_llm_results.json`.

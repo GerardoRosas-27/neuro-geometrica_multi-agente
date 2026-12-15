@@ -1,11 +1,11 @@
 # Auditoría Automatizada — `ECHO-AST-3L` (`AUDIT PASS` — 8/8)
 
-- **Rama:** `exp/trilayer-gwt-ast-consciousness`
+- **Rama:** `main (consolidado desde exp/trilayer-gwt-ast-consciousness)`
 - **CONFIRM hipótesis:** `8/8 PASS` (`0xB700..0xB70F`, `N=16`)
 
 | # | Verificación | Estado | Detalle |
 |---:|---|---|---|
-| 1 | 1. SHA-256 pre-CONFIRM (`FROZEN.json`) | **PASS** | `mismatches=[]` |
+| 1 | 1. SHA-256 pre-CONFIRM (`FROZEN.json`) | **PASS** | `mismatches=[], sources=11+binary` |
 | 2 | 2. Separación estricta DEV/CONFIRM (16 vs 16 semillas disjuntas) | **PASS** | `dev=16, confirm=16` |
 | 3 | 3. Cero NaN/Inf en todas las semillas y brazos | **PASS** | `dev=0, confirm=0` |
 | 4 | 4. Replay bit-a-bit IEEE-754 en 0xB700 | **PASS** | `REPLAY seed=0xB700 bit_exact=true finite=true len=867B` |

@@ -1,7 +1,7 @@
 {
   "version": "ECHO-AST-3L-LIVE v3.2",
-  "timestamp": "2026-12-15T04:40:12Z",
-  "duration_s": 37.62,
+  "timestamp": "2026-12-15T21:43:32Z",
+  "duration_s": 41.58,
   "passed_count": 6,
   "all_passed": true,
   "exp1_continuity": {
@@ -47,13 +47,13 @@
     "phase_b_vault_retrieval_rate": 0.98,
     "phase_a_hopfield_recall_after_100": 1.0,
     "rust_core_identity_retention_acc": 1.0,
-    "rust_learned_linear_w0_retention_acc": 0.4769,
+    "rust_learned_linear_w0_retention_acc": 0.6,
     "rust_dual_pathway_text_retention_acc": 1.0,
     "rust_hopfield_class_retention_acc": 1.0,
-    "rust_ewc_penalty_mean": 4.2e-05,
+    "rust_ewc_penalty_mean": 5.1e-05,
     "phase_a_cortex_bpb_after_s1": 0.5228,
     "phase_a_cortex_bpb_after_100_new": 0.5344,
-    "phase_a_cortex_bpb_drift": 0.0116,
+    "phase_a_cortex_bpb_drift": 0.0117,
     "canon_md_forgetting_delta": 0.0
   },
   "exp4_generalization": {

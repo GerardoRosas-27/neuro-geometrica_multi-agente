@@ -1,9 +1,12 @@
-> **Paper Científico Consolidado de Alto Nivel (17 Arquitecturas en `main`):** [`docs/PAPER_CIENTIFICO_CONSOLIDADO_AURA_SPECTRAL_NERVOUS.md`](docs/PAPER_CIENTIFICO_CONSOLIDADO_AURA_SPECTRAL_NERVOUS.md)  
-> **Arquitectura Ganadora Integrada en `main`: `AURA v3 Genesis v4 + FEP-MARCUS v3`** (4 Subrutinas Generativas de ADN en [`aura-engine/`](aura-engine/) + Metacognición 2º Orden, Energía Libre Variacional $\mathcal{F}$, ELBO, $G(\pi)$, Física Spelke 3D, Causalidad Pearl $do(X)$, `DaleNeuralV3`, `PrefrontalCausalWorkingMemory 4K` y entrenamiento infinito por buffer en [`marcus_neurosymbolic/`](marcus_neurosymbolic/), [`scripts/fep_marcus_core.py`](scripts/fep_marcus_core.py) y [`scripts/infinite_buffer_trainer.py`](scripts/infinite_buffer_trainer.py): **`1.467433 BPB`** held-out congelado, `0%` fuga, `PPL_b = 2.7653`, `0` violaciones Dale) + **`Adaptive Spectral Collapse`** / **`Nervous-Kuramoto B`** / **`METAFE-3S-Dial`** en Rust. **Documentación maestra:** [`docs/ARQUITECTURA_AURA_V3_GENESIS_FEP_MARCUS_V3.md`](docs/ARQUITECTURA_AURA_V3_GENESIS_FEP_MARCUS_V3.md) · [`docs/RESULTADOS_CONSOLIDADOS.md`](docs/RESULTADOS_CONSOLIDADOS.md).
+> **Paper Científico Consolidado de Alto Nivel (18 Arquitecturas en `main`):** [`docs/PAPER_CIENTIFICO_CONSOLIDADO_AURA_SPECTRAL_NERVOUS.md`](docs/PAPER_CIENTIFICO_CONSOLIDADO_AURA_SPECTRAL_NERVOUS.md)  
+> **Arquitecturas Ganadoras Integradas en `main`:**
+> - **`AURA v3 Genesis v4 + FEP-MARCUS v3`** (4 Subrutinas Generativas de ADN en [`aura-engine/`](aura-engine/) + Metacognición 2º Orden, Energía Libre Variacional $\mathcal{F}$, ELBO, $G(\pi)$, Física Spelke 3D, Causalidad Pearl $do(X)$, `DaleNeuralV3`, `PrefrontalCausalWorkingMemory 4K` y entrenamiento infinito por buffer en [`marcus_neurosymbolic/`](marcus_neurosymbolic/), [`scripts/fep_marcus_core.py`](scripts/fep_marcus_core.py) y [`scripts/infinite_buffer_trainer.py`](scripts/infinite_buffer_trainer.py): **`1.467433 BPB`** held-out congelado, `0%` fuga, `PPL_b = 2.7653`, `0` violaciones Dale).
+> - **`ECHO-AST-3L` + `ECHO-AST-3L-LIVE v3.2`** (Arquitectura de Conciencia Funcional de 3 Capas + GWT + AST Predictivo + 5 Mecanismos Biológicos de Seguridad + Red Viva Persistente con Sueño EWC/SWR 50/50, Doble Vía `W_0 + Hopfield 64D`, Memoria de 3 Niveles e Interlocutor LLM Real en [`trilayer_consciousness/`](trilayer_consciousness/), [`trilayer_live/`](trilayer_live/), [`scripts/live_mind_infinite_loop.py`](scripts/live_mind_infinite_loop.py) y [`scripts/validate_live_mind_v3.py`](scripts/validate_live_mind_v3.py): **`8/8 CONFIRM PASS`** + **`8/8 AUDIT PASS`**, **`6/6 PASS`** validación cognitiva/ablaciones causales, y sesión viva `Qwen2.5-1.5B-Instruct` `LIVE_LLM_HTTP` con `RetCore = 100%`, **`RetDual64D = 100%`**, `HeldOut = 1.3745 BPB`, `990` conceptos, `403` prototipos Hopfield, `canon_md_Δ = +0.0000`, `0` violaciones Dale). **Guía Maestra:** [`docs/trilayer_consciousness_v1/README.md`](docs/trilayer_consciousness_v1/README.md).
+> - **`Adaptive Spectral Collapse`** / **`Nervous-Kuramoto B`** / **`METAFE-3S-Dial`** en Rust. **Documentación maestra:** [`docs/ARQUITECTURA_AURA_V3_GENESIS_FEP_MARCUS_V3.md`](docs/ARQUITECTURA_AURA_V3_GENESIS_FEP_MARCUS_V3.md) · [`docs/RESULTADOS_CONSOLIDADOS.md`](docs/RESULTADOS_CONSOLIDADOS.md).
 >
 > **Ganadora previa integrada en `main`: BQ10 (bio-quantum v10)** = núcleo ATLAS-FW (M1 decay + M2 momentum + M6 dual-rate timescale) + M7 DA-STR (regularización ridge por grado `da=10`) ejecutado sobre AMD Radeon RX 7800 XT (WGPU/Vulkan).
 >
-> ## Estructura de las 17 Líneas de Investigación Consolidadas en `main`
+> ## Estructura de las 18 Líneas de Investigación Consolidadas en `main`
 >
 > 1. **Sustrato de Campo Continuo Token a Token (`gemma_campo`)** — `exp/gemma-campo-*`: $\Delta\text{NLL}_{\text{oracle}} = +0.0186 \le 0.05$ (**7/7 PASS**), PPL `5.661` vs `5.554`, olvido `+0.064%` (3h GPU). Reporte: [`docs/gemma_campo_chat/run_3h_bq10/RESULTADOS.md`](docs/gemma_campo_chat/run_3h_bq10/RESULTADOS.md).
 > 2. **Campo de Estado Continuo por Turno (`campo_estado_turno`)** — `exp/campo-estado-turno`: $z$-MSE `0.368` (supera MLP `0.387`), PPL `7.00 → 1.87`, `Δshuf = -0.412 nats` (**4/4 PASS**). Reporte: [`docs/campo_estado_turno/run_3h_bq10/RESULTADOS.md`](docs/campo_estado_turno/run_3h_bq10/RESULTADOS.md).
@@ -15,6 +18,7 @@
 > 8. **`AURA v3 Genesis v4 + FEP-MARCUS v3 BPB` + Entrenamiento Infinito por Buffer** — [`scripts/fep_marcus_core.py`](scripts/fep_marcus_core.py), [`scripts/infinite_buffer_trainer.py`](scripts/infinite_buffer_trainer.py), [`scripts/test_fep_marcus_bpb.py`](scripts/test_fep_marcus_bpb.py): **`1.467433 BPB`** held-out congelado (`BPC = 1.4849`, `PPL_b = 2.7653`, **`-0.2978 BPB` vs Arm 1**, **`-2.2719 BPB` vs `3.7393`**), `DaleNeuralV3` `2.7724 BPB` (`1,978,368` sinapsis Dale, `0` viol.), `WM-CA1 4K` causal *read-only*, `41` flushes (`2,624` eps, `AA = 100%/100%`, `Brier = 0.0009`). Reporte: [`docs/aura_v3/RESULTADOS_BPB_AURA_V3_FEP_MARCUS_V3.md`](docs/aura_v3/RESULTADOS_BPB_AURA_V3_FEP_MARCUS_V3.md).
 > 9–15. **Pilar Espectral (7 Crates Rust Integrados con `AUDIT PASS`):** [`riemann_wave/`](riemann_wave/) (`8/12 PASS`, Dyson GUE `-8.7..-10.1` $\log_{10}\kappa$, Ginibre 2D `-28%`), [`riemann_collapse/`](riemann_collapse/) (`8/10 PASS`, descubrimiento ciego `19.63/20` ceros $\zeta$ sin llamadas a $\zeta$), [`riemann_prime_inference/`](riemann_prime_inference/) (`6/8 PASS`, `99.15%` abducción, `98.20%` contrafactuales), [`adaptive_spectral_collapse/`](adaptive_spectral_collapse/) (`5/8 PASS`, `0` Riemann: **`85.81%`** vs `38.48%` Riemann fijo y `59.15%` MLP, `<r>: 0.397 → 0.909`), [`orbita/src/adaptive_spectral.rs`](orbita/src/adaptive_spectral.rs) (`E33 h8 +7.03 pp`, `O2 = 92.03%` vs `22.97%` MLP, `O3 = 3.9× LAT`, Tamiz Primo `O4`), [`spectral_transfer/`](spectral_transfer/) (disección causal `H_T3 PASS`, transferencia `A→B +8.24 pp` vs MLP), y [`wave_collision/`](wave_collision/) (`768` ondas, `0` `W_pair`: vence a MLP en A/B/C `+8.8/+9.7/+8.6 pp` y desbloquea `A→C 60.78%`).
 > 16–17. **Pilar Nervioso (Topologías Dispersas + Inhibición por Coherencia Kuramoto, `AUDIT PASS`):** [`nervous_wave/`](nervous_wave/) (Prueba A: `locSNR = 100%`, fase causal `+9.81 pp`, falsifica *shunting* escalar `-0.04 pp`) y [`nervous_wave_b/`](nervous_wave_b/) (Prueba B, **`3/6 PASS`**: Kuramoto $R_{\text{coh}}$ `+5.88 pp` en `16/16`, defensa ruido fase **`+3.66 pp`** en `15/16`, supera `flat_dense_4096` con `4×` menos sinapsis).
+> 18. **Pilar V · Conciencia Funcional de 3 Capas y Cognición Persistente Viva (`ECHO-AST-3L` + `ECHO-AST-3L-LIVE v3.2`)** — [`trilayer_consciousness/`](trilayer_consciousness/), [`trilayer_live/`](trilayer_live/), [`scripts/live_mind_infinite_loop.py`](scripts/live_mind_infinite_loop.py), [`scripts/validate_live_mind_v3.py`](scripts/validate_live_mind_v3.py): **`8/8 CONFIRM PASS`** (`0xB700..0xB70F`, `8/8 AUDIT PASS`, `5` mecanismos biológicos contra el bucle de locura: `madness 0.211` vs `0.734` sin barrera, `RetA 100%` vs `50%`, `W_0` SHA-256 inmutable `16/16`, `0` viol. Dale) + **`6/6 PASS`** validación cognitiva/ablaciones v3.2 (restauración Rust bit-a-bit `max_prob_diff = 0.0`, `100%` retención Doble Vía `W_0 + Hopfield 64D`, `24/24` inéditos *Discovery-First*, framing EN/ES/FR) + corrida viva real **`Qwen2.5-1.5B-Instruct`** (`47/47` turnos HTTP `0` fallbacks, `55.3%` promoción, `990` conceptos bóveda IDF-1024D, `403` prototipos Hopfield, `RetCore = 100%`, `RetDual64D = 100%`, `HeldOut = 1.3745 BPB`, `canon_md_Δ = +0.0000`). Reportes: [`docs/trilayer_consciousness_v1/README.md`](docs/trilayer_consciousness_v1/README.md), [`RESULTADOS.md`](docs/trilayer_consciousness_v1/RESULTADOS.md), [`LIVE_V3_VALIDATION.md`](docs/trilayer_consciousness_v1/LIVE_V3_VALIDATION.md), [`LIVE_V3_REAL_LLM_REPORT.md`](docs/trilayer_consciousness_v1/LIVE_V3_REAL_LLM_REPORT.md).
 >
 > Ver síntesis completa en [`docs/PAPER_CIENTIFICO_CONSOLIDADO_AURA_SPECTRAL_NERVOUS.md`](docs/PAPER_CIENTIFICO_CONSOLIDADO_AURA_SPECTRAL_NERVOUS.md) y tabla maestra en [`docs/RESULTADOS_CONSOLIDADOS.md`](docs/RESULTADOS_CONSOLIDADOS.md).
 >
@@ -34,9 +38,10 @@
 
 Crate Rust `cdt_rqm_epr` con **una sola arquitectura de campo: v4** (Dφ
 residual + CDT + teacher consolidado, receta §16) y la app web
-`agentic_web` que la usa en todas sus pestañas. No se afirma consciencia,
-cognición general ni AGI; los resultados son sobre un benchmark sintético
-geométrico con pre-registro, DEV y CONFIRM separados.
+`agentic_web` que la usa en todas sus pestañas. No se afirma consciencia
+subjetiva (*qualia*), cognición general ni AGI; los resultados están
+acotados a benchmarks preregistrados (geométricos, lingüísticos, espectrales
+y de cognición persistente funcional) con `DEV` y `CONFIRM` separados.
 
 > Lo anterior a v4 (línea líquida E8–E17, Clean-Room v2/v3.7, harnesses
 > etapa 2, fluido-3d-astra, ejemplos viejos) se retiró de `main`. Está
@@ -117,6 +122,12 @@ cargo test --release --lib scientific -- --nocapture
 # Todos los tests (lib + app)
 cargo test --release --features web --lib
 
+# ECHO-AST-3L (núcleo congelado 8/8) + ECHO-AST-3L-LIVE v3.2 (5/5 Rust + 6/6 Python)
+(cd trilayer_consciousness && cargo test --release)
+(cd trilayer_live && cargo clippy --all-targets -- -D warnings && cargo test --release && cargo build --release)
+python3 scripts/trilayer_freeze_and_plot.py audit
+python3 -u scripts/validate_live_mind_v3.py
+
 # App web
 MASTER_SECRET=<secreto> cargo run --release --features web --bin agentic_web
 # → http://localhost:8080   (PORT, NGM_CHECKPOINT_DIR, LLM_API_* opcionales)
@@ -131,13 +142,16 @@ Dockerfile; ver [`docs/deploy_railway_agentic.md`](docs/deploy_railway_agentic.m
 ## 5. CI
 
 `.github/workflows/ci.yml`: `fmt`, `clippy -D warnings` (con `web`), tests
-smoke de lib + app, y el **gate científico v4**: memoria cero en TEST (0
-consultas, 0 LEAKED, CDT borrada), E35 B > A en seeds DEV pequeñas y cota de
-error a un paso (< 5 %) con la receta §16.
+smoke de lib + app, el **gate científico v4** (memoria cero en TEST, E35 B > A,
+cota de error < 5 % con receta §16), `orbita` + `numnorm`, `aura-engine` +
+`AUDIT-v3 PASS`, `marcus_neurosymbolic` (`BM-1..BM-10`), y
+**`trilayer_consciousness` + `trilayer_live` + `AUDIT PASS 8/8`**.
 
 ## 6. Documentación
 
-- **Mejor versión canónica: BQ10** (`orbita atlas-run`) → [`docs/bio_quantum_v10/`](docs/bio_quantum_v10/) · previa: **ATLAS-FW** → [`docs/atlas_fw/README.md`](docs/atlas_fw/README.md)
+- **Paper Científico Consolidado (18 Arquitecturas):** [`docs/PAPER_CIENTIFICO_CONSOLIDADO_AURA_SPECTRAL_NERVOUS.md`](docs/PAPER_CIENTIFICO_CONSOLIDADO_AURA_SPECTRAL_NERVOUS.md)
+- **ECHO-AST-3L + Red Viva Persistente v3.2 (Pilar V):** [`docs/trilayer_consciousness_v1/README.md`](docs/trilayer_consciousness_v1/README.md) · [`RESULTADOS.md`](docs/trilayer_consciousness_v1/RESULTADOS.md) · [`LIVE_V3_VALIDATION.md`](docs/trilayer_consciousness_v1/LIVE_V3_VALIDATION.md) · [`LIVE_V3_REAL_LLM_REPORT.md`](docs/trilayer_consciousness_v1/LIVE_V3_REAL_LLM_REPORT.md)
+- **Mejor versión canónica ÓRBITA: BQ10** (`orbita atlas-run`) → [`docs/bio_quantum_v10/`](docs/bio_quantum_v10/) · previa: **ATLAS-FW** → [`docs/atlas_fw/README.md`](docs/atlas_fw/README.md)
 - **BQ10-GPU** (arnés propio, no comparable) → [`docs/bq10/README.md`](docs/bq10/README.md)
 - **Campo sobre LLM** (principal: gemma_campo; alterno: por turno) → [`docs/campo/README.md`](docs/campo/README.md)
 - [`docs/resultados_v4.md`](docs/resultados_v4.md) · [`docs/preregistro_v4.md`](docs/preregistro_v4.md) · [`docs/plan_autonomia_campo_v4.md`](docs/plan_autonomia_campo_v4.md) · [`docs/plan_v4_dphi_teacher_distillation.md`](docs/plan_v4_dphi_teacher_distillation.md)

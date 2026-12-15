@@ -1,6 +1,7 @@
 # Resultados Experimentales — `ECHO-AST-3L` (Arquitectura de Conciencia Funcional de 3 Capas + GWT + AST Predictivo + 5 Mecanismos Biológicos de Seguridad)
 
-**Rama:** `exp/trilayer-gwt-ast-consciousness` (creada desde `main@30a7040`)  
+**Rama:** `main` (originada en `exp/trilayer-gwt-ast-consciousness` desde `main@30a7040` e integrada limpiamente vía merge `--no-ff`)  
+**Guía Maestra y Extensión Viva v3.2:** [`README.md`](README.md) · [`LIVE_V3_VALIDATION.md`](LIVE_V3_VALIDATION.md) (`6/6 PASS`) · [`LIVE_V3_REAL_LLM_REPORT.md`](LIVE_V3_REAL_LLM_REPORT.md) (`Qwen2.5-1.5B-Instruct`)  
 **Crate:** [`trilayer_consciousness/`](../../trilayer_consciousness/) (reutiliza directamente [`marcus_neurosymbolic`](../../marcus_neurosymbolic/) vía Cargo path dependency y adapta `METAFE-3S-Dial`, `AURA v3 Genesis` y `nervous_wave_b`)  
 **Preregistro:** [`PLAN.md`](PLAN.md) (`ac3a27a`) · **Congelamiento SHA-256 pre-`CONFIRM`:** [`FROZEN.json`](FROZEN.json) (`365aee3`) · **Auditoría:** [`AUDIT.md`](AUDIT.md) (**`8/8 AUDIT PASS`**)  
 **Veredicto Preregistrado (`CONFIRM` ciego, `0xB700..0xB70F`, `N=16`, bootstrap pareado `10,000`):** **`8 / 8 PASS`** (`8/8` en `DEV`, `0` NaN/Inf, replay bit-a-bit IEEE-754 exacto, `[AUDIT-v3 PASS]` intacto en `aura-engine`).
@@ -96,17 +97,23 @@ t=15 TAREA-B      | L1:mod=3 -                  | L2:Yo(030af4)->Mod2 [phys=13 -
 ## 5. Reproducibilidad Exacta
 
 ```bash
-git checkout exp/trilayer-gwt-ast-consciousness
+git checkout main
 cd trilayer_consciousness
-cargo fmt --all -- --check
+cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test --release
 cargo run --release -- dev --out ../artifacts/trilayer_consciousness_v1
 cargo run --release -- confirm --out ../artifacts/trilayer_consciousness_v1
 cargo run --release -- replay --seed 0xB700
 cargo run --release -- demo
+cd ../trilayer_live
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test --release
+cargo build --release
 cd ..
 python3 scripts/trilayer_freeze_and_plot.py plot
 python3 scripts/trilayer_freeze_and_plot.py audit
 python3 aura-engine/freeze_and_verify_v3.py audit
+python3 -u scripts/validate_live_mind_v3.py
 ```

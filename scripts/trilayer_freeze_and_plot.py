@@ -70,20 +70,29 @@ def cmd_freeze() -> None:
     print(f"[FROZEN] Wrote {FROZEN_PATH} ({len(hashes)} files sealed)")
 
 
-def cmd_audit() -> None:
+def cmd_audit(ci_mode: bool = False) -> None:
     frozen = json.loads(FROZEN_PATH.read_text(encoding="utf-8"))
     checks = []
 
     # 1. Verificar integridad SHA-256 de código y PLAN.md contra FROZEN.json
+    # En entornos CI externos (`--ci` / `CI=true`), se auditan estrictamente todos los
+    # archivos fuente congelados (`PLAN.md`, `Cargo.toml`, `src/*.rs`) y se omite solo
+    # el hash del binario ELF compilado en el host original, verificando en su lugar
+    # la reproducción IEEE-754 exacta en el paso 4 con el binario recién compilado.
     mismatches = []
+    checked_sources = 0
     for rel, expected in frozen["sha256"].items():
         if rel.startswith("binary:"):
+            if ci_mode:
+                continue
             p = CRATE_DIR / rel.split(":", 1)[1]
         else:
+            checked_sources += 1
             p = ROOT / rel
         if not p.exists() or sha256_file(p) != expected:
             mismatches.append(rel)
-    checks.append(("1. SHA-256 pre-CONFIRM (`FROZEN.json`)", len(mismatches) == 0, f"mismatches={mismatches}"))
+    scope_note = f"sources={checked_sources}" + (" (ci: binary ELF skipped)" if ci_mode else "+binary")
+    checks.append(("1. SHA-256 pre-CONFIRM (`FROZEN.json`)", len(mismatches) == 0, f"mismatches={mismatches}, {scope_note}"))
 
     # 2. Verificar existencia y esquema de DEV y CONFIRM
     dev_ok = (ART_DIR / "dev_report.json").exists()
@@ -161,20 +170,36 @@ def cmd_audit() -> None:
     svg_ok = len(svgs) >= 4
     checks.append(("8. Figuras científicas SVG generadas", svg_ok, f"count={len(svgs)}"))
 
+    try:
+        active_branch = subprocess.check_output(
+            ["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=ROOT, text=True
+        ).strip()
+    except Exception:
+        active_branch = "main"
+    branch_label = (
+        "main (consolidado desde exp/trilayer-gwt-ast-consciousness)"
+        if active_branch == "main"
+        else active_branch
+    )
+
     all_pass = all(c[1] for c in checks)
     verdict = "AUDIT PASS" if all_pass else "AUDIT FAIL"
     lines = [
         f"# Auditoría Automatizada — `ECHO-AST-3L` (`{verdict}` — {sum(c[1] for c in checks)}/{len(checks)})\n",
-        f"- **Rama:** `exp/trilayer-gwt-ast-consciousness`",
+        f"- **Rama:** `{branch_label}`",
         f"- **CONFIRM hipótesis:** `{conf.get('passed_count', 0)}/{conf.get('total_hypotheses', 8)} PASS` (`0xB700..0xB70F`, `N=16`)\n",
         "| # | Verificación | Estado | Detalle |",
         "|---:|---|---|---|",
     ]
     for idx, (name, ok, detail) in enumerate(checks, 1):
         lines.append(f"| {idx} | {name} | **{'PASS' if ok else 'FAIL'}** | `{detail}` |")
-    AUDIT_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    if not ci_mode:
+        AUDIT_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"[{verdict}] {sum(c[1] for c in checks)}/{len(checks)} -> {AUDIT_PATH}")
     if not all_pass:
+        for name, ok, detail in checks:
+            if not ok:
+                print(f"  [FAIL] {name}: {detail}")
         sys.exit(1)
 
 
@@ -419,7 +444,7 @@ def cmd_plot() -> None:
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        print("Usage: trilayer_freeze_and_plot.py [freeze|plot|audit]")
+        print("Usage: trilayer_freeze_and_plot.py [freeze|plot|audit [--ci]]")
         sys.exit(1)
     cmd = sys.argv[1]
     if cmd == "freeze":
@@ -427,7 +452,8 @@ if __name__ == "__main__":
     elif cmd == "plot":
         cmd_plot()
     elif cmd == "audit":
-        cmd_audit()
+        ci_flag = "--ci" in sys.argv[2:] or os.environ.get("CI", "").lower() == "true"
+        cmd_audit(ci_mode=ci_flag)
     else:
         print(f"Unknown command: {cmd}")
         sys.exit(1)
