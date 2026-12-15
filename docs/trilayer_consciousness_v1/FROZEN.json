@@ -1,0 +1,21 @@
+{
+  "architecture": "ECHO-AST-3L (trilayer_consciousness)",
+  "branch": "exp/trilayer-gwt-ast-consciousness",
+  "pre_confirm_parent_rev": "ac3a27a",
+  "dev_seeds": "0xA700..0xA70F (16)",
+  "confirm_seeds": "0xB700..0xB70F (16)",
+  "sha256": {
+    "docs/trilayer_consciousness_v1/PLAN.md": "85eb9111461bd785cbfa8bc5f43f84f7861bb04af6d4185c8af4d79ce291243f",
+    "trilayer_consciousness/Cargo.toml": "5bf6634f2bdd3a6b0a1d03dbe9348a3c876430dd17e945f9483d1f848dae7504",
+    "trilayer_consciousness/src/lib.rs": "43775f9b458dd8364457e6b2037315661ab752830ecae1dfcc39e0189cd2be7d",
+    "trilayer_consciousness/src/main.rs": "6fb33e6a9049d0aea05922efb355d28f979fc462703c2e9b0947c454c61ed1aa",
+    "trilayer_consciousness/src/rng.rs": "18bbc2914747842b97f5d60d69e997bf613ff8db838f78678424d79c66be8c44",
+    "trilayer_consciousness/src/safety.rs": "fcfee3f5cf77bee017c4a66d5cf0827c4b13e06066048022a90a3b6655649442",
+    "trilayer_consciousness/src/layer1_gwt.rs": "fcdf36f1cbad4687f19f2daee546ec9dbec287530e715bcd4904edceaaab0838",
+    "trilayer_consciousness/src/layer2_ast.rs": "cfb3c3d16d8f1e82dc6e106ea942994f2ff87ba2f2d43daa47afbe10b7b43b35",
+    "trilayer_consciousness/src/layer3_meta.rs": "8cf6dfb7a430e6978df6f6d2e6b5bd9eb47db535a32607414f8c65dc0c4e495f",
+    "trilayer_consciousness/src/architecture.rs": "05d2c461696a53b24e7b9428405974b9c7e6cf3479271a582c95f9d50419e411",
+    "trilayer_consciousness/src/benchmarks.rs": "6a12bcf46e17e0ea60028c2598ead6966b333b57fe4c85c57b3b4b45d2752634",
+    "binary:target/release/trilayer_consciousness": "e9a4d8bc53e6551b5a56fa871bc04209ebf213158f285ec94d8de5e5c6e367dd"
+  }
+}
