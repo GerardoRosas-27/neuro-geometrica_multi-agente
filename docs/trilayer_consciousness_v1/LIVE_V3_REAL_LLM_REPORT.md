@@ -84,6 +84,28 @@ Tras aplicar las mejoras de la Sección D en el commit `09601d1` (selección *Di
 
 ### D. Estado acumulado persistido y observación honesta multilingüe
 
-- **Estado persistido acumulado (`data/live_mind/`):** `1,960` ticks, `1,190` turnos de diálogo (`47` en sesión v3.2 con `Qwen2.5-1.5B`), `33` sueños (`30` por fatiga metabólica + `3` consolidaciones limpias al detener), `990` conceptos en bóveda IDF-1024D (`1,080` aristas, `100.0%` recuperación y sincronización SHA-256 64-hex en disco, `372` conceptos inéditos aún disponibles), `403` prototipos Hopfield 64D, `133` bucles rotos por Capa 3, `70` reflejos de seguridad y `0` violaciones de Ley de Dale.
-- **Observación honesta multilingüe:** aunque `36/36` preguntas en inglés recibieron respuestas en inglés (`0` fugas al español), en algunos turnos en español/francés intercalados inmediatamente después de 3–5 turnos consecutivos en inglés dentro de `conversation_history[-6:]`, `Qwen2.5-1.5B-Instruct` tendió a responder en inglés o *Spanglish* (y el dataset `dyn550` incluye prompts en italiano/portugués bajo etiqueta `es`). Como siguiente refinamiento opcional, filtrar el historial deslizante por idioma o usar un modelo ≥7B eliminaría esa inercia de contexto cruzado.
+- **Estado persistido acumulado hasta v3.2:** `1,960` ticks, `1,190` turnos de diálogo (`47` en sesión v3.2 con `Qwen2.5-1.5B`), `33` sueños (`30` por fatiga metabólica + `3` consolidaciones limpias al detener), `990` conceptos en bóveda IDF-1024D (`1,080` aristas, `100.0%` recuperación y sincronización SHA-256 64-hex en disco, `372` conceptos inéditos aún disponibles), `403` prototipos Hopfield 64D, `133` bucles rotos por Capa 3, `70` reflejos de seguridad y `0` violaciones de Ley de Dale.
+- **Observación honesta multilingüe (resuelta en v4.0):** en v3.2 el historial compartido `conversation_history[-6:]` inducía inercia EN→ES/FR en un modelo 1.5B; en **v4.0** el historial aislado por idioma (`conversation_history_by_lang`) eliminó el *Spanglish* en vivo.
+
+---
+
+## 4. Corrida viva real `ECHO-AST-3L-LIVE v4.0` con Metacognición Tipo-2 y Bucle Cerrado (Sueño `#34`)
+
+- **Actualizado UTC:** `2026-12-15T23:05:20Z`
+- **Artefacto JSON consolidado:** [`artifacts/trilayer_consciousness_v1/live_v4_0_real_llm_results.json`](../../artifacts/trilayer_consciousness_v1/live_v4_0_real_llm_results.json)
+- **Migración sin pérdida `v3 → v4`:** restaurada bit-a-bit desde `tick = 1960` (`W_0` SHA-256 intacto `b496fdf97f58...`), **`403/403` prototipos Hopfield migrados a `128D`**, *warmup* inicial de `CorticalResidualHead128` (`85.7%` → **`89.4%`** tras Sueño `#34`) y columna profunda `neural_deep` (`24,576` hashes) calibrada sobre `877` conceptos `safe_prior` (`0%` held-out), elevando el sistema a **`3,315,200` sinapsis Dale con `0` violaciones**.
+
+| Métrica en sesión viva `v4.0` (`T1191–T1207`, Sueño `#34`) | Valor medido en vivo (`Qwen2.5-1.5B-Instruct`) |
+|---|---|
+| Llamadas HTTP reales (`llm_http_fallbacks`) | **`34` (`17` turnos + `17` verificaciones metacognitivas en bucle cerrado, `0` fallbacks)** |
+| Cierre limpio con consolidación (`shutdown_consolidation`) | **`STOPPED_CLEAN`** (`tick = 1987`, `5.7s`, `0` episodios pendientes perdidos) |
+| Calibración Tipo-2 tras 1er sueño vivo (`SecondOrderMetacogCalibrator`) | **`AUROC2: 0.4368 → 0.6839`** (`+0.2471`), **`ECE: 0.4843 → 0.0561`** (`8.6×` menos error), **`Brier = 0.0682`** (`BSS = +0.8114`), **`OOD Abst = 100.0%`** |
+| Bucle cerrado (`converse_metacog_verify` + `are_answers_consistent`) | **`17` verificaciones** → `6` confirmadas (`self_verified`), **`11` inconsistencias/conflictos interceptados** (`2` bloqueadas explícitamente por `rejected_metacog_self_inconsistency`), `0` corrupciones admitidas |
+| Estabilidad–Plasticidad Tri-Vía 128D | **`RetCore = 100.0%`**, `RetLinW0 = 52.21%` *(+8.9 pp vs v3.2)*, **`Res128 = 89.38%`**, **`RetTri128D = 100.0%`**, Hopfield `405` (`100%` recall · `100%` clase) |
+| Memoria y compresión held-out (`0%` fuga) | Bóveda IDF-2048D **`992` conceptos (`+2`, `100%` SHA-256 sync)**, `HeldOut 15% = 1.3908 BPB` (`Δ = -0.0784`), `BPB tópico = 1.6631 → 0.3688`, **`0` violaciones Dale** |
+| Alineación multilingüe con historial aislado EN/ES/FR | **`100%` limpio** (respuestas nítidas en español sobre `paper_sec_*` / `dyn_*` y en inglés sobre `llama3_*` / `aa_*`, `0` *Spanglish*) |
+
+**Hallazgos honestos de la corrida viva `#34` (insumo directo para v5):**
+1. **Arranque conservador antes del primer sueño v4:** durante `T1191–T1207` (antes de que Sueño `#34` ajustara por primera vez `SecondOrderMetacogCalibrator`), el prior heurístico + `cortical_epistemic_js ≈ 0.45–0.52` produjo abstención ultra-conservadora (`16/17` en `ABSTAIN_QUARANTINE`, `Sel70 = 13.0%` sobre las primeras muestras en frío). Tras el Sueño `#34`, el calibrador ya quedó persistido (`metacog_sha256 = 52347e188645...`, `ECE = 0.0561`).
+2. **Afirmaciones cortas de confirmación en `converse_metacog_verify`:** cuando `Qwen2.5-1.5B-Instruct` responde a la verificación con *"Yes, that is accurate"* sin repetir el hecho, la métrica puramente léxica (`are_answers_consistent`) marca `jacc = 0.00, cont = 0.00` como divergencia (`T1199`, `T1200`, `T1203`), señalando la necesidad de un formato estructurado de verificación + contraste con verificación semántica/simbólica en v5.
 

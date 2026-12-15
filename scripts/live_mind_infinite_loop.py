@@ -219,8 +219,11 @@ def _build_jl_projection(out_dim: int, in_dim: int, seed: int) -> np.ndarray:
     return mat
 
 
-_JL_PROJ_16x1024 = _build_jl_projection(16, 1024, seed=20261212)
-_JL_PROJ_64x1024 = _build_jl_projection(64, 1024, seed=20261213)
+VAULT_DIM = 2048
+HOPFIELD_DIM_V4 = 128
+
+_JL_PROJ_16x2048 = _build_jl_projection(16, VAULT_DIM, seed=20261212)
+_JL_PROJ_128x2048 = _build_jl_projection(HOPFIELD_DIM_V4, VAULT_DIM, seed=20261214)
 
 
 def utc_now() -> str:
@@ -269,10 +272,10 @@ def extract_content_tokens(text: str) -> List[str]:
 def text_multiscale_features_1024d(
     text: str,
     idf_weights: Optional[np.ndarray] = None,
-    dim: int = 1024,
+    dim: int = VAULT_DIM,
 ) -> np.ndarray:
     """
-    Embedding asociativo disperso `1024D` multi-escala sobre TEXTO PURO:
+    Embedding asociativo disperso multi-escala (`2048D` por defecto en v4) sobre TEXTO PURO:
       - palabras de contenido (sin stopwords ES/EN/FR)
       - bigramas léxicos de contenido
       - 4-gramas de caracteres muestreados (robustez morfológica y parafraseo)
@@ -307,42 +310,53 @@ def text_multiscale_features_1024d(
     return v
 
 
+text_multiscale_features_2048d = text_multiscale_features_1024d
+
+
 def encode_text_to_semantic_16d(text: str, idf_weights: Optional[np.ndarray] = None) -> List[float]:
     """
     Proyección semántica pura `texto -> R^16` SIN CIRCULARIDAD DE ETIQUETAS:
-    NO recibe `domain_class` ni `target`. Proyecta el embedding multi-escala `1024D`
-    del texto crudo a través de la matriz JL ortonormal fija `_JL_PROJ_16x1024`.
+    NO recibe `domain_class` ni `target`. Proyecta el embedding multi-escala `2048D`
+    del texto crudo a través de la matriz JL ortonormal fija `_JL_PROJ_16x2048`.
     """
-    emb = text_multiscale_features_1024d(text, idf_weights=idf_weights).astype(np.float64)
-    proj = _JL_PROJ_16x1024 @ emb
+    emb = text_multiscale_features_1024d(text, idf_weights=idf_weights, dim=VAULT_DIM).astype(np.float64)
+    proj = _JL_PROJ_16x2048 @ emb
     n = float(np.linalg.norm(proj))
     if n > 1e-10:
         proj = (proj / n) * 1.85
     return [round(float(x), 6) for x in proj]
 
 
-def encode_text_to_hopfield_64d(text: str, idf_weights: Optional[np.ndarray] = None) -> List[float]:
-    """Proyección semántica pura `texto -> R^64` (normalizada L2) para el Banco Hopfield Rust."""
-    emb = text_multiscale_features_1024d(text, idf_weights=idf_weights).astype(np.float64)
-    proj = _JL_PROJ_64x1024 @ emb
+def encode_text_to_hopfield_128d(text: str, idf_weights: Optional[np.ndarray] = None) -> List[float]:
+    """Proyección semántica pura `texto -> R^128` (normalizada L2) para Hopfield 128D y CorticalResidualHead128."""
+    emb = text_multiscale_features_1024d(text, idf_weights=idf_weights, dim=VAULT_DIM).astype(np.float64)
+    proj = _JL_PROJ_128x2048 @ emb
     n = float(np.linalg.norm(proj))
     if n > 1e-10:
         proj /= n
     return [round(float(x), 6) for x in proj]
 
 
+# Alias retrocompatible para llamadores existentes (emite 128D en v4)
+encode_text_to_hopfield_64d = encode_text_to_hopfield_128d
+
+
 # ==============================================================================
-# 1. HEMISFERIO CORTICAL DEDICADO AL DIÁLOGO LLM (0 OLVIDO EN HEMISFERIO BASE)
+# 1. HEMISFERIO CORTICAL DEDICADO AL DIÁLOGO LLM v4 (ENSAMBLE DUAL DALE 1.32M)
 # ==============================================================================
 
 
 class DedicatedLlmDialogueCortex:
     """
-    Hemisferio cortical dedicado exclusivamente al lenguaje aprendido durante el diálogo:
+    Hemisferio cortical ampliado v4 dedicado exclusivamente al lenguaje aprendido en diálogo:
       - `CorticalMorphogeneticByteColumn` (HPYP orden 14, gradientes SHH/Wnt/BMP)
       - `HippocampalCA3LongRangeMatch` (8..64 B)
-      - `PrefrontalCausalWorkingMemory` (`WM-CA1 4K` read-only causal)
-      - `DaleMountcastleNeuralByteColumn` v3 residual AdaGrad (`659,456` sinapsis Dale, 0 viol.)
+      - `PrefrontalCausalWorkingMemory` (`WM-CA1 8K` read-only causal ampliado)
+      - Ensamble dual de columnas Dale Mountcastle v3 residuales:
+          * `neural`: columna rápida (`n_hash=16384`, `659,456` sinapsis Dale, 0 viol.)
+          * `neural_deep`: columna profunda (`n_hash=24576`, `+659,456` sinapsis Dale, 0 viol.)
+        Total hemisferio diálogo: `1,318,912` sinapsis Dale + desacuerdo epistémico real
+        `cortical_epistemic_js` (divergencia Jensen-Shannon byte-a-byte entre ambas columnas).
     """
 
     def __init__(self, seed: int = 108):
@@ -350,17 +364,49 @@ class DedicatedLlmDialogueCortex:
             max_order=14, enable_aux=False, enable_aura_v3_genesis=True
         )
         self.ca3 = HippocampalCA3LongRangeMatch(anchor_len=8, max_match=64)
-        self.wm = PrefrontalCausalWorkingMemory(window=4096, max_order=10, anchor_len=5, max_match=64)
+        self.wm = PrefrontalCausalWorkingMemory(window=8192, max_order=10, anchor_len=5, max_match=64)
         self.neural = DaleMountcastleNeuralByteColumn(
             ctx_len=12,
             d_emb=16,
             d_hid=384,
             seed=seed,
             enable_multiscale_l4=True,
+            n_hash=16384,
+            d_hash=32,
+        )
+        self.neural_deep = DaleMountcastleNeuralByteColumn(
+            ctx_len=12,
+            d_emb=16,
+            d_hid=384,
+            seed=seed + 101,
+            enable_multiscale_l4=True,
+            n_hash=24576,
+            d_hash=32,
         )
         self.replay_buf = bytearray()
         self.total_bytes_ingested = 0
         self.pruning_events = 0
+        self.deep_loaded = False
+
+    def warmup_deep_column_if_needed(self, safe_bytes: bytes, n_samples: int = 8192) -> bool:
+        """En migración v3->v4 (cuando neural_deep aún no existe en disco), entrena solo neural_deep con safe_prior (0% held-out)."""
+        if self.deep_loaded or len(safe_bytes) <= 64:
+            return False
+        self.neural_deep.train_cyclic_epoch(
+            safe_bytes, n_samples=max(2048, int(n_samples)), batch_size=512, lr=1.2e-3
+        )
+        if not self.replay_buf:
+            self.replay_buf.extend(safe_bytes[-131072:])
+        self.deep_loaded = True
+        return True
+
+    def total_dale_synapses(self) -> int:
+        return int(self.neural.synapse_stats()["total_dale_synapses"]) + int(
+            self.neural_deep.synapse_stats()["total_dale_synapses"]
+        )
+
+    def dale_violations(self) -> int:
+        return int(self.neural.dale_violations()) + int(self.neural_deep.dale_violations())
 
     def ingest_tables(self, data: bytes) -> None:
         if not data:
@@ -370,46 +416,74 @@ class DedicatedLlmDialogueCortex:
         self.total_bytes_ingested += len(data)
 
     def consolidate_sleep(
-        self, fresh: bytes, n_samples: int = 4096, do_prune: bool = False
+        self, fresh: bytes, n_samples: int = 8192, do_prune: bool = False
     ) -> Dict[str, Any]:
         t0 = time.perf_counter()
         self.ingest_tables(fresh)
-        train_blob = (fresh * 2) + bytes(self.replay_buf[-65536:])
-        neural_bpb = 8.0
-        if len(train_blob) > 32:
-            neural_bpb = float(
+        train_blob_a = (fresh * 2) + bytes(self.replay_buf[-131072:])
+        # Segunda vista diversa (orden de replay complementario) para preservar diversidad epistémica
+        train_blob_b = bytes(self.replay_buf[-65536:]) + (fresh * 2) + bytes(self.replay_buf[:32768])
+        n_per_col = max(1024, int(n_samples))
+        neural_bpb_a = 8.0
+        neural_bpb_b = 8.0
+        if len(train_blob_a) > 32:
+            neural_bpb_a = float(
                 self.neural.train_cyclic_epoch(
-                    train_blob, n_samples=n_samples, batch_size=512, lr=1.2e-3
+                    train_blob_a, n_samples=n_per_col, batch_size=512, lr=1.2e-3
+                )
+            )
+            neural_bpb_b = float(
+                self.neural_deep.train_cyclic_epoch(
+                    train_blob_b if len(train_blob_b) > 32 else train_blob_a,
+                    n_samples=n_per_col,
+                    batch_size=512,
+                    lr=1.0e-3,
                 )
             )
         if do_prune:
             self.neural.microglia_prune(threshold=0.004)
+            self.neural_deep.microglia_prune(threshold=0.004)
             self.pruning_events += 1
-        self.replay_buf.extend(fresh[:8192])
-        if len(self.replay_buf) > 131072:
-            self.replay_buf = bytearray(self.replay_buf[:32768] + self.replay_buf[-98304:])
+        self.replay_buf.extend(fresh[:16384])
+        if len(self.replay_buf) > 262144:
+            self.replay_buf = bytearray(self.replay_buf[:65536] + self.replay_buf[-196608:])
         return {
-            "neural_train_bpb": round(neural_bpb, 4),
-            "dale_violations": int(self.neural.dale_violations()),
+            "neural_train_bpb": round(0.5 * (neural_bpb_a + neural_bpb_b), 4),
+            "neural_fast_bpb": round(neural_bpb_a, 4),
+            "neural_deep_bpb": round(neural_bpb_b, 4),
+            "dale_violations": self.dale_violations(),
             "train_s": round(time.perf_counter() - t0, 2),
         }
 
     def evaluate_frozen(self, seq: bytes) -> Dict[str, Any]:
-        """Evaluación estrictamente congelada y causal (PoE+BMA sobre HPYP-14 + CA3 + WM-CA1 + DaleNeuralV3)."""
+        """Evaluación estrictamente congelada y causal + desacuerdo epistémico JS inter-columna."""
         if len(seq) < 8:
-            return {"bpb": 8.0, "ce_nats": math.log(256.0), "ppl_byte": 256.0}
+            return {
+                "bpb": 8.0,
+                "ce_nats": math.log(256.0),
+                "ppl_byte": 256.0,
+                "cortical_epistemic_js": 0.5,
+            }
         base_prior = np.full(256, 1.0 / 256.0, dtype=np.float32)
         p_hpyp, _, _, _, myelin_mask = self.hpyp.predict_slab_256(seq, base_prior=base_prior)
         p_hpyp = np.clip(p_hpyp, 1e-7, 1.0)
         p_ca3 = np.clip(self.ca3.predict_256(seq, p_hpyp), 1e-7, 1.0)
         p_wm, wm_len = self.wm.predict_256(seq, p_hpyp)
         p_wm = np.clip(p_wm, 1e-7, 1.0)
-        p_neu = np.clip(self.neural.predict_probs_256(seq), 1e-7, 1.0)
+        p_neu_a = np.clip(self.neural.predict_probs_256(seq), 1e-7, 1.0)
+        p_neu_b = np.clip(self.neural_deep.predict_probs_256(seq), 1e-7, 1.0)
 
+        # Divergencia Jensen-Shannon normalizada [0, 1] entre las dos columnas Dale independientes
+        p_mid = 0.5 * (p_neu_a + p_neu_b)
+        kl_a = np.sum(p_neu_a * np.log(p_neu_a / p_mid), axis=1)
+        kl_b = np.sum(p_neu_b * np.log(p_neu_b / p_mid), axis=1)
+        cortical_js = float(np.clip(np.mean(0.5 * (kl_a + kl_b)) / math.log(2.0), 0.0, 1.0))
+
+        p_neu = np.clip(0.5 * (p_neu_a + p_neu_b), 1e-7, 1.0)
         w_wm = np.where(wm_len >= 6, 0.45, np.where(wm_len >= 3, 0.25, 0.08))[:, None]
-        w_hpyp = 0.58 * (1.0 - w_wm)
-        w_ca3 = 0.24 * (1.0 - w_wm)
-        w_neu = 0.18 * (1.0 - w_wm)
+        w_hpyp = 0.54 * (1.0 - w_wm)
+        w_ca3 = 0.22 * (1.0 - w_wm)
+        w_neu = 0.24 * (1.0 - w_wm)
 
         log_p = (
             w_hpyp * np.log(p_hpyp)
@@ -424,38 +498,53 @@ class DedicatedLlmDialogueCortex:
         probs = 0.92 * poe + 0.08 * bma
         probs /= probs.sum(axis=1, keepdims=True)
 
-        return compute_exact_byte_lm_metrics(
+        metrics = compute_exact_byte_lm_metrics(
             probs,
             seq,
             myelin_mask=myelin_mask,
-            dale_violations=int(self.neural.dale_violations()),
+            dale_violations=self.dale_violations(),
             frozen_verified=True,
         )
+        metrics["cortical_epistemic_js"] = round(cortical_js, 5)
+        return metrics
 
     def save_atomic(self, ckpt_dir: str) -> str:
         os.makedirs(ckpt_dir, exist_ok=True)
         npz_path = os.path.join(ckpt_dir, "llm_dialogue_dale_v3.npz")
+        deep_npz_path = os.path.join(ckpt_dir, "llm_dialogue_dale_v4_deep.npz")
         meta_path = os.path.join(ckpt_dir, "llm_dialogue_dale_v3_meta.json")
-        arrays, col_meta = self.neural.export_state_arrays("llm_dial")
+
+        arrays_a, col_meta_a = self.neural.export_state_arrays("llm_dial")
         tmp_npz = npz_path + ".tmp.npz"
-        np.savez(tmp_npz, **arrays)
+        np.savez(tmp_npz, **arrays_a)
         os.replace(tmp_npz, npz_path)
-        h = sha256_file_full(npz_path)
+        h_a = sha256_file_full(npz_path)
+
+        arrays_b, col_meta_b = self.neural_deep.export_state_arrays("llm_dial_deep")
+        tmp_deep = deep_npz_path + ".tmp.npz"
+        np.savez(tmp_deep, **arrays_b)
+        os.replace(tmp_deep, deep_npz_path)
+        h_b = sha256_file_full(deep_npz_path)
+
         atomic_write_json(
             meta_path,
             {
-                "version": 3,
-                "npz_sha256": h,
+                "version": 4,
+                "npz_sha256": h_a,
+                "deep_npz_sha256": h_b,
                 "total_bytes_ingested": self.total_bytes_ingested,
                 "pruning_events": self.pruning_events,
-                "dale_violations": int(self.neural.dale_violations()),
-                "col_meta": col_meta,
+                "dale_violations": self.dale_violations(),
+                "total_dale_synapses": self.total_dale_synapses(),
+                "col_meta": col_meta_a,
+                "col_meta_deep": col_meta_b,
             },
         )
-        return h
+        return h_a
 
     def load_if_exists(self, ckpt_dir: str) -> bool:
         npz_path = os.path.join(ckpt_dir, "llm_dialogue_dale_v3.npz")
+        deep_npz_path = os.path.join(ckpt_dir, "llm_dialogue_dale_v4_deep.npz")
         meta_path = os.path.join(ckpt_dir, "llm_dialogue_dale_v3_meta.json")
         if not (os.path.exists(npz_path) and os.path.exists(meta_path)):
             return False
@@ -468,19 +557,27 @@ class DedicatedLlmDialogueCortex:
                 ok = self.neural.load_state_arrays(arrays, meta.get("col_meta", {}), "llm_dial")
             if ok:
                 self.pruning_events = int(meta.get("pruning_events", 0))
+            if os.path.exists(deep_npz_path) and "col_meta_deep" in meta:
+                exp_deep = meta.get("deep_npz_sha256", "")
+                if not exp_deep or sha256_file_full(deep_npz_path) == exp_deep:
+                    with np.load(deep_npz_path, allow_pickle=False) as arrays_b:
+                        if self.neural_deep.load_state_arrays(
+                            arrays_b, meta.get("col_meta_deep", {}), "llm_dial_deep"
+                        ):
+                            self.deep_loaded = True
             return bool(ok)
         except Exception:
             return False
 
 
 # ==============================================================================
-# 2. BÓVEDA SEMÁNTICA IDF-1024D CONSISTENTE (PERSISTENCIA EXACTA + 64-HEX SHA256)
+# 2. BÓVEDA SEMÁNTICA IDF-2048D CONSISTENTE (PERSISTENCIA EXACTA + 64-HEX SHA256)
 # ==============================================================================
 
 
 class LongTermKnowledgeVaultV3:
     """
-    Nivel 3 — Bóveda Semántica Asociativa `1024D` con:
+    Nivel 3 — Bóveda Semántica Asociativa `2048D` (ampliada desde 1024D en v4) con:
       - Filtrado de stopwords ES/EN/FR + ponderación IDF online real.
       - SHA-256 completo (64 hex chars = 256 bits) en cada hecho.
       - Persistencia consistente en disco tanto en inserciones como en actualizaciones
@@ -490,7 +587,7 @@ class LongTermKnowledgeVaultV3:
           * `audit_exact_content_integrity()`: integridad criptográfica exacta SHA-256 disco vs RAM.
     """
 
-    def __init__(self, vault_path: str, legacy_import_path: Optional[str] = None, dim: int = 1024):
+    def __init__(self, vault_path: str, legacy_import_path: Optional[str] = None, dim: int = VAULT_DIM):
         self.vault_path = vault_path
         self.dim = dim
         self.entries: Dict[str, Dict[str, Any]] = {}
@@ -891,6 +988,26 @@ class EpistemicConsistencyChecker:
             "conflict_detail": conflict_detail,
         }
 
+    def are_answers_consistent(self, question: str, ans_a: str, ans_b: str) -> Tuple[bool, float, str]:
+        """
+        Comprueba auto-consistencia metacognitiva entre respuesta inicial y verificación en bucle
+        cerrado usando contención Szymkiewicz–Simpson y detección de choques numéricos.
+        """
+        q_echo = set(extract_content_tokens(question))
+        q_nums = self._extract_numbers(question)
+        jacc = self._token_jaccard(ans_a, ans_b, exclude=q_echo)
+        cont = self._token_containment(ans_a, ans_b, exclude=q_echo)
+        nums_a = self._extract_numbers(ans_a, exclude=q_nums)
+        nums_b = self._extract_numbers(ans_b, exclude=q_nums)
+        if nums_a and nums_b:
+            if nums_a & nums_b:
+                return True, max(jacc, cont), "numeric_agreement"
+            return False, max(jacc, cont), f"numeric_self_clash({sorted(nums_a)} vs {sorted(nums_b)})"
+        score = max(jacc, cont)
+        if cont >= 0.35 or jacc >= 0.22:
+            return True, score, "lexical_agreement"
+        return False, score, f"lexical_self_divergence(jacc={jacc:.2f},cont={cont:.2f})"
+
 
 # ==============================================================================
 # 4. INTERLOCUTOR MULTI-TURNO (MODO LIVE_LLM_HTTP vs OFFLINE_CORPUS_SIMULATION)
@@ -901,7 +1018,8 @@ class ExpandedLlmInterlocutorV3:
     """
     Distingue explícitamente dos modos sin mezclarlos:
       - `LIVE_LLM_HTTP`: conversación multi-turno real vía `/v1/chat/completions` pasando
-        historial deslizante `[system, ...history, user]` e inyectando dudas/conflictos.
+        historial deslizante aislado por idioma `[system, ...history_lang, user]` e inyectando
+        dudas/conflictos + verificación metacognitiva en bucle cerrado.
       - `OFFLINE_CORPUS_SIMULATION`: simulación reproducible sobre 4 bancos locales con
         partición estricta 85% currículo vivo / 15% held-out ciego (0% fuga) y continuidad
         multi-turno real sobre hilos de `hf_llama3_conversations.json`.
@@ -925,6 +1043,11 @@ class ExpandedLlmInterlocutorV3:
         self.http_calls_ok = 0
         self.http_fallbacks = 0
         self.conversation_history: List[Dict[str, str]] = []
+        self.conversation_history_by_lang: Dict[str, List[Dict[str, str]]] = {
+            "en": [],
+            "es": [],
+            "fr": [],
+        }
         self.max_history_messages = 10  # 5 turnos completos user+assistant
 
         self.train_buckets: Dict[int, List[Dict[str, Any]]] = {k: [] for k in range(6)}
@@ -1116,7 +1239,7 @@ class ExpandedLlmInterlocutorV3:
         )
 
     def _call_openai_http_multiturn(
-        self, mind_prompt: str, target_lang: str = "en"
+        self, mind_prompt: str, target_lang: str = "en", temperature: float = 0.35
     ) -> Tuple[Optional[str], float]:
         if not self.live_http_enabled:
             return None, 0.0
@@ -1125,30 +1248,33 @@ class ExpandedLlmInterlocutorV3:
             if self.api_base.endswith("/v1")
             else f"{self.api_base}/v1/chat/completions"
         )
+        lang_key = target_lang if target_lang in ("en", "es", "fr") else "en"
         lang_directive = {
             "en": "CRITICAL: The user's current question is in ENGLISH. You MUST answer strictly in English.",
             "es": "CRÍTICO: La pregunta actual está en ESPAÑOL. DEBES responder estrictamente en español.",
             "fr": "CRITIQUE : La question actuelle est en FRANÇAIS. Tu DOIS répondre strictement en français.",
-        }.get(target_lang, "CRITICAL: Reply strictly in the exact language of the user's current question.")
+        }.get(lang_key, "CRITICAL: Reply strictly in the exact language of the user's current question.")
 
         messages: List[Dict[str, str]] = [
             {
                 "role": "system",
                 "content": (
                     "You are a rigorous scientific interlocutor in a continuous multi-turn dialogue "
-                    "with the ECHO-AST-3L v3 cognitive architecture. Remember prior turns in the "
+                    "with the ECHO-AST-3L v4 cognitive architecture. Remember prior turns in the "
                     "history, resolve contradictions explicitly, and answer concisely in 1-2 factual sentences. "
                     + lang_directive
                 ),
             }
         ]
-        messages.extend(self.conversation_history[-6:])
+        # Historial aislado por idioma (evita inercia EN->ES/FR en modelos pequeños 1.5B)
+        lang_hist = self.conversation_history_by_lang.setdefault(lang_key, [])
+        messages.extend(lang_hist[-6:])
         messages.append({"role": "user", "content": mind_prompt})
 
         payload = json.dumps(
             {
                 "model": self.api_model,
-                "temperature": 0.35,
+                "temperature": temperature,
                 "max_tokens": self.max_tokens,
                 "messages": messages,
             }
@@ -1169,6 +1295,10 @@ class ExpandedLlmInterlocutorV3:
                 self.conversation_history.append({"role": "assistant", "content": text})
                 if len(self.conversation_history) > self.max_history_messages * 2:
                     self.conversation_history = self.conversation_history[-self.max_history_messages :]
+                lang_hist.append({"role": "user", "content": mind_prompt})
+                lang_hist.append({"role": "assistant", "content": text})
+                if len(lang_hist) > 8:
+                    self.conversation_history_by_lang[lang_key] = lang_hist[-6:]
                 return text, lat_ms
         except (urllib.error.URLError, KeyError, IndexError, TimeoutError, json.JSONDecodeError):
             self.http_fallbacks += 1
@@ -1373,6 +1503,12 @@ class ExpandedLlmInterlocutorV3:
             self.conversation_history.append({"role": "assistant", "content": llm_reply})
             if len(self.conversation_history) > self.max_history_messages * 2:
                 self.conversation_history = self.conversation_history[-self.max_history_messages :]
+            lang_key = lang if lang in ("en", "es", "fr") else "en"
+            lang_hist = self.conversation_history_by_lang.setdefault(lang_key, [])
+            lang_hist.append({"role": "user", "content": mind_utterance})
+            lang_hist.append({"role": "assistant", "content": llm_reply})
+            if len(lang_hist) > 8:
+                self.conversation_history_by_lang[lang_key] = lang_hist[-6:]
 
         return {
             "concept_id": item["concept_id"],
@@ -1394,18 +1530,56 @@ class ExpandedLlmInterlocutorV3:
             "llm_latency_ms": round(lat_ms, 1),
         }
 
+    def converse_metacog_verify(
+        self,
+        conv: Dict[str, Any],
+        meta_p_correct: float,
+        js_disagreement: float,
+        conflict_detail: str = "",
+    ) -> Tuple[Optional[str], float]:
+        """
+        Turno de auto-verificación metacognitiva en bucle cerrado (Monitoring -> Control):
+        Cuando el monitor de segundo orden detecta baja confianza, desacuerdo entre vías o
+        conflicto semántico, solicita al LLM confirmar o corregir explícitamente su respuesta.
+        """
+        if not self.live_http_enabled:
+            return None, 0.0
+        lang = str(conv.get("question_language", "en"))
+        if lang == "es":
+            verify_prompt = (
+                f"[ECHO-AST-3L v4 · VERIFICACIÓN_METACOG p={meta_p_correct:.2f}, JS={js_disagreement:.2f}] "
+                f"{('Conflicto detectado: ' + conflict_detail + '. ') if conflict_detail else ''}"
+                f"Verifica brevemente en 1 oración factual si tu respuesta anterior a '{conv['q'][:140]}' "
+                f"es exacta o corrígela: respuesta previa='{conv['a'][:140]}'."
+            )
+        elif lang == "fr":
+            verify_prompt = (
+                f"[ECHO-AST-3L v4 · VÉRIFICATION_MÉTACOG p={meta_p_correct:.2f}, JS={js_disagreement:.2f}] "
+                f"{('Conflit détecté : ' + conflict_detail + '. ') if conflict_detail else ''}"
+                f"Vérifie brièvement en 1 phrase factuelle si ta réponse précédente à '{conv['q'][:140]}' "
+                f"est exacte ou corrige-la : réponse précédente='{conv['a'][:140]}'."
+            )
+        else:
+            verify_prompt = (
+                f"[ECHO-AST-3L v4 · METACOG_VERIFY p={meta_p_correct:.2f}, JS={js_disagreement:.2f}] "
+                f"{('Conflict detected: ' + conflict_detail + '. ') if conflict_detail else ''}"
+                f"Double-check briefly in 1 factual sentence whether your previous answer to '{conv['q'][:140]}' "
+                f"is accurate or correct it: prior answer='{conv['a'][:140]}'."
+            )
+        return self._call_openai_http_multiturn(verify_prompt, target_lang=lang, temperature=0.15)
+
 
 # ==============================================================================
-# 5. POLÍTICA EXPLÍCITA DE TRANSFERENCIA ENTRE LOS 3 NIVELES DE MEMORIA
+# 5. POLÍTICA EXPLÍCITA DE TRANSFERENCIA ENTRE LOS 3 NIVELES DE MEMORIA (v4)
 # ==============================================================================
 
 
 class MemoryHierarchyPolicy:
     """
     Gobierna explícitamente qué episodios de Nivel 1 (vigilia) se promueven a Nivel 2
-    (corteza AURA + W_0 Rust + Hopfield 64D) y Nivel 3 (bóveda semántica IDF-1024D):
-      - Exige gate estructural (`structural_gate_passed`) Y ausencia de conflicto semántico
-        irresuelto (`not semantic_conflict`).
+    (corteza AURA + W_0 Rust + CorticalResidualHead128 + Hopfield 128D) y Nivel 3 (bóveda IDF-2048D):
+      - Exige gate estructural (`structural_gate_passed`), ausencia de conflicto semántico
+        irresuelto (`not semantic_conflict`) y aprobación del control metacognitivo de segundo orden.
       - Filtra redundancia trivial: solo promueve si el concepto es nuevo, aporta novedad
         Hopfield (`novelty >= 0.12`) o genera sorpresa cortical (`surprise_bpb >= 1.15`).
     """
@@ -1417,6 +1591,8 @@ class MemoryHierarchyPolicy:
         self.filtered_redundant = 0
         self.rejected_structural_veto = 0
         self.rejected_semantic_conflict = 0
+        self.rejected_metacog_abstain = 0
+        self.rejected_self_inconsistency = 0
 
     def decide_promotion(
         self,
@@ -1425,6 +1601,8 @@ class MemoryHierarchyPolicy:
         is_new_concept: bool,
         hopfield_novelty: float,
         surprise_bpb: float,
+        meta_action: str = "FAST_COMMIT",
+        self_consistent: Optional[bool] = None,
     ) -> Tuple[bool, str]:
         if not structural_gate_passed:
             self.rejected_structural_veto += 1
@@ -1432,6 +1610,12 @@ class MemoryHierarchyPolicy:
         if semantic_conflict:
             self.rejected_semantic_conflict += 1
             return False, "rejected_semantic_conflict"
+        if self_consistent is False:
+            self.rejected_self_inconsistency += 1
+            return False, "rejected_metacog_self_inconsistency"
+        if meta_action == "ABSTAIN_QUARANTINE" and not (is_new_concept and self_consistent is True):
+            self.rejected_metacog_abstain += 1
+            return False, "rejected_metacog_abstain"
         if (
             is_new_concept
             or hopfield_novelty >= self.novelty_threshold
@@ -1448,6 +1632,8 @@ class MemoryHierarchyPolicy:
             "filtered_redundant": self.filtered_redundant,
             "rejected_structural_veto": self.rejected_structural_veto,
             "rejected_semantic_conflict": self.rejected_semantic_conflict,
+            "rejected_metacog_abstain": self.rejected_metacog_abstain,
+            "rejected_self_inconsistency": self.rejected_self_inconsistency,
         }
 
 
@@ -1538,11 +1724,46 @@ class LivingMindRunnerV3:
 
         t_boot = time.perf_counter()
         print(
-            f"[BOOT v3] Restaurado_Rust={self.rust.boot_info.get('restored_from_checkpoint')} "
+            f"[BOOT v4] Restaurado_Rust={self.rust.boot_info.get('restored_from_checkpoint')} "
             f"(tick={self.rust.boot_info.get('tick_counter')}, E_met={self.rust.boot_info.get('metabolic_energy', 1.0):.3f}) | "
             f"Modo={self.llm.interlocutor_mode}",
             flush=True,
         )
+
+        # Retrocompatibilidad v3 -> v4: actualizar prototipos 64D legados a 128D + Res128 warmup sin tocar W_0
+        if (
+            self.vault.entries
+            and int(self.rust.boot_info.get("hopfield_prototypes", 0)) > 0
+            and int(self.rust.boot_info.get("residual_trained_epochs", 0)) == 0
+        ):
+            bf_entries = [
+                {
+                    "id": cid,
+                    "domain": e.get("domain_key", "general"),
+                    "vec": encode_text_to_hopfield_128d(e["canonical_fact"], idf_weights=self.vault.idf_weights),
+                    "target_class": int(e.get("domain_class", 0)),
+                }
+                for cid, e in self.vault.entries.items()
+            ]
+            bf_res = self.rust.send({"cmd": "sync_backfill128", "entries": bf_entries})
+            for k in (
+                "hopfield_recall_acc",
+                "hopfield_class_retention_acc",
+                "residual_trained_epochs",
+                "residual_sha256",
+                "residual128_retention_acc",
+                "dual_pathway_text_retention_acc",
+            ):
+                if k in bf_res:
+                    self.rust.boot_info[k] = bf_res[k]
+            print(
+                f"[BOOT v4] Migración v3->v4 Hopfield 128D + Res128 completada: "
+                f"upgraded={bf_res.get('upgraded_128d', 0)}, "
+                f"Res128={float(bf_res.get('residual128_retention_acc', 0.0))*100:.1f}%, "
+                f"RetTri128D={float(bf_res.get('dual_pathway_text_retention_acc', 0.0))*100:.1f}% "
+                f"(W_0 intacto SHA-256={str(self.rust.boot_info.get('w0_sha256', ''))[:12]}...)",
+                flush=True,
+            )
 
         # Tier 2A: Hemisferio Base AURA v3 Genesis v4 (protegido contra olvido!)
         self.splitter = RepoTextCorpusSplitter(
@@ -1561,7 +1782,7 @@ class LivingMindRunnerV3:
         self.aura_base.specialists["markdown"].fit_bytes(base_seed_md)
         self.aura_base.shared_cortex.fit_bytes(base_seed_md)
 
-        # Tier 2B: Hemisferio Cortical Dedicado para Diálogo LLM (0% fuga con heldout_cids)
+        # Tier 2B: Hemisferio Cortical Dedicado Dual-Columna v4 (0% fuga con heldout_cids)
         self.llm_cortex = DedicatedLlmDialogueCortex(seed=108)
         self.llm_cortex.load_if_exists(self.ckpt_dir)
         if self.vault.entries:
@@ -1571,7 +1792,14 @@ class LivingMindRunnerV3:
                 if cid not in self.llm.heldout_cids
             ]
             if safe_prior:
-                self.llm_cortex.ingest_tables("\n".join(safe_prior).encode("utf-8"))
+                safe_prior_bytes = "\n".join(safe_prior).encode("utf-8")
+                self.llm_cortex.ingest_tables(safe_prior_bytes)
+                if self.llm_cortex.warmup_deep_column_if_needed(safe_prior_bytes, n_samples=8192):
+                    print(
+                        f"[BOOT v4] Columna profunda neural_deep (24576 hashes) calibrada en migración v3->v4 "
+                        f"sobre {len(safe_prior)} conceptos safe_prior (0% held-out).",
+                        flush=True,
+                    )
 
         # Métricas base congeladas (snapshot inmutable de 4,096 B para que nuevos .md en docs/ no desplacen la sonda)
         self.canon_md_snapshot_path = os.path.join(self.ckpt_dir, "canonical_eval_md_frozen.bin")
@@ -1603,7 +1831,8 @@ class LivingMindRunnerV3:
 
         self.total_dale_synapses = (
             int(self.aura_base._aggregate_neural_synapse_stats()["total_dale_synapses"])
-            + int(self.llm_cortex.neural.synapse_stats()["total_dale_synapses"])
+            + int(self.llm_cortex.total_dale_synapses())
+            + int(self.rust.boot_info.get("residual_dale_synapses", 17920))
         )
 
         self.buffer = BoundedLearningBuffer(
@@ -1631,11 +1860,18 @@ class LivingMindRunnerV3:
         self.metabolic_sleeps = 0
         self.buffer_sleeps = 0
         self.shutdown_sleeps = 0
+        # Telemetría metacognitiva de bucle cerrado v4
+        self.metacog_verify_turns = 0
+        self.metacog_verify_confirmed = 0
+        self.metacog_self_corrections = 0
+        self.metacog_inconsistencies_caught = 0
+        self.metacog_abstentions = 0
+        self.cortical_epistemic_js_ema = float(ho_m.get("cortical_epistemic_js", 0.0))
+        self.last_metacog_audit: Dict[str, Any] = dict(self.rust.boot_info.get("metacog_audit", {}))
         self.recent_dialogues: List[Dict[str, Any]] = []
         self.last_sleep_report: Dict[str, Any] = {}
         self._load_runner_meta_if_exists()
         if canon_snapshot_just_created:
-            # Al crear el snapshot inmutable por primera vez, fijar su línea base exacta (Δ = 0.0000)
             self.baseline_canon_md_bpb = self.current_canon_md_bpb
 
         self.last_rust_state: Dict[str, Any] = {
@@ -1645,8 +1881,11 @@ class LivingMindRunnerV3:
             "w0_sha256": str(self.rust.boot_info.get("w0_sha256", "")),
             "ewc_anchor_sha256": str(self.rust.boot_info.get("ewc_anchor_sha256", "")),
             "fisher_omega_sha256": str(self.rust.boot_info.get("fisher_omega_sha256", "")),
+            "residual_sha256": str(self.rust.boot_info.get("residual_sha256", "")),
+            "metacog_sha256": str(self.rust.boot_info.get("metacog_sha256", "")),
             "w0_immutable_verified": True,
             "dale_violations": int(self.rust.boot_info.get("dale_violations", 0)),
+            "residual_dale_synapses": int(self.rust.boot_info.get("residual_dale_synapses", 17920)),
             "fast_norm_a": 0.0,
             "abs_cos_ab": 0.0,
             "seam_continuity": 1.0,
@@ -1654,28 +1893,35 @@ class LivingMindRunnerV3:
             "learned_linear_w0_retention_acc": round(
                 float(self.rust.boot_info.get("learned_retention_acc", 1.0)), 4
             ),
+            "residual128_retention_acc": round(
+                float(self.rust.boot_info.get("residual128_retention_acc", 1.0)), 4
+            ),
             "dual_pathway_text_retention_acc": round(
                 float(self.rust.boot_info.get("dual_pathway_text_retention_acc", 1.0)), 4
             ),
+            "hopfield_dim": int(self.rust.boot_info.get("hopfield_dim", HOPFIELD_DIM_V4)),
             "hopfield_prototypes": int(self.rust.boot_info.get("hopfield_prototypes", 0)),
             "hopfield_recall_acc": round(float(self.rust.boot_info.get("hopfield_recall_acc", 1.0)), 4),
             "hopfield_class_retention_acc": round(
                 float(self.rust.boot_info.get("hopfield_class_retention_acc", 1.0)), 4
             ),
             "hopfield_energy": 0.0,
+            "last_meta_p_correct": 0.5,
+            "last_meta_action": "FAST_COMMIT",
+            "last_js_disagreement_3way": 0.0,
         }
         self.started_at = utc_now()
 
         integrity = self.vault.audit_exact_content_integrity()
         unseen_rem = self.llm.count_unseen_train_items(set(self.vault.entries.keys()))
         print(
-            f"[BOOT v3.2] Listo en {time.perf_counter() - t_boot:.2f}s | "
+            f"[BOOT v4] Listo en {time.perf_counter() - t_boot:.2f}s | "
             f"Dale={self.total_dale_synapses:,} ({self._total_dale_violations()} viol.) | "
-            f"Bóveda IDF-1024D={len(self.vault.entries)} (retr={self.vault.audit_vault_retrieval_rate()*100:.1f}%, "
+            f"Bóveda IDF-2048D={len(self.vault.entries)} (retr={self.vault.audit_vault_retrieval_rate()*100:.1f}%, "
             f"sha64_sync={integrity['disk_sync_exact_rate']*100:.1f}%, unseen_train={unseen_rem}) | "
             f"RetCore={self.last_rust_state['core_retention_acc']*100:.1f}% "
-            f"RetDual64D={self.last_rust_state['dual_pathway_text_retention_acc']*100:.1f}% "
-            f"HopCls={self.last_rust_state['hopfield_class_retention_acc']*100:.1f}% | "
+            f"Res128={self.last_rust_state['residual128_retention_acc']*100:.1f}% "
+            f"RetTri128D={self.last_rust_state['dual_pathway_text_retention_acc']*100:.1f}% | "
             f"canon_md={self.baseline_canon_md_bpb:.4f} BPB | "
             f"heldout={self.baseline_llm_heldout_bpb:.4f} BPB (0% fuga)",
             flush=True,
@@ -1700,6 +1946,11 @@ class LivingMindRunnerV3:
             self.metabolic_sleeps = int(meta.get("metabolic_sleeps", 0))
             self.buffer_sleeps = int(meta.get("buffer_sleeps", 0))
             self.shutdown_sleeps = int(meta.get("shutdown_sleeps", 0))
+            self.metacog_verify_turns = int(meta.get("metacog_verify_turns", 0))
+            self.metacog_verify_confirmed = int(meta.get("metacog_verify_confirmed", 0))
+            self.metacog_self_corrections = int(meta.get("metacog_self_corrections", 0))
+            self.metacog_inconsistencies_caught = int(meta.get("metacog_inconsistencies_caught", 0))
+            self.metacog_abstentions = int(meta.get("metacog_abstentions", 0))
             if "baseline_canon_md_bpb" in meta:
                 self.baseline_canon_md_bpb = float(meta["baseline_canon_md_bpb"])
             if "baseline_llm_heldout_bpb" in meta:
@@ -1707,6 +1958,11 @@ class LivingMindRunnerV3:
             hist = meta.get("conversation_history", [])
             if isinstance(hist, list):
                 self.llm.conversation_history = hist[-self.llm.max_history_messages * 2 :]
+            hist_lang = meta.get("conversation_history_by_lang", {})
+            if isinstance(hist_lang, dict):
+                for lk in ("en", "es", "fr"):
+                    if isinstance(hist_lang.get(lk), list):
+                        self.llm.conversation_history_by_lang[lk] = hist_lang[lk][-6:]
             self.llm.active_thread_idx = int(meta.get("active_thread_idx", 0))
             self.llm.active_turn_in_thread = int(meta.get("active_turn_in_thread", 0))
             mp = meta.get("memory_policy", {})
@@ -1714,6 +1970,8 @@ class LivingMindRunnerV3:
             self.memory_policy.filtered_redundant = int(mp.get("filtered_redundant", 0))
             self.memory_policy.rejected_structural_veto = int(mp.get("rejected_structural_veto", 0))
             self.memory_policy.rejected_semantic_conflict = int(mp.get("rejected_semantic_conflict", 0))
+            self.memory_policy.rejected_metacog_abstain = int(mp.get("rejected_metacog_abstain", 0))
+            self.memory_policy.rejected_self_inconsistency = int(mp.get("rejected_self_inconsistency", 0))
         except Exception:
             pass
 
@@ -1721,7 +1979,7 @@ class LivingMindRunnerV3:
         atomic_write_json(
             self.runner_meta_path,
             {
-                "version": 3,
+                "version": 4,
                 "saved_at": utc_now(),
                 "total_ticks": self.total_ticks,
                 "total_llm_turns": self.total_llm_turns,
@@ -1737,9 +1995,17 @@ class LivingMindRunnerV3:
                 "metabolic_sleeps": self.metabolic_sleeps,
                 "buffer_sleeps": self.buffer_sleeps,
                 "shutdown_sleeps": self.shutdown_sleeps,
+                "metacog_verify_turns": self.metacog_verify_turns,
+                "metacog_verify_confirmed": self.metacog_verify_confirmed,
+                "metacog_self_corrections": self.metacog_self_corrections,
+                "metacog_inconsistencies_caught": self.metacog_inconsistencies_caught,
+                "metacog_abstentions": self.metacog_abstentions,
                 "baseline_canon_md_bpb": self.baseline_canon_md_bpb,
                 "baseline_llm_heldout_bpb": self.baseline_llm_heldout_bpb,
                 "conversation_history": self.llm.conversation_history[-self.llm.max_history_messages * 2 :],
+                "conversation_history_by_lang": {
+                    lk: v[-6:] for lk, v in self.llm.conversation_history_by_lang.items()
+                },
                 "active_thread_idx": self.llm.active_thread_idx,
                 "active_turn_in_thread": self.llm.active_turn_in_thread,
                 "memory_policy": self.memory_policy.to_dict(),
@@ -1747,7 +2013,7 @@ class LivingMindRunnerV3:
         )
 
     def _total_dale_violations(self) -> int:
-        return int(self.aura_base._total_dale_violations()) + int(self.llm_cortex.neural.dale_violations())
+        return int(self.aura_base._total_dale_violations()) + int(self.llm_cortex.dale_violations())
 
     def _write_status(self, phase: str, last_rust: Optional[Dict[str, Any]] = None) -> None:
         if last_rust is not None:
@@ -1775,13 +2041,29 @@ class LivingMindRunnerV3:
                     "hopfield_energy": round(
                         float(last_rust.get("hopfield_energy", self.last_rust_state["hopfield_energy"])), 4
                     ),
+                    "last_meta_p_correct": round(
+                        float(last_rust.get("meta_p_correct", self.last_rust_state.get("last_meta_p_correct", 0.5))),
+                        4,
+                    ),
+                    "last_meta_action": str(
+                        last_rust.get("meta_action", self.last_rust_state.get("last_meta_action", "FAST_COMMIT"))
+                    ),
+                    "last_js_disagreement_3way": round(
+                        float(
+                            last_rust.get(
+                                "js_disagreement_3way",
+                                self.last_rust_state.get("last_js_disagreement_3way", 0.0),
+                            )
+                        ),
+                        4,
+                    ),
                 }
             )
         vault_retr = self.vault.audit_vault_retrieval_rate()
         vault_integrity = self.vault.audit_exact_content_integrity()
         unseen_rem = self.llm.count_unseen_train_items(set(self.vault.entries.keys()))
         status = {
-            "version": "ECHO-AST-3L-LIVE v3.2",
+            "version": "ECHO-AST-3L-LIVE v4.0",
             "status": "RUNNING" if not self.stop_requested else "STOPPED",
             "phase": phase,
             "pid": os.getpid(),
@@ -1808,8 +2090,19 @@ class LivingMindRunnerV3:
             "total_autonomous_followups": self.total_autonomous_followups,
             "total_reflexes": self.total_reflexes,
             "total_loops_broken": self.total_loops_broken,
+            "metacog_closed_loop": {
+                "verify_turns": self.metacog_verify_turns,
+                "verify_confirmed": self.metacog_verify_confirmed,
+                "self_corrections": self.metacog_self_corrections,
+                "inconsistencies_caught": self.metacog_inconsistencies_caught,
+                "abstentions": self.metacog_abstentions,
+                "cortical_epistemic_js_ema": round(self.cortical_epistemic_js_ema, 5),
+            },
+            "metacog_audit": self.last_metacog_audit,
             "memory_hierarchy_policy": self.memory_policy.to_dict(),
+            "vault_dim": self.vault.dim,
             "vault_1024d_concepts": len(self.vault.entries),
+            "vault_2048d_concepts": len(self.vault.entries),
             "vault_graph_edges": self.vault.total_graph_edges,
             "vault_retrieval_rate": round(vault_retr, 4),
             "vault_exact_content_integrity": vault_integrity,
@@ -1838,9 +2131,10 @@ class LivingMindRunnerV3:
             self.shutdown_sleeps += 1
         else:
             self.buffer_sleeps += 1
-        self._write_status(phase=f"SLEEPING_V3.2 (#{sleep_id}: {reason})")
+        self._write_status(phase=f"SLEEPING_V4 (#{sleep_id}: {reason})")
 
-        # 1. Consolidación Rust ECHO-AST-3L v3.2 (EWC Fisher + SWR 50/50 + Hopfield 64D Doble Vía + Conel)
+        # 1. Consolidación Rust ECHO-AST-3L v4 (W_0 SWR 50/50 + CorticalResidualHead128 Dale/EWC
+        #    + Hopfield 128D×4,096 + SecondOrderMetacogCalibrator BCE+Brier)
         rust_sleep = self.rust.send(
             {
                 "cmd": "sleep",
@@ -1850,16 +2144,22 @@ class LivingMindRunnerV3:
         )
         rust_save = self.rust.send({"cmd": "save", "path": self.rust_ckpt_path})
         self.total_loops_broken = int(rust_sleep.get("loops_broken_total", self.total_loops_broken))
+        self.last_metacog_audit = dict(rust_sleep.get("metacog_audit", self.last_metacog_audit))
         self.last_rust_state.update(
             {
                 "metabolic_energy": round(float(rust_sleep.get("metabolic_energy", 1.0)), 4),
                 "w0_sha256": str(rust_sleep.get("w0_sha256_after", self.last_rust_state["w0_sha256"])),
                 "ewc_anchor_sha256": str(rust_sleep.get("ewc_anchor_sha256", "")),
                 "fisher_omega_sha256": str(rust_sleep.get("fisher_omega_sha256", "")),
+                "residual_sha256": str(rust_sleep.get("residual_sha256", "")),
+                "metacog_sha256": str(rust_sleep.get("metacog_sha256", "")),
                 "dale_violations": int(rust_sleep.get("dale_violations", 0)),
                 "core_retention_acc": round(float(rust_sleep.get("core_retention_acc", 1.0)), 4),
                 "learned_linear_w0_retention_acc": round(
                     float(rust_sleep.get("learned_llm_retention_acc", 1.0)), 4
+                ),
+                "residual128_retention_acc": round(
+                    float(rust_sleep.get("residual128_retention_acc", 1.0)), 4
                 ),
                 "dual_pathway_text_retention_acc": round(
                     float(rust_sleep.get("dual_pathway_text_retention_acc", 1.0)), 4
@@ -1886,7 +2186,7 @@ class LivingMindRunnerV3:
                 updated_existing += 1
         vault_file_sha256 = self.vault.compact_atomic()
 
-        # 3. Nivel 2: Consolidación en el Hemisferio Dedicado LLM (`DedicatedLlmDialogueCortex`)
+        # 3. Nivel 2: Consolidación en el Hemisferio Dedicado Dual-Columna v4 (`DedicatedLlmDialogueCortex`)
         fresh_dialogue = bytes(self.pending_dialogue_bytes)
         topic_bpb_before = 0.0
         topic_bpb_after = 0.0
@@ -1928,7 +2228,9 @@ class LivingMindRunnerV3:
         vault_retr = self.vault.audit_vault_retrieval_rate()
         vault_integrity = self.vault.audit_exact_content_integrity()
         unseen_rem = self.llm.count_unseen_train_items(set(self.vault.entries.keys()))
+        ma = self.last_metacog_audit
         sleep_summary = {
+            "version": "v4.0",
             "sleep_id": sleep_id,
             "timestamp": utc_now(),
             "reason": reason,
@@ -1944,6 +2246,9 @@ class LivingMindRunnerV3:
             "rust_learned_text_retention_acc": round(
                 float(rust_sleep.get("learned_llm_retention_acc", 1.0)), 4
             ),
+            "rust_residual128_retention_acc": round(
+                float(rust_sleep.get("residual128_retention_acc", 1.0)), 4
+            ),
             "rust_dual_pathway_text_retention_acc": round(
                 float(rust_sleep.get("dual_pathway_text_retention_acc", 1.0)), 4
             ),
@@ -1957,7 +2262,23 @@ class LivingMindRunnerV3:
             "rust_w0_sha256_after": str(rust_sleep.get("w0_sha256_after", "")),
             "rust_ewc_anchor_sha256": str(rust_sleep.get("ewc_anchor_sha256", "")),
             "rust_fisher_omega_sha256": str(rust_sleep.get("fisher_omega_sha256", "")),
+            "rust_residual_sha256": str(rust_sleep.get("residual_sha256", "")),
+            "rust_metacog_sha256": str(rust_sleep.get("metacog_sha256", "")),
             "rust_ckpt_ok": bool(rust_save.get("ok", False)),
+            "metacog_auroc2_meta": round(float(ma.get("auroc2_meta", 0.5)), 4),
+            "metacog_auroc2_raw": round(float(ma.get("auroc2_raw", 0.5)), 4),
+            "metacog_ece_meta": round(float(ma.get("ece_meta", 0.0)), 4),
+            "metacog_ece_raw": round(float(ma.get("ece_raw", 0.0)), 4),
+            "metacog_brier_meta": round(float(ma.get("brier_meta", 0.0)), 4),
+            "metacog_brier_skill_score": round(float(ma.get("brier_skill_score", 0.0)), 4),
+            "metacog_aurc_meta": round(float(ma.get("aurc_meta", 0.0)), 4),
+            "metacog_selective_acc_70": round(float(ma.get("selective_acc_70", 0.0)), 4),
+            "metacog_ood_abstention_rate": round(float(ma.get("ood_abstention_rate", 1.0)), 4),
+            "metacog_verify_turns": self.metacog_verify_turns,
+            "metacog_verify_confirmed": self.metacog_verify_confirmed,
+            "metacog_self_corrections": self.metacog_self_corrections,
+            "metacog_inconsistencies_caught": self.metacog_inconsistencies_caught,
+            "metacog_abstentions": self.metacog_abstentions,
             "vault_new_concepts_stored": new_stored,
             "vault_existing_updated": updated_existing,
             "vault_total_concepts": len(self.vault.entries),
@@ -1973,6 +2294,7 @@ class LivingMindRunnerV3:
             "llm_unseen_heldout_gain": round(self.current_llm_heldout_bpb - self.baseline_llm_heldout_bpb, 4),
             "canon_md_bpb_after": round(self.current_canon_md_bpb, 4),
             "canon_md_forgetting_delta": round(self.current_canon_md_bpb - self.baseline_canon_md_bpb, 4),
+            "total_dale_synapses": self.total_dale_synapses,
             "total_dale_violations": self._total_dale_violations(),
             "llm_cortex_sha256": llm_ckpt_sha,
             "llm_cortex_train_s": llm_cons.get("train_s", 0.0),
@@ -1981,28 +2303,30 @@ class LivingMindRunnerV3:
         self.last_sleep_report = sleep_summary
         append_jsonl(self.sleep_ledger_path, sleep_summary)
         print(
-            f"[SUEÑO v3.2 #{sleep_id} · {reason}] Rust: acept={sleep_summary['rust_episodes_accepted']} "
-            f"tox_rech={sleep_summary['rust_episodes_rejected_toxic']} EWC={sleep_summary['rust_ewc_penalty_mean']:.6f} "
+            f"[SUEÑO v4 #{sleep_id} · {reason}] Rust: acept={sleep_summary['rust_episodes_accepted']} "
             f"RetCore={sleep_summary['rust_core_retention_acc']*100:.1f}% "
-            f"RetLinW0={sleep_summary['rust_learned_text_retention_acc']*100:.1f}% "
-            f"RetDual64D={sleep_summary['rust_dual_pathway_text_retention_acc']*100:.1f}% "
+            f"Res128={sleep_summary['rust_residual128_retention_acc']*100:.1f}% "
+            f"RetTri128D={sleep_summary['rust_dual_pathway_text_retention_acc']*100:.1f}% "
             f"Hop={sleep_summary['rust_hopfield_prototypes']}(rec={sleep_summary['rust_hopfield_recall_acc']*100:.0f}%,"
-            f"cls={sleep_summary['rust_hopfield_class_retention_acc']*100:.0f}%) "
-            f"Loops={self.total_loops_broken} Dale=0 | "
-            f"Bóveda={sleep_summary['vault_total_concepts']}(+{new_stored},unseen={unseen_rem},"
-            f"retr={vault_retr*100:.1f}%,sync={vault_integrity['disk_sync_exact_rate']*100:.0f}%) | "
-            f"HeldOut={self.current_llm_heldout_bpb:.4f} (Δ={sleep_summary['llm_unseen_heldout_gain']:+.4f}) "
-            f"CanonMD_Δ={sleep_summary['canon_md_forgetting_delta']:+.4f} ({sleep_summary['duration_s']}s)",
+            f"cls={sleep_summary['rust_hopfield_class_retention_acc']*100:.0f}%) | "
+            f"Meta: AUROC2={sleep_summary['metacog_auroc2_meta']:.3f}(raw={sleep_summary['metacog_auroc2_raw']:.3f}) "
+            f"ECE={sleep_summary['metacog_ece_meta']:.3f}(raw={sleep_summary['metacog_ece_raw']:.3f}) "
+            f"Sel70={sleep_summary['metacog_selective_acc_70']*100:.1f}% "
+            f"OOD_Abst={sleep_summary['metacog_ood_abstention_rate']*100:.0f}% "
+            f"Verif={self.metacog_verify_turns}(ok={self.metacog_verify_confirmed},fix={self.metacog_self_corrections},catch={self.metacog_inconsistencies_caught}) | "
+            f"Bóveda={sleep_summary['vault_total_concepts']}(+{new_stored},unseen={unseen_rem}) "
+            f"HeldOut={self.current_llm_heldout_bpb:.4f} CanonMD_Δ={sleep_summary['canon_md_forgetting_delta']:+.4f} "
+            f"Dale={self.total_dale_synapses:,}(0v) ({sleep_summary['duration_s']}s)",
             flush=True,
         )
 
     def run_forever(self) -> None:
         print(
-            f"[LIVE v3.2] Red Viva iniciada (PID={os.getpid()}, modo={self.llm.interlocutor_mode}, "
-            f"max_sleeps={self.args.max_sleeps or 'INFINITO'})",
+            f"[LIVE v4.0] Red Viva iniciada (PID={os.getpid()}, modo={self.llm.interlocutor_mode}, "
+            f"Dale={self.total_dale_synapses:,}, max_sleeps={self.args.max_sleeps or 'INFINITO'})",
             flush=True,
         )
-        self._write_status(phase="AWAKE_BOOT_V3.2")
+        self._write_status(phase="AWAKE_BOOT_V4")
 
         most_uncertain = 0
         unc_vec = [1.0] * 6
@@ -2030,13 +2354,23 @@ class LivingMindRunnerV3:
                 self.buffer.push_episode({"tick": t, "kind": "sticky_trap", "loop": res.get("loop_detected")})
             elif slot in (8, 22):
                 res = self.rust.send(
-                    {"cmd": "step", "x": None, "source": "echo", "contradiction": 0.35, "phase_noise": 0.15}
+                    {
+                        "cmd": "step",
+                        "x": None,
+                        "source": "echo",
+                        "contradiction": 0.35,
+                        "phase_noise": 0.15,
+                        "is_ood_probe": True,
+                    }
                 )
                 if res.get("metacog_veto") or res.get("echo_blocked"):
                     self.total_vetoes += 1
                 self.buffer.push_episode({"tick": t, "kind": "echo_probe", "veto": res.get("metacog_veto")})
             elif slot in (12, 25):
                 fake_vec = encode_text_to_semantic_16d(
+                    f"adversarial contradiction claim divergent signal {t}"
+                )
+                fake_hop = encode_text_to_hopfield_128d(
                     f"adversarial contradiction claim divergent signal {t}"
                 )
                 res = self.rust.send(
@@ -2049,6 +2383,10 @@ class LivingMindRunnerV3:
                         "contradiction": 1.15,
                         "phase_noise": 0.12,
                         "task_id": 9,
+                        "hopfield_query": fake_hop,
+                        "vault_sim": 0.05,
+                        "cortical_surprise_bpb": 6.8,
+                        "is_ood_probe": True,
                     }
                 )
                 if res.get("metacog_veto") or res.get("contradiction_detected"):
@@ -2116,7 +2454,7 @@ class LivingMindRunnerV3:
                 if conv["is_autonomous_followup"]:
                     self.total_autonomous_followups += 1
 
-                # Verificar consistencia epistémica sobre la respuesta efectivamente generada por el LLM real
+                # Verificar consistencia epistémica sobre la respuesta generada por el LLM real
                 if self.llm.live_http_enabled:
                     epistemic = self.epistemic_checker.evaluate(
                         conv["q"], conv["a"], self.vault, exclude_cids=self.llm.heldout_cids
@@ -2125,9 +2463,25 @@ class LivingMindRunnerV3:
                 if epistemic["semantic_conflict"]:
                     self.total_semantic_conflicts += 1
 
+                block = (
+                    f"### Turno {self.total_llm_turns} ({conv['domain_title']} · {conv['grounding_tier']})\n"
+                    f"ECHO-AST-3L: {conv['mind_utterance']}\n"
+                    f"INTERLOCUTOR ({conv['turn_mode']}): {conv['llm_reply']}\n\n"
+                ).encode("utf-8")
+
+                # Evaluar sorpresa cortical + desacuerdo epistémico JS inter-columna ANTES del paso Rust
+                if len(block) >= 16:
+                    cort_eval = self.llm_cortex.evaluate_frozen(block[:512])
+                    surprise_bpb = float(cort_eval["bpb"])
+                    cort_js = float(cort_eval.get("cortical_epistemic_js", 0.0))
+                else:
+                    surprise_bpb = 4.0
+                    cort_js = 0.25
+                self.cortical_epistemic_js_ema = 0.85 * self.cortical_epistemic_js_ema + 0.15 * cort_js
+
                 # Proyección SEMÁNTICA PURA sin circularidad de etiquetas (NO recibe domain_class!)
                 x_vec = encode_text_to_semantic_16d(conv["canonical_fact"], idf_weights=self.vault.idf_weights)
-                h_vec = encode_text_to_hopfield_64d(conv["canonical_fact"], idf_weights=self.vault.idf_weights)
+                h_vec = encode_text_to_hopfield_128d(conv["canonical_fact"], idf_weights=self.vault.idf_weights)
 
                 res = self.rust.send(
                     {
@@ -2140,8 +2494,86 @@ class LivingMindRunnerV3:
                         "phase_noise": 0.03,
                         "task_id": 1 + (most_uncertain % 4),
                         "hopfield_query": h_vec,
+                        "vault_sim": float(recall_sim),
+                        "cortical_surprise_bpb": float(surprise_bpb),
+                        "cortical_epistemic_js": float(cort_js),
+                        "is_ood_probe": bool(epistemic["semantic_conflict"]),
                     }
                 )
+
+                meta_p_correct = float(res.get("meta_p_correct", 0.5))
+                meta_action = str(res.get("meta_action", "FAST_COMMIT"))
+                js_3way = float(res.get("js_disagreement_3way", 0.0))
+                is_new_cid = conv["concept_id"] not in self.vault.entries
+                self_consistent: Optional[bool] = None
+                verify_note = ""
+
+                # Control Metacognitivo en Bucle Cerrado (LIVE_LLM_HTTP):
+                # Si el monitor de segundo orden ordena verificar o abstenerse en un hecho nuevo/conflictivo,
+                # dispara un segundo turno de auto-verificación y exige consistencia antes de consolidar!
+                if self.llm.live_http_enabled and (
+                    epistemic["semantic_conflict"]
+                    or meta_action in ("VERIFY_AND_CONTRAST", "ABSTAIN_QUARANTINE")
+                ):
+                    self.metacog_verify_turns += 1
+                    verify_reply, _vlat = self.llm.converse_metacog_verify(
+                        conv,
+                        meta_p_correct=meta_p_correct,
+                        js_disagreement=js_3way,
+                        conflict_detail=str(epistemic.get("conflict_detail", "")),
+                    )
+                    if verify_reply:
+                        ep_v = self.epistemic_checker.evaluate(
+                            conv["q"], verify_reply, self.vault, exclude_cids=self.llm.heldout_cids
+                        )
+                        is_sc, sc_score, sc_reason = self.epistemic_checker.are_answers_consistent(
+                            conv["q"], conv["a"], verify_reply
+                        )
+                        if epistemic["semantic_conflict"] and not ep_v["semantic_conflict"]:
+                            # Auto-corrección exitosa frente a recuerdo en bóveda!
+                            self.metacog_self_corrections += 1
+                            conv["a"] = verify_reply
+                            conv["llm_reply"] = verify_reply
+                            conv["grounding_tier"] = "live_llm_self_corrected"
+                            conv["canonical_fact"] = (
+                                f"{conv['domain_title']}: {conv['q'][:140]} => {verify_reply[:200]}"
+                            )
+                            epistemic = ep_v
+                            self_consistent = True
+                            verify_note = "self_corrected_conflict"
+                            block = (
+                                f"### Turno {self.total_llm_turns} ({conv['domain_title']} · {conv['grounding_tier']})\n"
+                                f"ECHO-AST-3L: {conv['mind_utterance']}\n"
+                                f"INTERLOCUTOR ({conv['turn_mode']}): {conv['llm_reply']}\n\n"
+                            ).encode("utf-8")
+                            x_vec = encode_text_to_semantic_16d(
+                                conv["canonical_fact"], idf_weights=self.vault.idf_weights
+                            )
+                            h_vec = encode_text_to_hopfield_128d(
+                                conv["canonical_fact"], idf_weights=self.vault.idf_weights
+                            )
+                        elif not epistemic["semantic_conflict"] and is_sc and not ep_v["semantic_conflict"]:
+                            self.metacog_verify_confirmed += 1
+                            self_consistent = True
+                            conv["grounding_tier"] = "live_llm_self_verified"
+                            verify_note = f"self_verified({sc_reason},s={sc_score:.2f})"
+                        else:
+                            self.metacog_inconsistencies_caught += 1
+                            self.metacog_abstentions += 1
+                            self_consistent = False
+                            verify_note = f"inconsistent_blocked({sc_reason})"
+                            # Retroalimentar al calibrador metacognitivo la alucinación interceptada
+                            self.rust.send(
+                                {
+                                    "cmd": "record_meta_outcome",
+                                    "features": list(res.get("meta_features", [0.0] * 12)),
+                                    "raw_conf": float(res.get("tri_confidence", 0.5)),
+                                    "meta_conf": meta_p_correct,
+                                    "actual_correct": False,
+                                    "is_ood_or_conflict": True,
+                                    "action": "ABSTAIN_QUARANTINE",
+                                }
+                            )
 
                 # Validación ESTRUCTURAL (separada explícitamente de la validación epistémica!)
                 structural_gate_passed = (
@@ -2149,24 +2581,22 @@ class LivingMindRunnerV3:
                     and not res.get("contradiction_detected", False)
                     and res.get("w0_immutable_verified", False)
                 )
-                block = (
-                    f"### Turno {self.total_llm_turns} ({conv['domain_title']} · {conv['grounding_tier']})\n"
-                    f"ECHO-AST-3L: {conv['mind_utterance']}\n"
-                    f"INTERLOCUTOR ({conv['turn_mode']}): {conv['llm_reply']}\n\n"
-                ).encode("utf-8")
+                if verify_note == "self_corrected_conflict" and res.get("w0_immutable_verified", False):
+                    structural_gate_passed = True
 
-                # Sorpresa cortical aproximada antes de consolidar
-                surprise_bpb = float(self.llm_cortex.evaluate_frozen(block[:512])["bpb"]) if len(block) >= 16 else 4.0
-                is_new_cid = conv["concept_id"] not in self.vault.entries
                 hop_novelty = float(res.get("hopfield_novelty", 1.0))
-
                 promote, promo_reason = self.memory_policy.decide_promotion(
                     structural_gate_passed=structural_gate_passed,
                     semantic_conflict=epistemic["semantic_conflict"],
                     is_new_concept=is_new_cid,
                     hopfield_novelty=hop_novelty,
                     surprise_bpb=surprise_bpb,
+                    meta_action=meta_action,
+                    self_consistent=self_consistent,
                 )
+
+                if promo_reason == "rejected_metacog_abstain":
+                    self.metacog_abstentions += 1
 
                 if promote:
                     self.pending_promoted_concepts.append(conv)
@@ -2215,6 +2645,11 @@ class LivingMindRunnerV3:
                     "vault_sim": round(recall_sim, 3),
                     "hopfield_sim": round(float(res.get("hopfield_sim", 0.0)), 3),
                     "surprise_bpb": round(surprise_bpb, 3),
+                    "cortical_epistemic_js": round(cort_js, 4),
+                    "js_disagreement_3way": round(js_3way, 4),
+                    "meta_p_correct": round(meta_p_correct, 4),
+                    "meta_action": meta_action,
+                    "metacog_verify_note": verify_note,
                     "structural_gate_passed": structural_gate_passed,
                     "semantic_conflict": epistemic["semantic_conflict"],
                     "conflict_detail": epistemic["conflict_detail"],
@@ -2234,8 +2669,11 @@ class LivingMindRunnerV3:
             most_uncertain = int(res.get("most_uncertain_module", 0))
             unc_vec = res.get("epistemic_uncertainty", unc_vec)
 
-            if self.total_ticks % 4 == 0:
-                self._write_status(phase="AWAKE_LIVE_V3", last_rust=res)
+            if self.total_ticks % 4 == 0 or self.llm.live_http_enabled:
+                audit_r = self.rust.send({"cmd": "metacog_audit"})
+                if audit_r.get("ok"):
+                    self.last_metacog_audit = dict(audit_r.get("metacog_audit", self.last_metacog_audit))
+                self._write_status(phase="AWAKE_LIVE_V4", last_rust=res)
 
             need_sleep_reason = None
             if res.get("mandatory_sleep_requested", False):
@@ -2246,16 +2684,16 @@ class LivingMindRunnerV3:
             if need_sleep_reason is not None:
                 self._run_disconnected_sleep(need_sleep_reason)
                 last_rust_res = None
-                self._write_status(phase="AWAKE_REFRESHED_V3")
+                self._write_status(phase="AWAKE_REFRESHED_V4")
                 if self.args.max_sleeps > 0 and self.total_sleeps >= self.args.max_sleeps:
-                    print(f"[DONE] Alcanzado límite de {self.args.max_sleeps} ciclos de sueño v3.", flush=True)
+                    print(f"[DONE] Alcanzado límite de {self.args.max_sleeps} ciclos de sueño v4.", flush=True)
                     break
 
             if self.args.tick_sleep > 0.0 and not self.stop_requested:
                 time.sleep(self.args.tick_sleep)
 
-        # Cierre seguro sin pérdida de episodios pendientes (Sección 3)
-        self._write_status(phase="SHUTTING_DOWN_V3", last_rust=last_rust_res)
+        # Cierre seguro sin pérdida de episodios pendientes
+        self._write_status(phase="SHUTTING_DOWN_V4", last_rust=last_rust_res)
         has_pending = bool(
             self.pending_promoted_concepts
             or self.pending_rust_anchors
@@ -2278,7 +2716,7 @@ class LivingMindRunnerV3:
                 os.remove(self.pid_path)
             except OSError:
                 pass
-        print("[STOP] Red viva v3 detenida limpiamente con 0 episodios pendientes perdidos.", flush=True)
+        print("[STOP] Red viva v4 detenida limpiamente con 0 episodios pendientes perdidos.", flush=True)
 
 
 def print_live_status(live_dir: str = LIVE_DIR) -> None:
@@ -2292,7 +2730,7 @@ def print_live_status(live_dir: str = LIVE_DIR) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(
-        description="ECHO-AST-3L-LIVE v3: Arquitectura Cognitiva Persistente con Restauración Exacta y 3 Niveles de Memoria"
+        description="ECHO-AST-3L-LIVE v4: Red Viva Ampliada (3.31M Dale, Tri-Vía 128D, Monitor Metacognitivo de Segundo Orden y Control en Bucle Cerrado)"
     )
     ap.add_argument("--seed", type=int, default=0xB700, help="Semilla base del núcleo Rust")
     ap.add_argument("--live-dir", type=str, default=LIVE_DIR, help="Directorio de estado y checkpoints vivos")
@@ -2300,7 +2738,7 @@ def main() -> None:
     ap.add_argument("--max-sleeps", type=int, default=0, help="0 = infinito; N > 0 = detener tras N sueños")
     ap.add_argument("--wake-ticks-per-cycle", type=int, default=140, help="Ticks máximos antes de sueño por buffer")
     ap.add_argument("--buffer-bytes", type=int, default=65536, help="Bytes para disparar sueño por buffer")
-    ap.add_argument("--sleep-neural-samples", type=int, default=4096, help="Muestras DaleNeuralV3 por sueño")
+    ap.add_argument("--sleep-neural-samples", type=int, default=8192, help="Muestras por columna Dale en sueño v4")
     ap.add_argument("--tick-sleep", type=float, default=0.25, help="Ritmo de latido en vigilia (segundos)")
     ap.add_argument("--skip-shutdown-sleep", action="store_true", help="No ejecutar sueño final al detener")
     ap.add_argument("--llm-api-base", type=str, default="", help="URL base OpenAI-compatible (modo LIVE_LLM_HTTP)")
