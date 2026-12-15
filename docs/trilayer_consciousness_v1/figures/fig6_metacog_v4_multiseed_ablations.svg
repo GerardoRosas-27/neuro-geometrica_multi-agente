@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="440" viewBox="0 0 1140 440">
+<rect width="100%" height="100%" fill="#0f172a"/>
+<text x="570" y="34" fill="#f8fafc" font-family="sans-serif" font-size="17" font-weight="bold" text-anchor="middle">ECHO-AST-3L-LIVE v4 · Resultados Fiables de Metacognición (N=8 semillas, media ± IC 95%)</text>
+<rect x="80" y="75" width="980" height="290" fill="#1e293b" stroke="#334155"/>
+<line x1="80" y1="365.0" x2="1060" y2="365.0" stroke="#334155" stroke-width="0.8"/>
+<text x="70" y="369.0" fill="#94a3b8" font-family="sans-serif" font-size="11" text-anchor="end">0%</text>
+<line x1="80" y1="292.5" x2="1060" y2="292.5" stroke="#334155" stroke-width="0.8"/>
+<text x="70" y="296.5" fill="#94a3b8" font-family="sans-serif" font-size="11" text-anchor="end">25%</text>
+<line x1="80" y1="220.0" x2="1060" y2="220.0" stroke="#334155" stroke-width="0.8"/>
+<text x="70" y="224.0" fill="#94a3b8" font-family="sans-serif" font-size="11" text-anchor="end">50%</text>
+<line x1="80" y1="147.5" x2="1060" y2="147.5" stroke="#334155" stroke-width="0.8"/>
+<text x="70" y="151.5" fill="#94a3b8" font-family="sans-serif" font-size="11" text-anchor="end">75%</text>
+<line x1="80" y1="75.0" x2="1060" y2="75.0" stroke="#334155" stroke-width="0.8"/>
+<text x="70" y="79.0" fill="#94a3b8" font-family="sans-serif" font-size="11" text-anchor="end">100%</text>
+<rect x="109.7" y="104.4" width="48" height="260.6" fill="#f59e0b" rx="3"/>
+<line x1="133.7" y1="108.3" x2="133.7" y2="100.8" stroke="#f8fafc" stroke-width="1.8"/>
+<text x="133.7" y="95.8" fill="#f8fafc" font-family="sans-serif" font-size="10.5" font-weight="bold" text-anchor="middle">89.9%</text>
+<rect x="165.7" y="89.0" width="48" height="276.0" fill="#38bdf8" rx="3"/>
+<line x1="189.7" y1="91.0" x2="189.7" y2="86.8" stroke="#f8fafc" stroke-width="1.8"/>
+<text x="189.7" y="89.0" fill="#f8fafc" font-family="sans-serif" font-size="10.5" font-weight="bold" text-anchor="middle">95.2%</text>
+<text x="161.7" y="387" fill="#e2e8f0" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle">AUROC2 ↑</text>
+<rect x="273.0" y="150.8" width="48" height="214.2" fill="#f59e0b" rx="3"/>
+<line x1="297.0" y1="154.1" x2="297.0" y2="146.5" stroke="#f8fafc" stroke-width="1.8"/>
+<text x="297.0" y="141.5" fill="#f8fafc" font-family="sans-serif" font-size="10.5" font-weight="bold" text-anchor="middle">73.9%</text>
+<rect x="329.0" y="102.1" width="48" height="262.9" fill="#38bdf8" rx="3"/>
+<line x1="353.0" y1="105.8" x2="353.0" y2="98.5" stroke="#f8fafc" stroke-width="1.8"/>
+<text x="353.0" y="93.5" fill="#f8fafc" font-family="sans-serif" font-size="10.5" font-weight="bold" text-anchor="middle">90.7%</text>
+<text x="325.0" y="387" fill="#e2e8f0" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle">1 - ECE ↑</text>
+<rect x="436.3" y="179.5" width="48" height="185.5" fill="#f59e0b" rx="3"/>
+<line x1="460.3" y1="185.1" x2="460.3" y2="174.0" stroke="#f8fafc" stroke-width="1.8"/>
+<text x="460.3" y="169.0" fill="#f8fafc" font-family="sans-serif" font-size="10.5" font-weight="bold" text-anchor="middle">63.9%</text>
+<rect x="492.3" y="170.8" width="48" height="194.2" fill="#38bdf8" rx="3"/>
+<line x1="516.3" y1="177.0" x2="516.3" y2="164.3" stroke="#f8fafc" stroke-width="1.8"/>
+<text x="516.3" y="159.3" fill="#f8fafc" font-family="sans-serif" font-size="10.5" font-weight="bold" text-anchor="middle">67.0%</text>
+<text x="488.3" y="387" fill="#e2e8f0" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle">SelAcc@70% ↑</text>
+<rect x="599.7" y="235.7" width="48" height="129.3" fill="#f59e0b" rx="3"/>
+<line x1="623.7" y1="256.9" x2="623.7" y2="214.6" stroke="#f8fafc" stroke-width="1.8"/>
+<text x="623.7" y="209.6" fill="#f8fafc" font-family="sans-serif" font-size="10.5" font-weight="bold" text-anchor="middle">44.6%</text>
+<rect x="655.7" y="181.9" width="48" height="183.1" fill="#38bdf8" rx="3"/>
+<line x1="679.7" y1="194.6" x2="679.7" y2="166.8" stroke="#f8fafc" stroke-width="1.8"/>
+<text x="679.7" y="161.8" fill="#f8fafc" font-family="sans-serif" font-size="10.5" font-weight="bold" text-anchor="middle">63.1%</text>
+<text x="651.7" y="387" fill="#e2e8f0" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle">HeldOut 4-Cls ↑</text>
+<rect x="763.0" y="365.0" width="48" height="0.0" fill="#f59e0b" rx="3"/>
+<line x1="787.0" y1="365.0" x2="787.0" y2="365.0" stroke="#f8fafc" stroke-width="1.8"/>
+<text x="787.0" y="360.0" fill="#f8fafc" font-family="sans-serif" font-size="10.5" font-weight="bold" text-anchor="middle">0.0%</text>
+<rect x="819.0" y="78.6" width="48" height="286.4" fill="#38bdf8" rx="3"/>
+<line x1="843.0" y1="83.5" x2="843.0" y2="75.0" stroke="#f8fafc" stroke-width="1.8"/>
+<text x="843.0" y="89.0" fill="#f8fafc" font-family="sans-serif" font-size="10.5" font-weight="bold" text-anchor="middle">98.8%</text>
+<text x="815.0" y="387" fill="#e2e8f0" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle">OOD Abst ↑</text>
+<rect x="926.3" y="220.0" width="48" height="145.0" fill="#f59e0b" rx="3"/>
+<line x1="950.3" y1="220.0" x2="950.3" y2="220.0" stroke="#f8fafc" stroke-width="1.8"/>
+<text x="950.3" y="215.0" fill="#f8fafc" font-family="sans-serif" font-size="10.5" font-weight="bold" text-anchor="middle">50.0%</text>
+<rect x="982.3" y="75.0" width="48" height="290.0" fill="#38bdf8" rx="3"/>
+<line x1="1006.3" y1="75.0" x2="1006.3" y2="75.0" stroke="#f8fafc" stroke-width="1.8"/>
+<text x="1006.3" y="89.0" fill="#f8fafc" font-family="sans-serif" font-size="10.5" font-weight="bold" text-anchor="middle">100.0%</text>
+<text x="978.3" y="387" fill="#e2e8f0" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle">Anti-Poison ↑</text>
+<rect x="340" y="402" width="16" height="12" fill="#f59e0b" rx="2"/>
+<text x="362" y="413" fill="#fcd34d" font-family="sans-serif" font-size="12">Línea base (Raw 1º-orden / W₀ lineal / Política ciega)</text>
+<rect x="705" y="402" width="16" height="12" fill="#38bdf8" rx="2"/>
+<text x="727" y="413" fill="#e2e8f0" font-family="sans-serif" font-size="12">ECHO-AST-3L-LIVE v4 (Calibrado + Res128 + Bucle Cerrado)</text>
+</svg>

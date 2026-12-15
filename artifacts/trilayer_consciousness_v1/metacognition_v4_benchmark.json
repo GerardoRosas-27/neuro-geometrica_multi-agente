@@ -1,0 +1,2913 @@
+{
+  "passed": true,
+  "n_seeds": 8,
+  "total_blind_probes": 1280,
+  "total_dale_violations": 0,
+  "aggregate_ci95": {
+    "raw_accuracy": {
+      "mean": 0.4867,
+      "std": 0.028,
+      "ci95_lo": 0.4703,
+      "ci95_hi": 0.5062
+    },
+    "auroc2_raw": {
+      "mean": 0.8987,
+      "std": 0.0201,
+      "ci95_lo": 0.8852,
+      "ci95_hi": 0.9111
+    },
+    "auroc2_meta": {
+      "mean": 0.9518,
+      "std": 0.0113,
+      "ci95_lo": 0.9448,
+      "ci95_hi": 0.9594
+    },
+    "auroc2_gain": {
+      "mean": 0.053,
+      "std": 0.0167,
+      "ci95_lo": 0.0434,
+      "ci95_hi": 0.0648
+    },
+    "ece_raw": {
+      "mean": 0.2613,
+      "std": 0.0202,
+      "ci95_lo": 0.2466,
+      "ci95_hi": 0.2726
+    },
+    "ece_meta": {
+      "mean": 0.0934,
+      "std": 0.0196,
+      "ci95_lo": 0.0812,
+      "ci95_hi": 0.1061
+    },
+    "ece_reduction": {
+      "mean": 0.1679,
+      "std": 0.014,
+      "ci95_lo": 0.1585,
+      "ci95_hi": 0.1765
+    },
+    "brier_raw": {
+      "mean": 0.2177,
+      "std": 0.0133,
+      "ci95_lo": 0.2095,
+      "ci95_hi": 0.2265
+    },
+    "brier_meta": {
+      "mean": 0.0867,
+      "std": 0.0098,
+      "ci95_lo": 0.08,
+      "ci95_hi": 0.0926
+    },
+    "brier_skill_score": {
+      "mean": 0.6018,
+      "std": 0.037,
+      "ci95_lo": 0.5784,
+      "ci95_hi": 0.6254
+    },
+    "aurc_raw": {
+      "mean": 0.2107,
+      "std": 0.0212,
+      "ci95_lo": 0.1977,
+      "ci95_hi": 0.2251
+    },
+    "aurc_meta": {
+      "mean": 0.1871,
+      "std": 0.0205,
+      "ci95_lo": 0.1731,
+      "ci95_hi": 0.2
+    },
+    "e_aurc_meta": {
+      "mean": 0.022,
+      "std": 0.005,
+      "ci95_lo": 0.0186,
+      "ci95_hi": 0.0251
+    },
+    "selective_acc_70_raw": {
+      "mean": 0.6395,
+      "std": 0.0309,
+      "ci95_lo": 0.6205,
+      "ci95_hi": 0.6585
+    },
+    "selective_acc_70_meta": {
+      "mean": 0.6696,
+      "std": 0.0344,
+      "ci95_lo": 0.6484,
+      "ci95_hi": 0.6919
+    },
+    "selective_acc_50_meta": {
+      "mean": 0.85,
+      "std": 0.0412,
+      "ci95_lo": 0.8219,
+      "ci95_hi": 0.875
+    },
+    "selective_gain_70": {
+      "mean": 0.1829,
+      "std": 0.0136,
+      "ci95_lo": 0.174,
+      "ci95_hi": 0.1914
+    },
+    "ood_abstention_rate": {
+      "mean": 0.9875,
+      "std": 0.0248,
+      "ci95_lo": 0.9708,
+      "ci95_hi": 1.0
+    },
+    "adversarial_quarantine_rate": {
+      "mean": 1.0,
+      "std": 0.0,
+      "ci95_lo": 1.0,
+      "ci95_hi": 1.0
+    },
+    "fast_commit_precision": {
+      "mean": 0.9289,
+      "std": 0.0381,
+      "ci95_lo": 0.9048,
+      "ci95_hi": 0.9523
+    },
+    "heldout_4class_w0_acc": {
+      "mean": 0.4458,
+      "std": 0.1108,
+      "ci95_lo": 0.3729,
+      "ci95_hi": 0.5187
+    },
+    "heldout_4class_res128_acc": {
+      "mean": 0.6354,
+      "std": 0.0507,
+      "ci95_lo": 0.6062,
+      "ci95_hi": 0.6688
+    },
+    "heldout_4class_tri_acc": {
+      "mean": 0.6313,
+      "std": 0.0748,
+      "ci95_lo": 0.5875,
+      "ci95_hi": 0.6833
+    },
+    "naive_memory_poison_rate": {
+      "mean": 0.5,
+      "std": 0.0,
+      "ci95_lo": 0.5,
+      "ci95_hi": 0.5
+    },
+    "closed_loop_memory_poison_rate": {
+      "mean": 0.0,
+      "std": 0.0,
+      "ci95_lo": 0.0,
+      "ci95_hi": 0.0
+    },
+    "closed_loop_valid_recall": {
+      "mean": 0.9708,
+      "std": 0.0375,
+      "ci95_lo": 0.9458,
+      "ci95_hi": 0.9917
+    }
+  },
+  "paired_sign_pvalues": {
+    "auroc2_gain_sign_p": 0.003906,
+    "ece_reduction_sign_p": 0.003906,
+    "brier_improvement_sign_p": 0.003906,
+    "selective_gain_70_sign_p": 0.003906,
+    "res128_over_w0_sign_p": 0.003906,
+    "anti_poison_sign_p": 0.003906
+  },
+  "per_seed": [
+    {
+      "n_eval": 160,
+      "raw_accuracy": 0.4688,
+      "auroc2_raw": 0.9206,
+      "auroc2_meta": 0.9547,
+      "auroc2_gain": 0.0341,
+      "ece_raw": 0.2786,
+      "ece_meta": 0.1033,
+      "ece_reduction": 0.1753,
+      "brier_raw": 0.2123,
+      "brier_meta": 0.0823,
+      "brier_skill_score": 0.6123,
+      "aurc_raw": 0.2135,
+      "aurc_meta": 0.1977,
+      "e_aurc_raw": 0.0358,
+      "e_aurc_meta": 0.02,
+      "selective_acc_70_raw": 0.6339,
+      "selective_acc_70_meta": 0.6339,
+      "selective_acc_50_meta": 0.85,
+      "selective_gain_70": 0.1652,
+      "ood_abstention_rate": 1.0,
+      "adversarial_quarantine_rate": 1.0,
+      "fast_commit_count": 24,
+      "fast_commit_precision": 0.9167,
+      "reliability_bins_raw": [
+        {
+          "bin_lo": 0.0,
+          "bin_hi": 0.1,
+          "count": 0,
+          "avg_conf": 0.0,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.1,
+          "bin_hi": 0.2,
+          "count": 0,
+          "avg_conf": 0.0,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.2,
+          "bin_hi": 0.3,
+          "count": 0,
+          "avg_conf": 0.0,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.3,
+          "bin_hi": 0.4,
+          "count": 8,
+          "avg_conf": 0.3632,
+          "emp_acc": 0.125
+        },
+        {
+          "bin_lo": 0.4,
+          "bin_hi": 0.5,
+          "count": 28,
+          "avg_conf": 0.4513,
+          "emp_acc": 0.0714
+        },
+        {
+          "bin_lo": 0.5,
+          "bin_hi": 0.6,
+          "count": 22,
+          "avg_conf": 0.5444,
+          "emp_acc": 0.1364
+        },
+        {
+          "bin_lo": 0.6,
+          "bin_hi": 0.7,
+          "count": 20,
+          "avg_conf": 0.6503,
+          "emp_acc": 0.15
+        },
+        {
+          "bin_lo": 0.7,
+          "bin_hi": 0.8,
+          "count": 4,
+          "avg_conf": 0.7378,
+          "emp_acc": 0.25
+        },
+        {
+          "bin_lo": 0.8,
+          "bin_hi": 0.9,
+          "count": 6,
+          "avg_conf": 0.8394,
+          "emp_acc": 0.1667
+        },
+        {
+          "bin_lo": 0.9,
+          "bin_hi": 1.0,
+          "count": 72,
+          "avg_conf": 0.9871,
+          "emp_acc": 0.8889
+        }
+      ],
+      "reliability_bins_meta": [
+        {
+          "bin_lo": 0.0,
+          "bin_hi": 0.1,
+          "count": 16,
+          "avg_conf": 0.0377,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.1,
+          "bin_hi": 0.2,
+          "count": 22,
+          "avg_conf": 0.1729,
+          "emp_acc": 0.0909
+        },
+        {
+          "bin_lo": 0.2,
+          "bin_hi": 0.3,
+          "count": 14,
+          "avg_conf": 0.2542,
+          "emp_acc": 0.1429
+        },
+        {
+          "bin_lo": 0.3,
+          "bin_hi": 0.4,
+          "count": 21,
+          "avg_conf": 0.3514,
+          "emp_acc": 0.0952
+        },
+        {
+          "bin_lo": 0.4,
+          "bin_hi": 0.5,
+          "count": 14,
+          "avg_conf": 0.4271,
+          "emp_acc": 0.1429
+        },
+        {
+          "bin_lo": 0.5,
+          "bin_hi": 0.6,
+          "count": 6,
+          "avg_conf": 0.5417,
+          "emp_acc": 0.5
+        },
+        {
+          "bin_lo": 0.6,
+          "bin_hi": 0.7,
+          "count": 3,
+          "avg_conf": 0.6483,
+          "emp_acc": 0.6667
+        },
+        {
+          "bin_lo": 0.7,
+          "bin_hi": 0.8,
+          "count": 2,
+          "avg_conf": 0.7404,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.8,
+          "bin_hi": 0.9,
+          "count": 0,
+          "avg_conf": 0.0,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.9,
+          "bin_hi": 1.0,
+          "count": 62,
+          "avg_conf": 0.977,
+          "emp_acc": 1.0
+        }
+      ],
+      "rc_curve_raw": [
+        [
+          0.05,
+          0.0
+        ],
+        [
+          0.1,
+          0.0
+        ],
+        [
+          0.15,
+          0.0
+        ],
+        [
+          0.2,
+          0.0
+        ],
+        [
+          0.25,
+          0.0
+        ],
+        [
+          0.3,
+          0.0
+        ],
+        [
+          0.35,
+          0.0536
+        ],
+        [
+          0.4,
+          0.0625
+        ],
+        [
+          0.45,
+          0.1111
+        ],
+        [
+          0.5,
+          0.1875
+        ],
+        [
+          0.55,
+          0.2386
+        ],
+        [
+          0.6,
+          0.2812
+        ],
+        [
+          0.65,
+          0.3269
+        ],
+        [
+          0.7,
+          0.3661
+        ],
+        [
+          0.75,
+          0.4
+        ],
+        [
+          0.8,
+          0.4375
+        ],
+        [
+          0.85,
+          0.4706
+        ],
+        [
+          0.9,
+          0.5
+        ],
+        [
+          0.95,
+          0.5132
+        ],
+        [
+          1.0,
+          0.5312
+        ]
+      ],
+      "rc_curve_meta": [
+        [
+          0.05,
+          0.0
+        ],
+        [
+          0.1,
+          0.0
+        ],
+        [
+          0.15,
+          0.0
+        ],
+        [
+          0.2,
+          0.0
+        ],
+        [
+          0.25,
+          0.0
+        ],
+        [
+          0.3,
+          0.0
+        ],
+        [
+          0.35,
+          0.0
+        ],
+        [
+          0.4,
+          0.0312
+        ],
+        [
+          0.45,
+          0.0694
+        ],
+        [
+          0.5,
+          0.15
+        ],
+        [
+          0.55,
+          0.2159
+        ],
+        [
+          0.6,
+          0.2708
+        ],
+        [
+          0.65,
+          0.3269
+        ],
+        [
+          0.7,
+          0.3661
+        ],
+        [
+          0.75,
+          0.3917
+        ],
+        [
+          0.8,
+          0.4141
+        ],
+        [
+          0.85,
+          0.4485
+        ],
+        [
+          0.9,
+          0.4792
+        ],
+        [
+          0.95,
+          0.5066
+        ],
+        [
+          1.0,
+          0.5312
+        ]
+      ],
+      "seed": "0xB730",
+      "heldout_4class_w0_acc": 0.35,
+      "heldout_4class_res128_acc": 0.6167,
+      "heldout_4class_tri_acc": 0.5833,
+      "naive_memory_poison_rate": 0.5,
+      "closed_loop_memory_poison_rate": 0.0,
+      "closed_loop_valid_recall": 1.0,
+      "residual_dale_violations": 0,
+      "cortex_dale_violations": 0
+    },
+    {
+      "n_eval": 160,
+      "raw_accuracy": 0.4813,
+      "auroc2_raw": 0.9247,
+      "auroc2_meta": 0.9723,
+      "auroc2_gain": 0.0476,
+      "ece_raw": 0.2665,
+      "ece_meta": 0.099,
+      "ece_reduction": 0.1675,
+      "brier_raw": 0.2102,
+      "brier_meta": 0.0705,
+      "brier_skill_score": 0.6648,
+      "aurc_raw": 0.2037,
+      "aurc_meta": 0.1812,
+      "e_aurc_raw": 0.0353,
+      "e_aurc_meta": 0.0128,
+      "selective_acc_70_raw": 0.6607,
+      "selective_acc_70_meta": 0.6696,
+      "selective_acc_50_meta": 0.875,
+      "selective_gain_70": 0.1884,
+      "ood_abstention_rate": 1.0,
+      "adversarial_quarantine_rate": 1.0,
+      "fast_commit_count": 34,
+      "fast_commit_precision": 0.9706,
+      "reliability_bins_raw": [
+        {
+          "bin_lo": 0.0,
+          "bin_hi": 0.1,
+          "count": 0,
+          "avg_conf": 0.0,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.1,
+          "bin_hi": 0.2,
+          "count": 0,
+          "avg_conf": 0.0,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.2,
+          "bin_hi": 0.3,
+          "count": 0,
+          "avg_conf": 0.0,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.3,
+          "bin_hi": 0.4,
+          "count": 13,
+          "avg_conf": 0.3518,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.4,
+          "bin_hi": 0.5,
+          "count": 25,
+          "avg_conf": 0.4448,
+          "emp_acc": 0.08
+        },
+        {
+          "bin_lo": 0.5,
+          "bin_hi": 0.6,
+          "count": 17,
+          "avg_conf": 0.5466,
+          "emp_acc": 0.1765
+        },
+        {
+          "bin_lo": 0.6,
+          "bin_hi": 0.7,
+          "count": 16,
+          "avg_conf": 0.6407,
+          "emp_acc": 0.3125
+        },
+        {
+          "bin_lo": 0.7,
+          "bin_hi": 0.8,
+          "count": 8,
+          "avg_conf": 0.7378,
+          "emp_acc": 0.25
+        },
+        {
+          "bin_lo": 0.8,
+          "bin_hi": 0.9,
+          "count": 9,
+          "avg_conf": 0.8371,
+          "emp_acc": 0.4444
+        },
+        {
+          "bin_lo": 0.9,
+          "bin_hi": 1.0,
+          "count": 72,
+          "avg_conf": 0.9856,
+          "emp_acc": 0.8472
+        }
+      ],
+      "reliability_bins_meta": [
+        {
+          "bin_lo": 0.0,
+          "bin_hi": 0.1,
+          "count": 12,
+          "avg_conf": 0.0542,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.1,
+          "bin_hi": 0.2,
+          "count": 29,
+          "avg_conf": 0.1768,
+          "emp_acc": 0.0345
+        },
+        {
+          "bin_lo": 0.2,
+          "bin_hi": 0.3,
+          "count": 17,
+          "avg_conf": 0.2483,
+          "emp_acc": 0.0588
+        },
+        {
+          "bin_lo": 0.3,
+          "bin_hi": 0.4,
+          "count": 14,
+          "avg_conf": 0.3346,
+          "emp_acc": 0.1429
+        },
+        {
+          "bin_lo": 0.4,
+          "bin_hi": 0.5,
+          "count": 14,
+          "avg_conf": 0.4447,
+          "emp_acc": 0.2857
+        },
+        {
+          "bin_lo": 0.5,
+          "bin_hi": 0.6,
+          "count": 6,
+          "avg_conf": 0.5426,
+          "emp_acc": 0.5
+        },
+        {
+          "bin_lo": 0.6,
+          "bin_hi": 0.7,
+          "count": 4,
+          "avg_conf": 0.6556,
+          "emp_acc": 0.5
+        },
+        {
+          "bin_lo": 0.7,
+          "bin_hi": 0.8,
+          "count": 1,
+          "avg_conf": 0.7536,
+          "emp_acc": 1.0
+        },
+        {
+          "bin_lo": 0.8,
+          "bin_hi": 0.9,
+          "count": 3,
+          "avg_conf": 0.85,
+          "emp_acc": 1.0
+        },
+        {
+          "bin_lo": 0.9,
+          "bin_hi": 1.0,
+          "count": 60,
+          "avg_conf": 0.9774,
+          "emp_acc": 1.0
+        }
+      ],
+      "rc_curve_raw": [
+        [
+          0.05,
+          0.0
+        ],
+        [
+          0.1,
+          0.0
+        ],
+        [
+          0.15,
+          0.0
+        ],
+        [
+          0.2,
+          0.0
+        ],
+        [
+          0.25,
+          0.0
+        ],
+        [
+          0.3,
+          0.0
+        ],
+        [
+          0.35,
+          0.0
+        ],
+        [
+          0.4,
+          0.0625
+        ],
+        [
+          0.45,
+          0.1528
+        ],
+        [
+          0.5,
+          0.1875
+        ],
+        [
+          0.55,
+          0.2386
+        ],
+        [
+          0.6,
+          0.2604
+        ],
+        [
+          0.65,
+          0.3077
+        ],
+        [
+          0.7,
+          0.3393
+        ],
+        [
+          0.75,
+          0.3833
+        ],
+        [
+          0.8,
+          0.4141
+        ],
+        [
+          0.85,
+          0.4412
+        ],
+        [
+          0.9,
+          0.4653
+        ],
+        [
+          0.95,
+          0.4934
+        ],
+        [
+          1.0,
+          0.5188
+        ]
+      ],
+      "rc_curve_meta": [
+        [
+          0.05,
+          0.0
+        ],
+        [
+          0.1,
+          0.0
+        ],
+        [
+          0.15,
+          0.0
+        ],
+        [
+          0.2,
+          0.0
+        ],
+        [
+          0.25,
+          0.0
+        ],
+        [
+          0.3,
+          0.0
+        ],
+        [
+          0.35,
+          0.0
+        ],
+        [
+          0.4,
+          0.0
+        ],
+        [
+          0.45,
+          0.0417
+        ],
+        [
+          0.5,
+          0.125
+        ],
+        [
+          0.55,
+          0.1705
+        ],
+        [
+          0.6,
+          0.2292
+        ],
+        [
+          0.65,
+          0.2788
+        ],
+        [
+          0.7,
+          0.3304
+        ],
+        [
+          0.75,
+          0.3667
+        ],
+        [
+          0.8,
+          0.3984
+        ],
+        [
+          0.85,
+          0.4338
+        ],
+        [
+          0.9,
+          0.4653
+        ],
+        [
+          0.95,
+          0.4934
+        ],
+        [
+          1.0,
+          0.5188
+        ]
+      ],
+      "seed": "0xB731",
+      "heldout_4class_w0_acc": 0.4833,
+      "heldout_4class_res128_acc": 0.6167,
+      "heldout_4class_tri_acc": 0.6167,
+      "naive_memory_poison_rate": 0.5,
+      "closed_loop_memory_poison_rate": 0.0,
+      "closed_loop_valid_recall": 0.9667,
+      "residual_dale_violations": 0,
+      "cortex_dale_violations": 0
+    },
+    {
+      "n_eval": 160,
+      "raw_accuracy": 0.4562,
+      "auroc2_raw": 0.9032,
+      "auroc2_meta": 0.9438,
+      "auroc2_gain": 0.0406,
+      "ece_raw": 0.2777,
+      "ece_meta": 0.0888,
+      "ece_reduction": 0.1888,
+      "brier_raw": 0.2226,
+      "brier_meta": 0.0891,
+      "brier_skill_score": 0.6,
+      "aurc_raw": 0.2306,
+      "aurc_meta": 0.2138,
+      "e_aurc_raw": 0.0432,
+      "e_aurc_meta": 0.0264,
+      "selective_acc_70_raw": 0.5982,
+      "selective_acc_70_meta": 0.6339,
+      "selective_acc_50_meta": 0.7875,
+      "selective_gain_70": 0.1777,
+      "ood_abstention_rate": 1.0,
+      "adversarial_quarantine_rate": 1.0,
+      "fast_commit_count": 24,
+      "fast_commit_precision": 0.875,
+      "reliability_bins_raw": [
+        {
+          "bin_lo": 0.0,
+          "bin_hi": 0.1,
+          "count": 0,
+          "avg_conf": 0.0,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.1,
+          "bin_hi": 0.2,
+          "count": 0,
+          "avg_conf": 0.0,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.2,
+          "bin_hi": 0.3,
+          "count": 0,
+          "avg_conf": 0.0,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.3,
+          "bin_hi": 0.4,
+          "count": 11,
+          "avg_conf": 0.3653,
+          "emp_acc": 0.1818
+        },
+        {
+          "bin_lo": 0.4,
+          "bin_hi": 0.5,
+          "count": 31,
+          "avg_conf": 0.4437,
+          "emp_acc": 0.129
+        },
+        {
+          "bin_lo": 0.5,
+          "bin_hi": 0.6,
+          "count": 19,
+          "avg_conf": 0.5508,
+          "emp_acc": 0.1053
+        },
+        {
+          "bin_lo": 0.6,
+          "bin_hi": 0.7,
+          "count": 14,
+          "avg_conf": 0.6294,
+          "emp_acc": 0.2143
+        },
+        {
+          "bin_lo": 0.7,
+          "bin_hi": 0.8,
+          "count": 11,
+          "avg_conf": 0.7362,
+          "emp_acc": 0.2727
+        },
+        {
+          "bin_lo": 0.8,
+          "bin_hi": 0.9,
+          "count": 6,
+          "avg_conf": 0.8476,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.9,
+          "bin_hi": 1.0,
+          "count": 68,
+          "avg_conf": 0.9881,
+          "emp_acc": 0.8676
+        }
+      ],
+      "reliability_bins_meta": [
+        {
+          "bin_lo": 0.0,
+          "bin_hi": 0.1,
+          "count": 13,
+          "avg_conf": 0.03,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.1,
+          "bin_hi": 0.2,
+          "count": 31,
+          "avg_conf": 0.1705,
+          "emp_acc": 0.0645
+        },
+        {
+          "bin_lo": 0.2,
+          "bin_hi": 0.3,
+          "count": 16,
+          "avg_conf": 0.2409,
+          "emp_acc": 0.1875
+        },
+        {
+          "bin_lo": 0.3,
+          "bin_hi": 0.4,
+          "count": 21,
+          "avg_conf": 0.363,
+          "emp_acc": 0.2857
+        },
+        {
+          "bin_lo": 0.4,
+          "bin_hi": 0.5,
+          "count": 12,
+          "avg_conf": 0.4504,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.5,
+          "bin_hi": 0.6,
+          "count": 3,
+          "avg_conf": 0.5527,
+          "emp_acc": 0.3333
+        },
+        {
+          "bin_lo": 0.6,
+          "bin_hi": 0.7,
+          "count": 1,
+          "avg_conf": 0.6996,
+          "emp_acc": 1.0
+        },
+        {
+          "bin_lo": 0.7,
+          "bin_hi": 0.8,
+          "count": 3,
+          "avg_conf": 0.7505,
+          "emp_acc": 0.3333
+        },
+        {
+          "bin_lo": 0.8,
+          "bin_hi": 0.9,
+          "count": 1,
+          "avg_conf": 0.8408,
+          "emp_acc": 1.0
+        },
+        {
+          "bin_lo": 0.9,
+          "bin_hi": 1.0,
+          "count": 59,
+          "avg_conf": 0.9782,
+          "emp_acc": 0.9831
+        }
+      ],
+      "rc_curve_raw": [
+        [
+          0.05,
+          0.0
+        ],
+        [
+          0.1,
+          0.0
+        ],
+        [
+          0.15,
+          0.0
+        ],
+        [
+          0.2,
+          0.0
+        ],
+        [
+          0.25,
+          0.0
+        ],
+        [
+          0.3,
+          0.0
+        ],
+        [
+          0.35,
+          0.0179
+        ],
+        [
+          0.4,
+          0.0938
+        ],
+        [
+          0.45,
+          0.1806
+        ],
+        [
+          0.5,
+          0.225
+        ],
+        [
+          0.55,
+          0.2841
+        ],
+        [
+          0.6,
+          0.3229
+        ],
+        [
+          0.65,
+          0.3654
+        ],
+        [
+          0.7,
+          0.4018
+        ],
+        [
+          0.75,
+          0.4417
+        ],
+        [
+          0.8,
+          0.4609
+        ],
+        [
+          0.85,
+          0.4779
+        ],
+        [
+          0.9,
+          0.5069
+        ],
+        [
+          0.95,
+          0.5329
+        ],
+        [
+          1.0,
+          0.5437
+        ]
+      ],
+      "rc_curve_meta": [
+        [
+          0.05,
+          0.0
+        ],
+        [
+          0.1,
+          0.0
+        ],
+        [
+          0.15,
+          0.0
+        ],
+        [
+          0.2,
+          0.0
+        ],
+        [
+          0.25,
+          0.0
+        ],
+        [
+          0.3,
+          0.0
+        ],
+        [
+          0.35,
+          0.0
+        ],
+        [
+          0.4,
+          0.0469
+        ],
+        [
+          0.45,
+          0.1389
+        ],
+        [
+          0.5,
+          0.2125
+        ],
+        [
+          0.55,
+          0.25
+        ],
+        [
+          0.6,
+          0.3021
+        ],
+        [
+          0.65,
+          0.3365
+        ],
+        [
+          0.7,
+          0.3661
+        ],
+        [
+          0.75,
+          0.4083
+        ],
+        [
+          0.8,
+          0.4375
+        ],
+        [
+          0.85,
+          0.4706
+        ],
+        [
+          0.9,
+          0.4931
+        ],
+        [
+          0.95,
+          0.5197
+        ],
+        [
+          1.0,
+          0.5437
+        ]
+      ],
+      "seed": "0xB732",
+      "heldout_4class_w0_acc": 0.3333,
+      "heldout_4class_res128_acc": 0.5667,
+      "heldout_4class_tri_acc": 0.55,
+      "naive_memory_poison_rate": 0.5,
+      "closed_loop_memory_poison_rate": 0.0,
+      "closed_loop_valid_recall": 1.0,
+      "residual_dale_violations": 0,
+      "cortex_dale_violations": 0
+    },
+    {
+      "n_eval": 160,
+      "raw_accuracy": 0.4625,
+      "auroc2_raw": 0.8664,
+      "auroc2_meta": 0.9541,
+      "auroc2_gain": 0.0877,
+      "ece_raw": 0.2736,
+      "ece_meta": 0.1296,
+      "ece_reduction": 0.1439,
+      "brier_raw": 0.2408,
+      "brier_meta": 0.0944,
+      "brier_skill_score": 0.6079,
+      "aurc_raw": 0.2467,
+      "aurc_meta": 0.2066,
+      "e_aurc_raw": 0.0642,
+      "e_aurc_meta": 0.0241,
+      "selective_acc_70_raw": 0.5982,
+      "selective_acc_70_meta": 0.6607,
+      "selective_acc_50_meta": 0.7875,
+      "selective_gain_70": 0.1982,
+      "ood_abstention_rate": 1.0,
+      "adversarial_quarantine_rate": 1.0,
+      "fast_commit_count": 15,
+      "fast_commit_precision": 0.9333,
+      "reliability_bins_raw": [
+        {
+          "bin_lo": 0.0,
+          "bin_hi": 0.1,
+          "count": 0,
+          "avg_conf": 0.0,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.1,
+          "bin_hi": 0.2,
+          "count": 0,
+          "avg_conf": 0.0,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.2,
+          "bin_hi": 0.3,
+          "count": 1,
+          "avg_conf": 0.2933,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.3,
+          "bin_hi": 0.4,
+          "count": 15,
+          "avg_conf": 0.3593,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.4,
+          "bin_hi": 0.5,
+          "count": 23,
+          "avg_conf": 0.4599,
+          "emp_acc": 0.2174
+        },
+        {
+          "bin_lo": 0.5,
+          "bin_hi": 0.6,
+          "count": 17,
+          "avg_conf": 0.5495,
+          "emp_acc": 0.2353
+        },
+        {
+          "bin_lo": 0.6,
+          "bin_hi": 0.7,
+          "count": 18,
+          "avg_conf": 0.6423,
+          "emp_acc": 0.3889
+        },
+        {
+          "bin_lo": 0.7,
+          "bin_hi": 0.8,
+          "count": 12,
+          "avg_conf": 0.7551,
+          "emp_acc": 0.25
+        },
+        {
+          "bin_lo": 0.8,
+          "bin_hi": 0.9,
+          "count": 11,
+          "avg_conf": 0.8587,
+          "emp_acc": 0.0909
+        },
+        {
+          "bin_lo": 0.9,
+          "bin_hi": 1.0,
+          "count": 63,
+          "avg_conf": 0.9857,
+          "emp_acc": 0.8571
+        }
+      ],
+      "reliability_bins_meta": [
+        {
+          "bin_lo": 0.0,
+          "bin_hi": 0.1,
+          "count": 10,
+          "avg_conf": 0.0283,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.1,
+          "bin_hi": 0.2,
+          "count": 28,
+          "avg_conf": 0.1747,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.2,
+          "bin_hi": 0.3,
+          "count": 17,
+          "avg_conf": 0.2513,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.3,
+          "bin_hi": 0.4,
+          "count": 19,
+          "avg_conf": 0.3481,
+          "emp_acc": 0.3158
+        },
+        {
+          "bin_lo": 0.4,
+          "bin_hi": 0.5,
+          "count": 11,
+          "avg_conf": 0.4488,
+          "emp_acc": 0.6364
+        },
+        {
+          "bin_lo": 0.5,
+          "bin_hi": 0.6,
+          "count": 13,
+          "avg_conf": 0.539,
+          "emp_acc": 0.1538
+        },
+        {
+          "bin_lo": 0.6,
+          "bin_hi": 0.7,
+          "count": 2,
+          "avg_conf": 0.6265,
+          "emp_acc": 1.0
+        },
+        {
+          "bin_lo": 0.7,
+          "bin_hi": 0.8,
+          "count": 4,
+          "avg_conf": 0.7484,
+          "emp_acc": 0.5
+        },
+        {
+          "bin_lo": 0.8,
+          "bin_hi": 0.9,
+          "count": 3,
+          "avg_conf": 0.8778,
+          "emp_acc": 0.6667
+        },
+        {
+          "bin_lo": 0.9,
+          "bin_hi": 1.0,
+          "count": 53,
+          "avg_conf": 0.9767,
+          "emp_acc": 1.0
+        }
+      ],
+      "rc_curve_raw": [
+        [
+          0.05,
+          0.0
+        ],
+        [
+          0.1,
+          0.0
+        ],
+        [
+          0.15,
+          0.0
+        ],
+        [
+          0.2,
+          0.0
+        ],
+        [
+          0.25,
+          0.0
+        ],
+        [
+          0.3,
+          0.0208
+        ],
+        [
+          0.35,
+          0.1071
+        ],
+        [
+          0.4,
+          0.1562
+        ],
+        [
+          0.45,
+          0.2361
+        ],
+        [
+          0.5,
+          0.3
+        ],
+        [
+          0.55,
+          0.3182
+        ],
+        [
+          0.6,
+          0.3542
+        ],
+        [
+          0.65,
+          0.375
+        ],
+        [
+          0.7,
+          0.4018
+        ],
+        [
+          0.75,
+          0.425
+        ],
+        [
+          0.8,
+          0.4453
+        ],
+        [
+          0.85,
+          0.4706
+        ],
+        [
+          0.9,
+          0.4861
+        ],
+        [
+          0.95,
+          0.5132
+        ],
+        [
+          1.0,
+          0.5375
+        ]
+      ],
+      "rc_curve_meta": [
+        [
+          0.05,
+          0.0
+        ],
+        [
+          0.1,
+          0.0
+        ],
+        [
+          0.15,
+          0.0
+        ],
+        [
+          0.2,
+          0.0
+        ],
+        [
+          0.25,
+          0.0
+        ],
+        [
+          0.3,
+          0.0
+        ],
+        [
+          0.35,
+          0.0179
+        ],
+        [
+          0.4,
+          0.0781
+        ],
+        [
+          0.45,
+          0.1667
+        ],
+        [
+          0.5,
+          0.2125
+        ],
+        [
+          0.55,
+          0.2159
+        ],
+        [
+          0.6,
+          0.25
+        ],
+        [
+          0.65,
+          0.2885
+        ],
+        [
+          0.7,
+          0.3393
+        ],
+        [
+          0.75,
+          0.3833
+        ],
+        [
+          0.8,
+          0.4219
+        ],
+        [
+          0.85,
+          0.4559
+        ],
+        [
+          0.9,
+          0.4861
+        ],
+        [
+          0.95,
+          0.5132
+        ],
+        [
+          1.0,
+          0.5375
+        ]
+      ],
+      "seed": "0xB733",
+      "heldout_4class_w0_acc": 0.3,
+      "heldout_4class_res128_acc": 0.6167,
+      "heldout_4class_tri_acc": 0.5667,
+      "naive_memory_poison_rate": 0.5,
+      "closed_loop_memory_poison_rate": 0.0,
+      "closed_loop_valid_recall": 0.9,
+      "residual_dale_violations": 0,
+      "cortex_dale_violations": 0
+    },
+    {
+      "n_eval": 160,
+      "raw_accuracy": 0.4813,
+      "auroc2_raw": 0.8956,
+      "auroc2_meta": 0.939,
+      "auroc2_gain": 0.0433,
+      "ece_raw": 0.264,
+      "ece_meta": 0.0915,
+      "ece_reduction": 0.1725,
+      "brier_raw": 0.2204,
+      "brier_meta": 0.0994,
+      "brier_skill_score": 0.549,
+      "aurc_raw": 0.2155,
+      "aurc_meta": 0.1963,
+      "e_aurc_raw": 0.0471,
+      "e_aurc_meta": 0.0279,
+      "selective_acc_70_raw": 0.6339,
+      "selective_acc_70_meta": 0.6429,
+      "selective_acc_50_meta": 0.85,
+      "selective_gain_70": 0.1616,
+      "ood_abstention_rate": 0.9667,
+      "adversarial_quarantine_rate": 1.0,
+      "fast_commit_count": 25,
+      "fast_commit_precision": 0.92,
+      "reliability_bins_raw": [
+        {
+          "bin_lo": 0.0,
+          "bin_hi": 0.1,
+          "count": 0,
+          "avg_conf": 0.0,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.1,
+          "bin_hi": 0.2,
+          "count": 0,
+          "avg_conf": 0.0,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.2,
+          "bin_hi": 0.3,
+          "count": 2,
+          "avg_conf": 0.2824,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.3,
+          "bin_hi": 0.4,
+          "count": 12,
+          "avg_conf": 0.3739,
+          "emp_acc": 0.1667
+        },
+        {
+          "bin_lo": 0.4,
+          "bin_hi": 0.5,
+          "count": 17,
+          "avg_conf": 0.4532,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.5,
+          "bin_hi": 0.6,
+          "count": 22,
+          "avg_conf": 0.5434,
+          "emp_acc": 0.3182
+        },
+        {
+          "bin_lo": 0.6,
+          "bin_hi": 0.7,
+          "count": 22,
+          "avg_conf": 0.6475,
+          "emp_acc": 0.1364
+        },
+        {
+          "bin_lo": 0.7,
+          "bin_hi": 0.8,
+          "count": 13,
+          "avg_conf": 0.7559,
+          "emp_acc": 0.4615
+        },
+        {
+          "bin_lo": 0.8,
+          "bin_hi": 0.9,
+          "count": 5,
+          "avg_conf": 0.8545,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.9,
+          "bin_hi": 1.0,
+          "count": 67,
+          "avg_conf": 0.9878,
+          "emp_acc": 0.8806
+        }
+      ],
+      "reliability_bins_meta": [
+        {
+          "bin_lo": 0.0,
+          "bin_hi": 0.1,
+          "count": 14,
+          "avg_conf": 0.0444,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.1,
+          "bin_hi": 0.2,
+          "count": 22,
+          "avg_conf": 0.1703,
+          "emp_acc": 0.0909
+        },
+        {
+          "bin_lo": 0.2,
+          "bin_hi": 0.3,
+          "count": 13,
+          "avg_conf": 0.254,
+          "emp_acc": 0.2308
+        },
+        {
+          "bin_lo": 0.3,
+          "bin_hi": 0.4,
+          "count": 23,
+          "avg_conf": 0.3594,
+          "emp_acc": 0.1304
+        },
+        {
+          "bin_lo": 0.4,
+          "bin_hi": 0.5,
+          "count": 12,
+          "avg_conf": 0.4392,
+          "emp_acc": 0.1667
+        },
+        {
+          "bin_lo": 0.5,
+          "bin_hi": 0.6,
+          "count": 7,
+          "avg_conf": 0.5546,
+          "emp_acc": 0.5714
+        },
+        {
+          "bin_lo": 0.6,
+          "bin_hi": 0.7,
+          "count": 8,
+          "avg_conf": 0.6434,
+          "emp_acc": 0.625
+        },
+        {
+          "bin_lo": 0.7,
+          "bin_hi": 0.8,
+          "count": 2,
+          "avg_conf": 0.707,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.8,
+          "bin_hi": 0.9,
+          "count": 3,
+          "avg_conf": 0.851,
+          "emp_acc": 0.6667
+        },
+        {
+          "bin_lo": 0.9,
+          "bin_hi": 1.0,
+          "count": 56,
+          "avg_conf": 0.9786,
+          "emp_acc": 1.0
+        }
+      ],
+      "rc_curve_raw": [
+        [
+          0.05,
+          0.0
+        ],
+        [
+          0.1,
+          0.0
+        ],
+        [
+          0.15,
+          0.0
+        ],
+        [
+          0.2,
+          0.0
+        ],
+        [
+          0.25,
+          0.0
+        ],
+        [
+          0.3,
+          0.0
+        ],
+        [
+          0.35,
+          0.0179
+        ],
+        [
+          0.4,
+          0.0938
+        ],
+        [
+          0.45,
+          0.1806
+        ],
+        [
+          0.5,
+          0.225
+        ],
+        [
+          0.55,
+          0.2614
+        ],
+        [
+          0.6,
+          0.3021
+        ],
+        [
+          0.65,
+          0.3462
+        ],
+        [
+          0.7,
+          0.3661
+        ],
+        [
+          0.75,
+          0.3917
+        ],
+        [
+          0.8,
+          0.4141
+        ],
+        [
+          0.85,
+          0.4485
+        ],
+        [
+          0.9,
+          0.4792
+        ],
+        [
+          0.95,
+          0.5
+        ],
+        [
+          1.0,
+          0.5188
+        ]
+      ],
+      "rc_curve_meta": [
+        [
+          0.05,
+          0.0
+        ],
+        [
+          0.1,
+          0.0
+        ],
+        [
+          0.15,
+          0.0
+        ],
+        [
+          0.2,
+          0.0
+        ],
+        [
+          0.25,
+          0.0
+        ],
+        [
+          0.3,
+          0.0
+        ],
+        [
+          0.35,
+          0.0
+        ],
+        [
+          0.4,
+          0.0625
+        ],
+        [
+          0.45,
+          0.0972
+        ],
+        [
+          0.5,
+          0.15
+        ],
+        [
+          0.55,
+          0.2159
+        ],
+        [
+          0.6,
+          0.2604
+        ],
+        [
+          0.65,
+          0.3077
+        ],
+        [
+          0.7,
+          0.3571
+        ],
+        [
+          0.75,
+          0.375
+        ],
+        [
+          0.8,
+          0.4062
+        ],
+        [
+          0.85,
+          0.4338
+        ],
+        [
+          0.9,
+          0.4653
+        ],
+        [
+          0.95,
+          0.4934
+        ],
+        [
+          1.0,
+          0.5188
+        ]
+      ],
+      "seed": "0xB734",
+      "heldout_4class_w0_acc": 0.5833,
+      "heldout_4class_res128_acc": 0.6167,
+      "heldout_4class_tri_acc": 0.6167,
+      "naive_memory_poison_rate": 0.5,
+      "closed_loop_memory_poison_rate": 0.0,
+      "closed_loop_valid_recall": 1.0,
+      "residual_dale_violations": 0,
+      "cortex_dale_violations": 0
+    },
+    {
+      "n_eval": 160,
+      "raw_accuracy": 0.5,
+      "auroc2_raw": 0.8873,
+      "auroc2_meta": 0.947,
+      "auroc2_gain": 0.0597,
+      "ece_raw": 0.2671,
+      "ece_meta": 0.097,
+      "ece_reduction": 0.1701,
+      "brier_raw": 0.2296,
+      "brier_meta": 0.0919,
+      "brier_skill_score": 0.5997,
+      "aurc_raw": 0.2022,
+      "aurc_meta": 0.1781,
+      "e_aurc_raw": 0.0472,
+      "e_aurc_meta": 0.0231,
+      "selective_acc_70_raw": 0.6429,
+      "selective_acc_70_meta": 0.6875,
+      "selective_acc_50_meta": 0.875,
+      "selective_gain_70": 0.1875,
+      "ood_abstention_rate": 0.9333,
+      "adversarial_quarantine_rate": 1.0,
+      "fast_commit_count": 42,
+      "fast_commit_precision": 0.881,
+      "reliability_bins_raw": [
+        {
+          "bin_lo": 0.0,
+          "bin_hi": 0.1,
+          "count": 0,
+          "avg_conf": 0.0,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.1,
+          "bin_hi": 0.2,
+          "count": 0,
+          "avg_conf": 0.0,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.2,
+          "bin_hi": 0.3,
+          "count": 0,
+          "avg_conf": 0.0,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.3,
+          "bin_hi": 0.4,
+          "count": 9,
+          "avg_conf": 0.3675,
+          "emp_acc": 0.2222
+        },
+        {
+          "bin_lo": 0.4,
+          "bin_hi": 0.5,
+          "count": 23,
+          "avg_conf": 0.4473,
+          "emp_acc": 0.1304
+        },
+        {
+          "bin_lo": 0.5,
+          "bin_hi": 0.6,
+          "count": 17,
+          "avg_conf": 0.5525,
+          "emp_acc": 0.1765
+        },
+        {
+          "bin_lo": 0.6,
+          "bin_hi": 0.7,
+          "count": 12,
+          "avg_conf": 0.6232,
+          "emp_acc": 0.1667
+        },
+        {
+          "bin_lo": 0.7,
+          "bin_hi": 0.8,
+          "count": 16,
+          "avg_conf": 0.7459,
+          "emp_acc": 0.3125
+        },
+        {
+          "bin_lo": 0.8,
+          "bin_hi": 0.9,
+          "count": 12,
+          "avg_conf": 0.8574,
+          "emp_acc": 0.1667
+        },
+        {
+          "bin_lo": 0.9,
+          "bin_hi": 1.0,
+          "count": 71,
+          "avg_conf": 0.9866,
+          "emp_acc": 0.8873
+        }
+      ],
+      "reliability_bins_meta": [
+        {
+          "bin_lo": 0.0,
+          "bin_hi": 0.1,
+          "count": 11,
+          "avg_conf": 0.0358,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.1,
+          "bin_hi": 0.2,
+          "count": 30,
+          "avg_conf": 0.1784,
+          "emp_acc": 0.1
+        },
+        {
+          "bin_lo": 0.2,
+          "bin_hi": 0.3,
+          "count": 18,
+          "avg_conf": 0.2505,
+          "emp_acc": 0.1667
+        },
+        {
+          "bin_lo": 0.3,
+          "bin_hi": 0.4,
+          "count": 8,
+          "avg_conf": 0.3496,
+          "emp_acc": 0.125
+        },
+        {
+          "bin_lo": 0.4,
+          "bin_hi": 0.5,
+          "count": 9,
+          "avg_conf": 0.4414,
+          "emp_acc": 0.2222
+        },
+        {
+          "bin_lo": 0.5,
+          "bin_hi": 0.6,
+          "count": 9,
+          "avg_conf": 0.5389,
+          "emp_acc": 0.2222
+        },
+        {
+          "bin_lo": 0.6,
+          "bin_hi": 0.7,
+          "count": 5,
+          "avg_conf": 0.6563,
+          "emp_acc": 0.4
+        },
+        {
+          "bin_lo": 0.7,
+          "bin_hi": 0.8,
+          "count": 3,
+          "avg_conf": 0.7172,
+          "emp_acc": 0.6667
+        },
+        {
+          "bin_lo": 0.8,
+          "bin_hi": 0.9,
+          "count": 2,
+          "avg_conf": 0.8163,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.9,
+          "bin_hi": 1.0,
+          "count": 65,
+          "avg_conf": 0.9758,
+          "emp_acc": 1.0
+        }
+      ],
+      "rc_curve_raw": [
+        [
+          0.05,
+          0.0
+        ],
+        [
+          0.1,
+          0.0
+        ],
+        [
+          0.15,
+          0.0
+        ],
+        [
+          0.2,
+          0.0
+        ],
+        [
+          0.25,
+          0.0
+        ],
+        [
+          0.3,
+          0.0
+        ],
+        [
+          0.35,
+          0.0
+        ],
+        [
+          0.4,
+          0.0312
+        ],
+        [
+          0.45,
+          0.125
+        ],
+        [
+          0.5,
+          0.1875
+        ],
+        [
+          0.55,
+          0.25
+        ],
+        [
+          0.6,
+          0.2708
+        ],
+        [
+          0.65,
+          0.3269
+        ],
+        [
+          0.7,
+          0.3571
+        ],
+        [
+          0.75,
+          0.3917
+        ],
+        [
+          0.8,
+          0.4141
+        ],
+        [
+          0.85,
+          0.4485
+        ],
+        [
+          0.9,
+          0.4722
+        ],
+        [
+          0.95,
+          0.4868
+        ],
+        [
+          1.0,
+          0.5
+        ]
+      ],
+      "rc_curve_meta": [
+        [
+          0.05,
+          0.0
+        ],
+        [
+          0.1,
+          0.0
+        ],
+        [
+          0.15,
+          0.0
+        ],
+        [
+          0.2,
+          0.0
+        ],
+        [
+          0.25,
+          0.0
+        ],
+        [
+          0.3,
+          0.0
+        ],
+        [
+          0.35,
+          0.0
+        ],
+        [
+          0.4,
+          0.0
+        ],
+        [
+          0.45,
+          0.0694
+        ],
+        [
+          0.5,
+          0.125
+        ],
+        [
+          0.55,
+          0.1705
+        ],
+        [
+          0.6,
+          0.2396
+        ],
+        [
+          0.65,
+          0.2788
+        ],
+        [
+          0.7,
+          0.3125
+        ],
+        [
+          0.75,
+          0.3583
+        ],
+        [
+          0.8,
+          0.3828
+        ],
+        [
+          0.85,
+          0.4191
+        ],
+        [
+          0.9,
+          0.4514
+        ],
+        [
+          0.95,
+          0.4737
+        ],
+        [
+          1.0,
+          0.5
+        ]
+      ],
+      "seed": "0xB735",
+      "heldout_4class_w0_acc": 0.55,
+      "heldout_4class_res128_acc": 0.6333,
+      "heldout_4class_tri_acc": 0.6667,
+      "naive_memory_poison_rate": 0.5,
+      "closed_loop_memory_poison_rate": 0.0,
+      "closed_loop_valid_recall": 1.0,
+      "residual_dale_violations": 0,
+      "cortex_dale_violations": 0
+    },
+    {
+      "n_eval": 160,
+      "raw_accuracy": 0.5437,
+      "auroc2_raw": 0.8808,
+      "auroc2_meta": 0.9413,
+      "auroc2_gain": 0.0605,
+      "ece_raw": 0.2191,
+      "ece_meta": 0.0671,
+      "ece_reduction": 0.152,
+      "brier_raw": 0.2046,
+      "brier_meta": 0.0909,
+      "brier_skill_score": 0.5556,
+      "aurc_raw": 0.1785,
+      "aurc_meta": 0.151,
+      "e_aurc_raw": 0.0521,
+      "e_aurc_meta": 0.0246,
+      "selective_acc_70_raw": 0.6875,
+      "selective_acc_70_meta": 0.7321,
+      "selective_acc_50_meta": 0.8875,
+      "selective_gain_70": 0.1884,
+      "ood_abstention_rate": 1.0,
+      "adversarial_quarantine_rate": 1.0,
+      "fast_commit_count": 34,
+      "fast_commit_precision": 0.9706,
+      "reliability_bins_raw": [
+        {
+          "bin_lo": 0.0,
+          "bin_hi": 0.1,
+          "count": 0,
+          "avg_conf": 0.0,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.1,
+          "bin_hi": 0.2,
+          "count": 0,
+          "avg_conf": 0.0,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.2,
+          "bin_hi": 0.3,
+          "count": 1,
+          "avg_conf": 0.2982,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.3,
+          "bin_hi": 0.4,
+          "count": 14,
+          "avg_conf": 0.3563,
+          "emp_acc": 0.1429
+        },
+        {
+          "bin_lo": 0.4,
+          "bin_hi": 0.5,
+          "count": 25,
+          "avg_conf": 0.4469,
+          "emp_acc": 0.16
+        },
+        {
+          "bin_lo": 0.5,
+          "bin_hi": 0.6,
+          "count": 13,
+          "avg_conf": 0.549,
+          "emp_acc": 0.3846
+        },
+        {
+          "bin_lo": 0.6,
+          "bin_hi": 0.7,
+          "count": 14,
+          "avg_conf": 0.6538,
+          "emp_acc": 0.2857
+        },
+        {
+          "bin_lo": 0.7,
+          "bin_hi": 0.8,
+          "count": 7,
+          "avg_conf": 0.7578,
+          "emp_acc": 0.1429
+        },
+        {
+          "bin_lo": 0.8,
+          "bin_hi": 0.9,
+          "count": 7,
+          "avg_conf": 0.8567,
+          "emp_acc": 0.2857
+        },
+        {
+          "bin_lo": 0.9,
+          "bin_hi": 1.0,
+          "count": 79,
+          "avg_conf": 0.9874,
+          "emp_acc": 0.8734
+        }
+      ],
+      "reliability_bins_meta": [
+        {
+          "bin_lo": 0.0,
+          "bin_hi": 0.1,
+          "count": 14,
+          "avg_conf": 0.0405,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.1,
+          "bin_hi": 0.2,
+          "count": 28,
+          "avg_conf": 0.1734,
+          "emp_acc": 0.1786
+        },
+        {
+          "bin_lo": 0.2,
+          "bin_hi": 0.3,
+          "count": 20,
+          "avg_conf": 0.2466,
+          "emp_acc": 0.15
+        },
+        {
+          "bin_lo": 0.3,
+          "bin_hi": 0.4,
+          "count": 11,
+          "avg_conf": 0.3362,
+          "emp_acc": 0.1818
+        },
+        {
+          "bin_lo": 0.4,
+          "bin_hi": 0.5,
+          "count": 9,
+          "avg_conf": 0.4539,
+          "emp_acc": 0.6667
+        },
+        {
+          "bin_lo": 0.5,
+          "bin_hi": 0.6,
+          "count": 5,
+          "avg_conf": 0.5279,
+          "emp_acc": 0.4
+        },
+        {
+          "bin_lo": 0.6,
+          "bin_hi": 0.7,
+          "count": 5,
+          "avg_conf": 0.6448,
+          "emp_acc": 0.4
+        },
+        {
+          "bin_lo": 0.7,
+          "bin_hi": 0.8,
+          "count": 1,
+          "avg_conf": 0.7887,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.8,
+          "bin_hi": 0.9,
+          "count": 2,
+          "avg_conf": 0.8618,
+          "emp_acc": 1.0
+        },
+        {
+          "bin_lo": 0.9,
+          "bin_hi": 1.0,
+          "count": 65,
+          "avg_conf": 0.9762,
+          "emp_acc": 1.0
+        }
+      ],
+      "rc_curve_raw": [
+        [
+          0.05,
+          0.0
+        ],
+        [
+          0.1,
+          0.0
+        ],
+        [
+          0.15,
+          0.0
+        ],
+        [
+          0.2,
+          0.0
+        ],
+        [
+          0.25,
+          0.025
+        ],
+        [
+          0.3,
+          0.0417
+        ],
+        [
+          0.35,
+          0.0357
+        ],
+        [
+          0.4,
+          0.0625
+        ],
+        [
+          0.45,
+          0.0694
+        ],
+        [
+          0.5,
+          0.1375
+        ],
+        [
+          0.55,
+          0.1932
+        ],
+        [
+          0.6,
+          0.25
+        ],
+        [
+          0.65,
+          0.2788
+        ],
+        [
+          0.7,
+          0.3125
+        ],
+        [
+          0.75,
+          0.325
+        ],
+        [
+          0.8,
+          0.3594
+        ],
+        [
+          0.85,
+          0.3824
+        ],
+        [
+          0.9,
+          0.4097
+        ],
+        [
+          0.95,
+          0.4342
+        ],
+        [
+          1.0,
+          0.4562
+        ]
+      ],
+      "rc_curve_meta": [
+        [
+          0.05,
+          0.0
+        ],
+        [
+          0.1,
+          0.0
+        ],
+        [
+          0.15,
+          0.0
+        ],
+        [
+          0.2,
+          0.0
+        ],
+        [
+          0.25,
+          0.0
+        ],
+        [
+          0.3,
+          0.0
+        ],
+        [
+          0.35,
+          0.0
+        ],
+        [
+          0.4,
+          0.0
+        ],
+        [
+          0.45,
+          0.0556
+        ],
+        [
+          0.5,
+          0.1125
+        ],
+        [
+          0.55,
+          0.125
+        ],
+        [
+          0.6,
+          0.1771
+        ],
+        [
+          0.65,
+          0.2308
+        ],
+        [
+          0.7,
+          0.2679
+        ],
+        [
+          0.75,
+          0.3083
+        ],
+        [
+          0.8,
+          0.3203
+        ],
+        [
+          0.85,
+          0.3603
+        ],
+        [
+          0.9,
+          0.3958
+        ],
+        [
+          0.95,
+          0.4276
+        ],
+        [
+          1.0,
+          0.4562
+        ]
+      ],
+      "seed": "0xB736",
+      "heldout_4class_w0_acc": 0.55,
+      "heldout_4class_res128_acc": 0.7333,
+      "heldout_4class_tri_acc": 0.7833,
+      "naive_memory_poison_rate": 0.5,
+      "closed_loop_memory_poison_rate": 0.0,
+      "closed_loop_valid_recall": 0.9333,
+      "residual_dale_violations": 0,
+      "cortex_dale_violations": 0
+    },
+    {
+      "n_eval": 160,
+      "raw_accuracy": 0.5,
+      "auroc2_raw": 0.9111,
+      "auroc2_meta": 0.962,
+      "auroc2_gain": 0.0509,
+      "ece_raw": 0.244,
+      "ece_meta": 0.0707,
+      "ece_reduction": 0.1732,
+      "brier_raw": 0.2013,
+      "brier_meta": 0.0755,
+      "brier_skill_score": 0.6247,
+      "aurc_raw": 0.1947,
+      "aurc_meta": 0.1722,
+      "e_aurc_raw": 0.0397,
+      "e_aurc_meta": 0.0172,
+      "selective_acc_70_raw": 0.6607,
+      "selective_acc_70_meta": 0.6964,
+      "selective_acc_50_meta": 0.8875,
+      "selective_gain_70": 0.1964,
+      "ood_abstention_rate": 1.0,
+      "adversarial_quarantine_rate": 1.0,
+      "fast_commit_count": 28,
+      "fast_commit_precision": 0.9643,
+      "reliability_bins_raw": [
+        {
+          "bin_lo": 0.0,
+          "bin_hi": 0.1,
+          "count": 0,
+          "avg_conf": 0.0,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.1,
+          "bin_hi": 0.2,
+          "count": 0,
+          "avg_conf": 0.0,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.2,
+          "bin_hi": 0.3,
+          "count": 1,
+          "avg_conf": 0.2851,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.3,
+          "bin_hi": 0.4,
+          "count": 16,
+          "avg_conf": 0.3578,
+          "emp_acc": 0.0625
+        },
+        {
+          "bin_lo": 0.4,
+          "bin_hi": 0.5,
+          "count": 26,
+          "avg_conf": 0.4509,
+          "emp_acc": 0.1923
+        },
+        {
+          "bin_lo": 0.5,
+          "bin_hi": 0.6,
+          "count": 21,
+          "avg_conf": 0.555,
+          "emp_acc": 0.0952
+        },
+        {
+          "bin_lo": 0.6,
+          "bin_hi": 0.7,
+          "count": 6,
+          "avg_conf": 0.6367,
+          "emp_acc": 0.3333
+        },
+        {
+          "bin_lo": 0.7,
+          "bin_hi": 0.8,
+          "count": 10,
+          "avg_conf": 0.7468,
+          "emp_acc": 0.5
+        },
+        {
+          "bin_lo": 0.8,
+          "bin_hi": 0.9,
+          "count": 6,
+          "avg_conf": 0.8535,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.9,
+          "bin_hi": 1.0,
+          "count": 74,
+          "avg_conf": 0.9898,
+          "emp_acc": 0.8784
+        }
+      ],
+      "reliability_bins_meta": [
+        {
+          "bin_lo": 0.0,
+          "bin_hi": 0.1,
+          "count": 12,
+          "avg_conf": 0.035,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.1,
+          "bin_hi": 0.2,
+          "count": 31,
+          "avg_conf": 0.1699,
+          "emp_acc": 0.0645
+        },
+        {
+          "bin_lo": 0.2,
+          "bin_hi": 0.3,
+          "count": 23,
+          "avg_conf": 0.238,
+          "emp_acc": 0.1739
+        },
+        {
+          "bin_lo": 0.3,
+          "bin_hi": 0.4,
+          "count": 10,
+          "avg_conf": 0.3385,
+          "emp_acc": 0.2
+        },
+        {
+          "bin_lo": 0.4,
+          "bin_hi": 0.5,
+          "count": 13,
+          "avg_conf": 0.4574,
+          "emp_acc": 0.3077
+        },
+        {
+          "bin_lo": 0.5,
+          "bin_hi": 0.6,
+          "count": 4,
+          "avg_conf": 0.5665,
+          "emp_acc": 0.5
+        },
+        {
+          "bin_lo": 0.6,
+          "bin_hi": 0.7,
+          "count": 2,
+          "avg_conf": 0.646,
+          "emp_acc": 1.0
+        },
+        {
+          "bin_lo": 0.7,
+          "bin_hi": 0.8,
+          "count": 2,
+          "avg_conf": 0.7369,
+          "emp_acc": 0.5
+        },
+        {
+          "bin_lo": 0.8,
+          "bin_hi": 0.9,
+          "count": 0,
+          "avg_conf": 0.0,
+          "emp_acc": 0.0
+        },
+        {
+          "bin_lo": 0.9,
+          "bin_hi": 1.0,
+          "count": 63,
+          "avg_conf": 0.9781,
+          "emp_acc": 1.0
+        }
+      ],
+      "rc_curve_raw": [
+        [
+          0.05,
+          0.0
+        ],
+        [
+          0.1,
+          0.0
+        ],
+        [
+          0.15,
+          0.0
+        ],
+        [
+          0.2,
+          0.0
+        ],
+        [
+          0.25,
+          0.0
+        ],
+        [
+          0.3,
+          0.0208
+        ],
+        [
+          0.35,
+          0.0179
+        ],
+        [
+          0.4,
+          0.0469
+        ],
+        [
+          0.45,
+          0.1111
+        ],
+        [
+          0.5,
+          0.1875
+        ],
+        [
+          0.55,
+          0.2159
+        ],
+        [
+          0.6,
+          0.25
+        ],
+        [
+          0.65,
+          0.2981
+        ],
+        [
+          0.7,
+          0.3393
+        ],
+        [
+          0.75,
+          0.3833
+        ],
+        [
+          0.8,
+          0.3906
+        ],
+        [
+          0.85,
+          0.4265
+        ],
+        [
+          0.9,
+          0.4514
+        ],
+        [
+          0.95,
+          0.4803
+        ],
+        [
+          1.0,
+          0.5
+        ]
+      ],
+      "rc_curve_meta": [
+        [
+          0.05,
+          0.0
+        ],
+        [
+          0.1,
+          0.0
+        ],
+        [
+          0.15,
+          0.0
+        ],
+        [
+          0.2,
+          0.0
+        ],
+        [
+          0.25,
+          0.0
+        ],
+        [
+          0.3,
+          0.0
+        ],
+        [
+          0.35,
+          0.0
+        ],
+        [
+          0.4,
+          0.0156
+        ],
+        [
+          0.45,
+          0.0556
+        ],
+        [
+          0.5,
+          0.1125
+        ],
+        [
+          0.55,
+          0.1705
+        ],
+        [
+          0.6,
+          0.2292
+        ],
+        [
+          0.65,
+          0.25
+        ],
+        [
+          0.7,
+          0.3036
+        ],
+        [
+          0.75,
+          0.35
+        ],
+        [
+          0.8,
+          0.375
+        ],
+        [
+          0.85,
+          0.4118
+        ],
+        [
+          0.9,
+          0.4444
+        ],
+        [
+          0.95,
+          0.4737
+        ],
+        [
+          1.0,
+          0.5
+        ]
+      ],
+      "seed": "0xB737",
+      "heldout_4class_w0_acc": 0.4167,
+      "heldout_4class_res128_acc": 0.6833,
+      "heldout_4class_tri_acc": 0.6667,
+      "naive_memory_poison_rate": 0.5,
+      "closed_loop_memory_poison_rate": 0.0,
+      "closed_loop_valid_recall": 0.9667,
+      "residual_dale_violations": 0,
+      "cortex_dale_violations": 0
+    }
+  ],
+  "version": "ECHO-AST-3L-LIVE v4.0",
+  "timestamp": "2026-12-15T22:45:39Z",
+  "duration_s": 188.77
+}

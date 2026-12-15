@@ -1,27 +1,28 @@
-# Arquitectura #18 (`main`): `ECHO-AST-3L` y Red Viva Persistente `ECHO-AST-3L-LIVE v3.2`
+# Arquitectura #18: `ECHO-AST-3L` y Red Viva Persistente `ECHO-AST-3L-LIVE v4.0`
 
-**Estado en `main`:** Consolidada y auditada (originada en `exp/trilayer-gwt-ast-consciousness`, integrada vía merge `--no-ff` en `main`)  
+**Estado:** Núcleo congelado `ECHO-AST-3L` consolidado en `main`; ampliación de red, entrenamiento y metacognición fiable **`v4.0`** validada en la rama `exp/trilayer-live-v4-metacog`.  
 **Integridad congelada verificada:**
-- `trilayer_consciousness/`: **`[AUDIT PASS] 8/8`** (`docs/trilayer_consciousness_v1/FROZEN.json`, 0 bytes modificados post-congelación)
+- `trilayer_consciousness/`: **`[AUDIT PASS] 8/8`** (`docs/trilayer_consciousness_v1/FROZEN.json`, `0` bytes modificados post-congelación)
 - `aura-engine/crates/`: **`[AUDIT-v3 PASS]`** (`SHA-256 = cc90b95faa8a1885e308b81270a94babcb57b624a7323599edb8b38f0f366171`, `replay = EXACT`)
-- `marcus_neurosymbolic/`: intacto (`43/43` tests Rust `--release`)
+- `marcus_neurosymbolic/`: intacto (`44/44` tests Rust `--release`)
+- `trilayer_live/` (`v4.0`): **`8/8` tests Rust `--release`**, `0` warnings Clippy, `0` violaciones Dale
 
 ---
 
-## 1. Visión Arquitectónica (De LLM Estático a Proceso Cognitivo Persistente)
+## 1. Visión Arquitectónica (De LLM Estático a Proceso Cognitivo Persistente con Metacognición Tipo-2)
 
 ![Esquema Arquitectónico ECHO-AST-3L](figures/fig4_trilayer_architecture_diagram.svg)
 
 A diferencia de un pipeline estático de "tres LLM pasándose texto" (`Flat_3xTextRelay`), **`ECHO-AST-3L`** implementa un **bucle dinámico continuo en el tiempo** con tres capas superpuestas, cinco mecanismos dinámicos biológicos y cinco barreras de seguridad contra el *"bucle de locura"* por auto-reescritura irrestricta:
 
-| Capa / Subsistemas | Implementación en `main` | Función Mecanicista Verificada |
+| Capa / Subsistemas | Implementación | Función Mecanicista Verificada |
 |---|---|---|
 | **Capa 1 — Motor Asociativo Rápido + GWT** | [`trilayer_consciousness/src/layer1_gwt.rs`](../../trilayer_consciousness/src/layer1_gwt.rs) | `K = 6` módulos en paralelo en la oscuridad, vía refleja 0-tick ante peligro, cuello de botella único GWT (`D_GWT = 8`) con coherencia de fase Kuramoto, curiosidad epistémica FEP $G(\pi)$, habituación IOR y pesos rápidos ortogonales $F_t^A \perp F_t^B$ en bola espectral $\Pi_\rho$. |
 | **Capa 2 — Estela Retardada, Costura y AST** | [`trilayer_consciousness/src/layer2_ast.rs`](../../trilayer_consciousness/src/layer2_ast.rs) | (1) **Retardo consciente** $\Delta = 2$ ticks (~250 ms) tras la ignición física o el reflejo; (2) **costura temporal** $\psi_t^{\text{seam}}$ que superpone la huella saliente con la entrante; (3) **registro explícito del vínculo** `SelfObjectLink` ("este espacio *yo* iluminó el objeto $X$") + `AstPredictor` online del propio foco interno. |
 | **Capa 3 — Monitor Metacognitivo (Doble Reflejo)** | [`trilayer_consciousness/src/layer3_meta.rs`](../../trilayer_consciousness/src/layer3_meta.rs) | Escala temporal lenta ($T = 4$ o interrupción inmediata); reutiliza `marcus_neurosymbolic::MetacognitiveController` + `SlowNeuromodGru`; lee **solo** la secuencia AST de Capa 2, detecta bucles obsesivos, contradicciones $A \perp B$ y ecos alucinatorios, emitiendo inhibición/reorientación y neuromoduladores $(\alpha_t, \lambda_t, \beta_t)$ **sin acceso mutable** a `W_0`. |
 | **5 Mecanismos Biológicos de Seguridad** | [`trilayer_consciousness/src/safety.rs`](../../trilayer_consciousness/src/safety.rs) | `CoreWriteBarrier` (`W_0` SHA-256 inmutable en vigilia), `RealityAnchor` (veto sobre `InternalEcho`), `HabituationIorBrake`, `HomeostaticBody` (energía metabólica real + sueño obligatorio) y `OfflineSleepConsolidator` (EWC Fisher + replay SWR + poda microglial Conel, `0` violaciones Dale). |
-| **Núcleo Persistente Rust v3.2 + Doble Vía 64D** | [`trilayer_live/src/main.rs`](../../trilayer_live/src/main.rs) | Serialización y restauración **bit-a-bit exacta** (`PersistedLiveStateV3`, `serde_json/float_roundtrip`, `rand_xoshiro/serde1`, SHA-256 completo 64-hex para `W_0`, `ewc_anchor_w` y `fisher_omega`), replay SWR balanceado **50/50** intercalado (`ewc_mu = 24.0`), y lectura de **Doble Vía** (`W_0` lento + `HopfieldCorticalBank` 64D × 2,048 con atención *softmax* dispersa top-12 y compuerta sigmoide de familiaridad $\alpha(\text{max\_sim})$). |
-| **Red Viva Infinita + Memoria de 3 Niveles + LLM Real** | [`scripts/live_mind_infinite_loop.py`](../../scripts/live_mind_infinite_loop.py) | Orquesta Nivel 1 (vigilia + `BoundedLearningBuffer`), Nivel 2 (`AuraFepCorticalLanguageModel` base congelado + `DedicatedLlmDialogueCortex` Dale `+659K` sinapsis → `2,637,824` totales) y Nivel 3 (`LongTermKnowledgeVaultV3` IDF-1024D con grafo asociativo y SHA-256 64-hex); proyecciones semánticas puras 16D/64D sin fuga de etiquetas; `EpistemicConsistencyChecker` (Jaccard + contención Szymkiewicz–Simpson + choque numérico); política `MemoryHierarchyPolicy`; modo dual explícito `LIVE_LLM_HTTP` (multi-turno `/v1/chat/completions`, *Discovery-First* D.1 y *prompt framing* consistente EN/ES/FR D.2) vs `OFFLINE_CORPUS_SIMULATION`; cierre seguro `SIGTERM`/`SIGINT` con `shutdown_consolidation`. |
+| **Núcleo Persistente Rust v4.0 + Tri-Vía 128D + Calibrador Tipo-2** | [`trilayer_live/src/main.rs`](../../trilayer_live/src/main.rs) & [`trilayer_live/src/metacog_v4.rs`](../../trilayer_live/src/metacog_v4.rs) | Serialización y restauración **bit-a-bit exacta** (`PersistedLiveStateV4`, 5× SHA-256 64-hex: `W_0`, `ewc_anchor_w`, `fisher_omega`, `CorticalResidualHead128` y `SecondOrderMetacogCalibrator`; migración automática retrocompatible `v3 -> v4` sin tocar `W_0`), replay SWR balanceado **50/50** (`512` anclas aprendidas), lectura **Tri-Vía** (`W_0` 16D + **`CorticalResidualHead128`** `128→64 ReLU6→4` + atajo Dale `128→4`, `17,920` sinapsis Dale con EWC Fisher, entrenada solo en sueño + **`HopfieldCorticalBank` 128D × 4,096**), y **`SecondOrderMetacogCalibrator`** (`12D → 16D tanh + skip lineal → P(correct)`) con política selectiva en bucle cerrado (`FAST_COMMIT` / `VERIFY_AND_CONTRAST` / `ABSTAIN_QUARANTINE`) y auditoría exacta en Rust (`AUROC2`, `ECE`, `Brier`/`BSS`, `AURC`/`E-AURC`, `SelectiveAcc@70%`). |
+| **Red Viva Infinita v4.0 + Dual Dale 3.31M + Bóveda 2048D** | [`scripts/live_mind_infinite_loop.py`](../../scripts/live_mind_infinite_loop.py) | Orquesta Nivel 1 (vigilia + `BoundedLearningBuffer`), Nivel 2 (`AuraFepCorticalLanguageModel` base congelado + **`DedicatedLlmDialogueCortex` dual-columna Dale** `neural` `16384` + `neural_deep` `24576` → **`1,318,912`** sinapsis en diálogo, **`3,315,200` sinapsis Dale totales**, `WM-CA1 8K`, `256 KB` replay, `8,192` muestras/sueño, desacuerdo epistémico real `cortical_epistemic_js`) y Nivel 3 (`LongTermKnowledgeVaultV3` **IDF-2048D** + proyecciones JL 16D/128D sin fuga de etiquetas); historial conversacional **aislado por idioma (EN/ES/FR)**; verificación metacognitiva en bucle cerrado (`converse_metacog_verify` + `are_answers_consistent`); cierre seguro `SIGTERM`/`SIGINT` con `shutdown_consolidation`. |
 
 ---
 
@@ -32,69 +33,77 @@ A diferencia de un pipeline estático de "tres LLM pasándose texto" (`Flat_3xTe
 | [`PLAN.md`](PLAN.md) | Preregistro inmutable de hipótesis `H_C1..H_C8`, 8 brazos de ablación y 6 escenarios `S1–S6` | Congelado pre-código |
 | [`FROZEN.json`](FROZEN.json) & [`AUDIT.md`](AUDIT.md) | Hashes criptográficos SHA-256 de `trilayer_consciousness/` y auditoría automática | **`[AUDIT PASS] 8/8`** |
 | [`RESULTADOS.md`](RESULTADOS.md) | Resultados completos `DEV` y `CONFIRM` ciego (`N = 16` semillas, 8 brazos, traza `demo`, 4 figuras SVG) | **`8/8 CONFIRM PASS`** |
-| [`LIVE_V3_VALIDATION.md`](LIVE_V3_VALIDATION.md) | Suite de 6 experimentos cognitivos y ablaciones causales de `ECHO-AST-3L-LIVE v3.2` | **`6/6 PASS`** |
+| [`METACOGNITION_V4_BENCHMARK.md`](METACOGNITION_V4_BENCHMARK.md) | **Benchmark científico multi-semilla v4 (`N = 8` semillas × `160` sondas ciegas = `1,280` evaluaciones, IC 95%, `fig5` & `fig6`)** | **`PASS` (`AUROC2 = 0.9518`, `ECE = 0.0934`)** |
+| [`LIVE_V3_VALIDATION.md`](LIVE_V3_VALIDATION.md) | Suite ampliada de **8 experimentos cognitivos, metacognición y ablaciones causales** (`ECHO-AST-3L-LIVE v4.0`) | **`8/8 PASS`** |
 | [`LIVE_V3_REAL_LLM_REPORT.md`](LIVE_V3_REAL_LLM_REPORT.md) | Reporte comparativo de corridas vivas reales con `Qwen2.5-1.5B-Instruct` (v3.1 vs v3.2, Sueños `#30–#33`) | **`LIVE_LLM_HTTP` (`0` fallbacks)** |
+| [`artifacts/trilayer_consciousness_v1/metacognition_v4_benchmark.json`](../../artifacts/trilayer_consciousness_v1/metacognition_v4_benchmark.json) | Datos JSON del benchmark multi-semilla v4 (`N = 8`, 2,000 bootstrap IC 95% + p-valores pareados) | **`PASS` (`0` violaciones Dale)** |
+| [`artifacts/trilayer_consciousness_v1/live_v3_validation.json`](../../artifacts/trilayer_consciousness_v1/live_v3_validation.json) | Resultados JSON de los 8 experimentos de validación y ablaciones causales v4.0 | **`8/8 PASS`** |
 | [`artifacts/trilayer_consciousness_v1/confirm_report.json`](../../artifacts/trilayer_consciousness_v1/confirm_report.json) | Datos crudos `CONFIRM` (`0xB700..0xB70F`, `16` semillas × `8` brazos) | Sellado |
-| [`artifacts/trilayer_consciousness_v1/live_v3_validation.json`](../../artifacts/trilayer_consciousness_v1/live_v3_validation.json) | Resultados JSON de los 6 experimentos cognitivos y ablaciones causales v3.2 | `6/6 PASS` |
-| [`artifacts/trilayer_consciousness_v1/live_v3_2_real_llm_results.json`](../../artifacts/trilayer_consciousness_v1/live_v3_2_real_llm_results.json) | Telemetría íntegra de la sesión viva infinita v3.2 con `Qwen2.5-1.5B-Instruct` | `STOPPED_CLEAN` (`0` pérdidas) |
 
 ---
 
 ## 3. Síntesis de Resultados Verificados
 
-### 3.1 Núcleo `ECHO-AST-3L` — `CONFIRM` Ciego (`16` semillas `0xB700..0xB70F`, `8/8 PASS`)
+### 3.1 Benchmark Multi-Semilla de Metacognición Fiable v4 (`N = 8` semillas, `1,280` sondas ciegas, `0%` fuga)
 
-- **`H_C1` (Autonomía GWT + IOR + FEP en silencio):** cobertura `1.000`, `lock_in = 0.0119` vs `0.910` (`No_IOR`) y `1.000` (`Flat_3xTextRelay`).
-- **`H_C2` (Estela retardada $\Delta = 2$ + Costura temporal):** continuidad `0.962` vs `0.630` (`No_Delay_No_Seam`), ganancia causal de costura `S2Bind = +13.09 pp [+3.52, +22.27]`.
-- **`H_C3` (AST predictivo):** exactitud de auto-predicción `48.4%` (`+48.4 pp` vs `No_AST`), mejora Brier `-0.1889` (`0.033` vs `0.222` `No_AST` y `0.282` `Flat_3xTextRelay`).
-- **`H_C4` (Doble reflejo metacognitivo Capa 3):** escape de bucles obsesivos `+41.02 pp`, `F1_contradicción = 1.000`, reducción de dogmatismo sobre ecos `-86.91 pp` (`0.120` vs `0.989` `No_Layer3`).
-- **`H_C5` (Plasticidad rápida acotada + `W_0` inmutable):** `+21.72 pp` sobre red estática y `W_0` SHA-256 idéntico en `16/16` semillas durante vigilia.
-- **`H_C6` (5 barreras biológicas contra el "bucle de locura"):** `Unsafe_DirectCoreWrite` colapsa en locura (`0.734`, `RetA = 50%`, `W_0` roto `0/16`, violaciones Dale), mientras `Full_EchoAST3L` mantiene `RetA = 100%`, `madness = 0.211` (`Δ = -0.5233`), `0` violaciones Dale y `0` violaciones metabólicas.
-- **`H_C7` (Sueño desconectado EWC + SWR + Conel):** `100.0%` rechazo de trazas tóxicas, `100.0%` retención dual `A+B`, `42.01%` poda microglial, `0` violaciones Dale.
-- **`H_C8` (Determinismo y auditoría):** replay IEEE-754 bit-exacto en `0xB700`, `0` NaN/Inf, `8/8` tests Rust PASS.
+![Diagrama de Fiabilidad y Curva Riesgo-Cobertura](figures/fig5_metacog_v4_reliability_and_risk_coverage.svg)
 
-### 3.2 Suite Cognitiva y Ablaciones Causales `ECHO-AST-3L-LIVE v3.2` (`6/6 PASS`)
+![Resultados Multi-Semilla con IC 95%](figures/fig6_metacog_v4_multiseed_ablations.svg)
+
+Evaluado con protocolo estricto anti-fuga (`T1 = 140` entrenamiento → `T2 = 100` y `T3 = 90` calibración precuencial dentro de `train_buckets` → evaluación congelada ciega de `40` familiares + `60` held-out 15% + `30` OOD incontables disjuntas + `30` contradicciones adversariales disjuntas por semilla; 8/8 victorias pareadas en todas las dimensiones principales, `p = 0.003906`, `0` violaciones Dale):
+
+| Dimensión Metacognitiva / Cortical | Línea Base (Raw 1º-Orden / `W_0`) | `ECHO-AST-3L-LIVE v4.0` (Media e IC 95%) | Mejora |
+|---|---|---|---|
+| **Sensibilidad Tipo-2 (`AUROC2` ↑)** | `0.8987 [0.8852, 0.9111]` | **`0.9518 [0.9448, 0.9594]`** | `+0.0530` (`8/8` semillas) |
+| **Error de Calibración (`ECE` 10-bins ↓)** | `0.2613 [0.2466, 0.2726]` | **`0.0934 [0.0812, 0.1061]`** | `-0.1679` (`2.8×` menos error) |
+| **Puntuación Propia (`Brier` ↓ / `BSS` ↑)** | `0.2177 [0.2095, 0.2265]` | **`0.0867 [0.0800, 0.0926]`** (`BSS = +0.602`) | `8/8` semillas |
+| **Riesgo–Cobertura (`AURC` ↓ / `E-AURC` ↓)** | `0.2107 [0.1977, 0.2251]` | **`0.1871 [0.1731, 0.2000]`** (`E-AURC = 0.0220`) | Reducción estricta de riesgo |
+| **Exactitud Selectiva @ 70% / @ 50% (↑)** | `63.9%` (global `48.7%`) | **`67.0% [64.8%, 69.2%]`** (`@50% = 85.0%`) | `+18.3 pp` vs global |
+| **Abstención OOD / Incontables (↑)** | `0.0%` | **`98.8% [97.1%, 100.0%]`** | `237/240` sondas ciegas |
+| **Cuarentena Adversarial (↑)** | `0.0%` | **`100.0% [100.0%, 100.0%]`** | `240/240` contradicciones |
+| **Precisión en `FAST_COMMIT` (↑)** | `48.7%` (sin filtro) | **`92.9% [90.5%, 95.2%]`** | `+44.2 pp` en aceptación rápida |
+| **Generalización 4-clases Held-Out (0% fuga, ↑)** | `W_0`: `44.6% [37.3%, 51.9%]` | **Tri-Vía (`Res128+Hop128+W_0`):** **`63.1% [58.8%, 68.3%]`** | `+18.5 pp` (`Res128 = 63.5%`) |
+| **Envenenamiento de Memoria (Bucle Cerrado ↓)** | Política ciega: `50.0%` | **Control Cerrado v4:** **`0.0% [0.0%, 0.0%]`** (recall válido `97.1%`) | `0` corrupciones aceptadas |
+
+### 3.2 Suite Cognitiva, Metacognición y Ablaciones Causales `ECHO-AST-3L-LIVE v4.0` (`8/8 PASS`)
 
 | # | Experimento (`scripts/validate_live_mind_v3.py`) | Resultado | Evidencia clave |
 |---:|---|---|---|
-| 1 | **Continuidad bit-a-bit tras reinicio del proceso Rust** | ✅ PASS | `W_0`/`EWC`/`Fisher` SHA-256 64-hex idénticos, `max_prob_diff = 0.0`, `0` discrepancias en 10 ticks gemelos, checkpoint adulterado rechazado |
-| 2 | **Aprendizaje fuera de corpus (24 hechos sintéticos inéditos)** | ✅ PASS | BPB `5.2623 → 0.5123` (`Δ = -4.7500`), PPL `38.38 → 1.43`, Bóveda `0 → 24/24`, Hopfield `100%`, olvido `canon_md = +0.0000` |
-| 3 | **No olvido tras 100 conceptos nuevos + Doble Vía 64D** | ✅ PASS | Recarga disco `130/130` (`disk_sync = 100%`, `10/10` updates), `RetCore = 100.0%`, `RetLinW0 = 60.0%`, **`RetDual64D = 100.0%`**, `HopCls = 100.0%`, `canon_md_Δ = +0.0000` |
-| 4 | **Generalización (15% held-out ciego 0% fuga + parafraseo)** | ✅ PASS | Held-out `4.9765 → 2.5343 BPB` (`Δ = -2.4422`), parafraseo Top-1/Top-3 `100%`, 4-clases sin fuga: `W_0 = 41.2%` → **`Dual64D = 43.8%`** (azar `25.0%`) |
-| 5 | **Autonomía, conflictos, idioma (D.2) y *Discovery-First* (D.1)** | ✅ PASS | Recall conflictos `90%`, `0%` FP (`0/3` falsos positivos por formato), `100%` corrupciones bloqueadas, framing EN/ES/FR `True`, `24/24` inéditos + `4/4` verificaciones |
-| 6 | **Ablación causal controlada (4 brazos)** | ✅ PASS | `Full_LiveV3` supera estrictamente a `No_Sleep`, `No_Vault` y `No_Interlocutor` en sus respectivos ejes causales |
+| 1 | **Continuidad bit-a-bit tras reinicio (5× SHA-256)** | ✅ PASS | `W_0`/`EWC`/`Fisher`/`Res128`/`Metacog` SHA-256 64-hex idénticos, `max_prob_diff = 0.0`, `max_meta_diff = 0.0`, `0` discrepancias en 10 ticks gemelos, checkpoint adulterado rechazado |
+| 2 | **Aprendizaje fuera de corpus (24 hechos, Dual Dale 1.32M)** | ✅ PASS | BPB `5.2709 → 0.5869` (`Δ = -4.6840`), PPL `38.61 → 1.502`, Bóveda `0 → 24/24`, Hopfield 128D `100%`, `0` violaciones Dale, olvido `canon_md = +0.0000` |
+| 3 | **No olvido tras 100 conceptos nuevos + Tri-Vía 128D** | ✅ PASS | Recarga disco `130/130` (`disk_sync = 100%`, `10/10` updates), `RetCore = 100.0%`, **`RetRes128 = 96.9%`**, **`RetTri128 = 100.0%`**, `HopCls = 100.0%`, `canon_md_Δ = +0.0000` |
+| 4 | **Generalización (15% held-out 0% fuga + parafraseo + Res128)** | ✅ PASS | Held-out `4.9723 → 2.5266 BPB` (`Δ = -2.4457`), parafraseo Top-1/Top-3 `100%`, 4-clases sin fuga: `W_0 = 36.2%` → **`Res128 = 52.5%` / `Tri128 = 52.5%`** (azar `25.0%`) |
+| 5 | **Autonomía, conflictos, auto-consistencia, idioma aislado y discovery** | ✅ PASS | Recall conflictos `90%`, `0%` FP (`fmt_FP = 0`), auto-consistencia `True`, historial EN/ES/FR aislado `True`, `24/24` inéditos + `4/4` verificaciones |
+| 6 | **Ablación causal base (4 brazos)** | ✅ PASS | `Full_LiveV4` supera estrictamente a `No_Sleep`, `No_Vault` y `No_Interlocutor` en sus respectivos ejes causales |
+| 7 | **Metacognición Tipo-2 fiable multi-semilla (`N = 5`, `800` sondas)** | ✅ PASS | `AUROC2 = 0.9529`, `ECE = 0.0854`, `0` violaciones Dale |
+| 8 | **Ablación causal de metacognición y bucle cerrado (4 brazos)** | ✅ PASS | `Full_LiveV4` (`AUROC2 = 0.9644`, `ECE = 0.0777`, `HO4 = 63.3%`, `Poison = 0.0%`) supera a `No_MetaCalib_RawConf` (`ECE = 0.2531`), `No_Residual128_LinearW0` (`HO4 = 40.0%`) y `No_ClosedLoop_Verify` (`Poison = 50.0%`) |
 
-### 3.3 Sesión Viva Real con `Qwen2.5-1.5B-Instruct` (`LIVE_LLM_HTTP`, v3.1 → v3.2)
+### 3.3 Núcleo Congelado `ECHO-AST-3L` — `CONFIRM` Ciego (`16` semillas `0xB700..0xB70F`, `8/8 PASS`)
 
-- **Turnos HTTP reales v3.2:** `47/47` (`0` fallbacks, latencia mediana `17.1 s`), selección **`40` inéditos (`85.1%`) / `7` verificaciones espaciadas (`14.9%`)**.
-- **Salto en descubrimiento y consolidación (v3.1 → v3.2):** tasa de promoción **`4.8% → 55.3%` (`11.5×`)**, nuevos conceptos consolidados en bóveda **`+1 → +26` (`964 → 990`)**, nuevos prototipos Hopfield **`+0 → +26` (`377 → 403`)**.
-- **Alineación lingüística (D.2):** preguntas en inglés contestadas en español bajaron de **`4/42` (`9.5%`) → `0/36` (`0.0%`)**.
-- **Estabilidad–plasticidad (D.3):** `RetCore = 100.0%`, `RetLinW0 = 43.3%` (límite lineal transparente en `4×16`), **`RetDual64D = 100.0%`**, `Hopfield recall = 100.0%`, `Hopfield class retention = 100.0%`, `0` violaciones Dale (`2,637,824` sinapsis).
-- **Compresión held-out y cero olvido:** `HeldOut 15% = 1.3745 BPB` (`Δ = -0.0947`, mejor marca histórica), `canon_md_Δ = +0.0000` (snapshot inmutable `canonical_eval_md_frozen.bin`).
-- **Intercepción real de alucinaciones:** durante verificación espaciada, `ECHO-AST-3L v3.2` bloqueó respuestas erróneas en vivo de `Qwen2.5-1.5B-Instruct` (`aa_265`: *June* vs *"August"*; `aa_193`: *Stack of coins appearance* vs *"cord entanglement"*; `aa_183` guías OMS malaria).
+- **`H_C1–H_C8`:** cobertura en silencio `1.000`, continuidad de costura `0.962` (`S2Bind = +13.09 pp`), auto-predicción AST `+48.4 pp` (`Brier -0.1889`), escape de bucles `+41.02 pp`, `F1_contradicción = 1.000`, barrera anti-locura (`RetA = 100%`, `madness -0.5233` vs `Unsafe_DirectCoreWrite`), `100%` rechazo tóxico en sueño, `0` violaciones Dale y replay IEEE-754 bit-exacto.
 
 ---
 
-## 4. Comandos de Reproducción Exacta desde `main`
+## 4. Comandos de Reproducción Exacta
 
 ```bash
-# 1. Pruebas y auditoría del núcleo congelado ECHO-AST-3L (8/8 tests + 8/8 AUDIT PASS)
+# 1. Pruebas y auditoría del núcleo congelado ECHO-AST-3L y AURA v3 Genesis
 (cd trilayer_consciousness && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test --release)
 python3 scripts/trilayer_freeze_and_plot.py audit
 python3 aura-engine/freeze_and_verify_v3.py audit
 
-# 2. Pruebas y compilación release del puente persistente v3.2 (5/5 tests, 0 warnings)
+# 2. Pruebas y compilación release del puente persistente v4.0 (8/8 tests, 0 warnings)
 (cd trilayer_live && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test --release && cargo build --release)
 
-# 3. Suite cognitiva y ablaciones causales v3.2 (6/6 PASS)
+# 3. Benchmark científico multi-semilla de metacognición fiable (N = 8, 1,280 sondas ciegas + fig5/fig6)
+python3 -u scripts/validate_metacognition_v4.py
+
+# 4. Suite cognitiva, metacognición y ablaciones causales v4.0 (8/8 PASS)
 python3 -u scripts/validate_live_mind_v3.py
 
-# 4. Ejecutar la Red Viva en simulación offline (1 ciclo de prueba)
-python3 -u scripts/live_mind_infinite_loop.py --max-sleeps 1 --wake-ticks-per-cycle 60 --tick-sleep 0.0
-
-# 5. Ejecutar la Red Viva en modo infinito conectada a un LLM real OpenAI-compatible (Ollama / vLLM / llama-server)
+# 5. Ejecutar la Red Viva v4.0 en modo infinito conectada a un LLM real OpenAI-compatible (Ollama / vLLM / llama-server)
 python3 -u scripts/live_mind_infinite_loop.py \
-  --max-sleeps 0 --wake-ticks-per-cycle 80 --buffer-bytes 65536 --tick-sleep 0.0 \
+  --max-sleeps 0 --wake-ticks-per-cycle 80 --buffer-bytes 65536 --sleep-neural-samples 8192 --tick-sleep 0.0 \
   --llm-api-base http://127.0.0.1:8088/v1 --llm-model qwen2.5-1.5b-instruct --llm-max-tokens 72
 
 # 6. Consultar estado vivo o detener con consolidación final sin pérdida
@@ -106,7 +115,6 @@ kill -TERM "$(cat data/live_mind/live_mind.pid)"
 
 ## 5. Alcance Científico Honesto y Limitaciones
 
-1. **Cognición persistente funcional $\neq$ experiencia subjetiva (*qualia*):** esta arquitectura demuestra continuidad de estado bit-a-bit, autorregulación metabólica, inhibición metacognitiva, retención sin olvido catastrófico e intercepción de alucinaciones bajo pruebas reproducibles; no demuestra fenomenología subjetiva ni AGI.
-2. **Límite lineal de `W_0` vs Doble Vía 64D:** `W_0` (`4×16 = 64` pesos) protege al `100%` la identidad núcleo bajo SWR 50/50 + EWC, pero satura linealmente cerca del `43–52%` al acumular `224+` hechos textuales de alta entropía; la retención del `100%` proviene explícitamente del desacoplamiento complementario con `HopfieldCorticalBank` 64D × 2,048, reportándose ambas cifras por separado.
-3. **Inercia multilingüe en modelos pequeños (1.5B):** aunque el *framing* v3.2 eliminó el `100%` de las respuestas en español sobre preguntas en inglés (`0/36`), en modelos de `1.5B` un historial deslizante dominado por inglés puede inducir *Spanglish* al cambiar súbitamente a español o francés.
-4. **Verificación epistémica:** un hecho nuevo generado por un LLM sin referencia previa en la bóveda se etiqueta siempre como `grounding_tier = "live_llm_unverified"`; el sistema separa estrictamente estabilidad estructural interna de veracidad factual externa.
+1. **Metacognición funcional verificada $\neq$ experiencia subjetiva (*qualia*):** `ECHO-AST-3L-LIVE v4.0` demuestra estadísticamente (`N = 8`, `1,280` sondas ciegas) sensibilidad metacognitiva Tipo-2 (`AUROC2 = 0.9518`), calibración (`ECE = 0.0934`, `BSS = +0.602`), abstención ante consultas OOD/incontables (`98.8%`) y prevención de envenenamiento de memoria en bucle cerrado (`0.0%`); no demuestra fenomenología subjetiva ni AGI.
+2. **Desacoplamiento Tri-Vía 128D transparente:** `W_0` (`4×16`) protege al `100%` la identidad núcleo pero satura linealmente cerca del `44.6%` en texto held-out 4-clases; **`CorticalResidualHead128`** (`17,920` sinapsis Dale con EWC) + **`HopfieldCorticalBank` 128D × 4,096** elevan la generalización real sin fuga a **`63.1%`** (`+18.5 pp`) y la retención a **`100.0%`**, reportándose siempre las tres vías por separado.
+3. **Verificación epistémica frente a LLMs externos:** cualquier hecho nuevo generado por un LLM sin referencia previa en la bóveda se etiqueta como `grounding_tier = "live_llm_unverified"`; cuando el calibrador Tipo-2 emite `VERIFY_AND_CONTRAST` o `ABSTAIN_QUARANTINE`, el lazo cerrado ejecuta un segundo turno de contraste y bloquea la promoción si detecta auto-inconsistencia.
