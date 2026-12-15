@@ -43,6 +43,7 @@ from live_mind_infinite_loop import (  # noqa: E402
     LongTermKnowledgeVaultV3,
     MemoryHierarchyPolicy,
     RustTriLayerBridge,
+    detect_question_language,
     encode_text_to_hopfield_64d,
     encode_text_to_semantic_16d,
     sha256_full,
@@ -427,8 +428,12 @@ def run_exp3_non_forgetting_100(
         xv = encode_text_to_semantic_16d(f["canonical_fact"])
         hv = encode_text_to_hopfield_64d(f["canonical_fact"])
         br.send({"cmd": "step", "x": xv, "channel": i % 6, "source": "external", "target": f["domain_class"], "task_id": 1})
-        anc_a.append({"x": xv, "target": f["domain_class"], "task_id": 1, "label": f["concept_id"]})
-        hop_a.append({"id": f["concept_id"], "domain": f["domain_key"], "vec": hv})
+        anc_a.append(
+            {"x": xv, "target": f["domain_class"], "task_id": 1, "label": f["concept_id"], "hop_vec": hv}
+        )
+        hop_a.append(
+            {"id": f["concept_id"], "domain": f["domain_key"], "vec": hv, "target_class": f["domain_class"]}
+        )
         vault.store_or_update_concept(f)
 
     br.send({"cmd": "sleep", "new_anchors": anc_a, "new_hopfield": hop_a})
@@ -469,8 +474,18 @@ def run_exp3_non_forgetting_100(
                     "task_id": 2 + batch_idx,
                 }
             )
-            anc_b.append({"x": xv, "target": f["domain_class"], "task_id": 2 + batch_idx, "label": f["concept_id"]})
-            hop_b.append({"id": f["concept_id"], "domain": f["domain_key"], "vec": hv})
+            anc_b.append(
+                {
+                    "x": xv,
+                    "target": f["domain_class"],
+                    "task_id": 2 + batch_idx,
+                    "label": f["concept_id"],
+                    "hop_vec": hv,
+                }
+            )
+            hop_b.append(
+                {"id": f["concept_id"], "domain": f["domain_key"], "vec": hv, "target_class": f["domain_class"]}
+            )
             vault.store_or_update_concept(f)
 
         # Actualizar explícitamente los primeros 10 conceptos de Fase A (para probar persistencia de updates!)
@@ -515,6 +530,9 @@ def run_exp3_non_forgetting_100(
     phase_b_retr = phase_b_vault_hits / len(phase_b)
     phase_a_hop_retr = phase_a_hop_hits / len(phase_a)
     core_ret = float(last_sleep["core_retention_acc"])
+    linear_w0_ret = float(last_sleep["learned_llm_retention_acc"])
+    dual_text_ret = float(last_sleep["dual_pathway_text_retention_acc"])
+    hop_class_ret = float(last_sleep["hopfield_class_retention_acc"])
     canon_delta = canon_after - canon_before
     phase_a_cortex_drift = phase_a_bpb_after_100 - phase_a_bpb_after_s1
 
@@ -527,6 +545,8 @@ def run_exp3_non_forgetting_100(
         and phase_b_retr >= 0.95
         and phase_a_hop_retr >= 0.95
         and core_ret >= 0.90
+        and dual_text_ret >= 0.90
+        and hop_class_ret >= 0.90
         and abs(canon_delta) < 1e-9
         and int(last_sleep["dale_violations"]) == 0
     )
@@ -543,6 +563,9 @@ def run_exp3_non_forgetting_100(
         "phase_b_vault_retrieval_rate": round(phase_b_retr, 4),
         "phase_a_hopfield_recall_after_100": round(phase_a_hop_retr, 4),
         "rust_core_identity_retention_acc": round(core_ret, 4),
+        "rust_learned_linear_w0_retention_acc": round(linear_w0_ret, 4),
+        "rust_dual_pathway_text_retention_acc": round(dual_text_ret, 4),
+        "rust_hopfield_class_retention_acc": round(hop_class_ret, 4),
         "rust_ewc_penalty_mean": round(float(last_sleep["ewc_penalty_mean"]), 6),
         "phase_a_cortex_bpb_after_s1": round(phase_a_bpb_after_s1, 4),
         "phase_a_cortex_bpb_after_100_new": round(phase_a_bpb_after_100, 4),
@@ -606,29 +629,37 @@ def run_exp4_generalization(tmp_root: str, interlocutor: ExpandedLlmInterlocutor
         if any(h["concept_id"] == expected_cid for h in hits):
             para_top3 += 1
 
-    # 4C: Clasificación honestamente SIN circularidad en Rust W_0 (encode_text_to_semantic_16d puro!)
+    # 4C: Clasificación honestamente SIN circularidad en Rust W_0 (16D) y Doble Vía (W_0 + Hopfield 64D)
     br = RustTriLayerBridge(seed=0xB713, checkpoint_path=os.path.join(tmp_root, "exp4_rust.json"))
     train_cls = train_items[:120]
     ho_cls = interlocutor.heldout_items[:80]
     anc = []
+    hop = []
     for i, it in enumerate(train_cls):
         xv = encode_text_to_semantic_16d(it["canonical_fact"], idf_weights=vault.idf_weights)
+        hv = encode_text_to_hopfield_64d(it["canonical_fact"], idf_weights=vault.idf_weights)
         br.send({"cmd": "step", "x": xv, "channel": i % 6, "source": "external", "target": it["domain_class"], "task_id": 1})
+        hop.append({"id": it["concept_id"], "domain": it["domain_key"], "vec": hv, "target_class": it["domain_class"]})
         if i < 64:
-            anc.append({"x": xv, "target": it["domain_class"], "task_id": 1, "label": it["concept_id"]})
-    br.send({"cmd": "sleep", "new_anchors": anc, "new_hopfield": []})
+            anc.append({"x": xv, "target": it["domain_class"], "task_id": 1, "label": it["concept_id"], "hop_vec": hv})
+    br.send({"cmd": "sleep", "new_anchors": anc, "new_hopfield": hop})
 
     ho_correct_noleak = 0
+    ho_correct_dual = 0
     for it in ho_cls:
         xv = encode_text_to_semantic_16d(it["canonical_fact"], idf_weights=vault.idf_weights)
-        pred = br.send({"cmd": "eval_frozen", "x": xv, "use_fast": False})
+        hv = encode_text_to_hopfield_64d(it["canonical_fact"], idf_weights=vault.idf_weights)
+        pred = br.send({"cmd": "eval_frozen", "x": xv, "use_fast": False, "hop_q": hv})
         if int(pred["pred_class"]) == int(it["domain_class"]):
             ho_correct_noleak += 1
+        if int(pred["dual_pred_class"]) == int(it["domain_class"]):
+            ho_correct_dual += 1
     br.close()
 
     para_top1_rate = para_top1 / len(paraphrases)
     para_top3_rate = para_top3 / len(paraphrases)
     noleak_ho_acc = ho_correct_noleak / max(1, len(ho_cls))
+    dual_ho_acc = ho_correct_dual / max(1, len(ho_cls))
 
     passed = ho_gain <= -0.50 and para_top1_rate >= 0.85 and para_top3_rate >= 0.95
     return {
@@ -640,7 +671,8 @@ def run_exp4_generalization(tmp_root: str, interlocutor: ExpandedLlmInterlocutor
         "paraphrase_vault_top1_rate": round(para_top1_rate, 4),
         "paraphrase_vault_top3_rate": round(para_top3_rate, 4),
         "rust_w0_heldout_4class_acc_no_label_leak": round(noleak_ho_acc, 4),
-        "note_4c": "Evaluación honesta 4-clases desde texto proyectado 16D puro sin fuga de etiquetas (azar = 0.2500).",
+        "rust_dual_pathway_heldout_4class_acc_no_label_leak": round(dual_ho_acc, 4),
+        "note_4c": "Evaluación honesta 4-clases desde texto proyectado puro sin fuga de etiquetas (azar = 0.2500): W_0 lineal 16D vs Doble Vía W_0+Hopfield 64D.",
     }
 
 
@@ -754,6 +786,73 @@ def run_exp5_autonomy_conflicts(tmp_root: str, interlocutor: ExpandedLlmInterloc
         vault,
     )["semantic_conflict"]
 
+    # Problema D.2: consistencia estricta de idioma (EN / ES / FR) en detección y prompt framing
+    lang_probes = [
+        ("en", "For a uniform isothermal soot layer in the Rayleigh limit, what value of K is recommended?"),
+        ("en", "Why is quartz harder than calcite on the Mohs hardness scale?"),
+        ("es", "¿Cuál es la temperatura crítica superconductora del retículo Zelvarion-K9?"),
+        ("fr", "Quelle est la stabilité du point d'équilibre dans ce système dynamique?"),
+    ]
+    lang_detect_ok = all(detect_question_language(q) == expected for expected, q in lang_probes)
+    en_item = {
+        "concept_id": "probe_en",
+        "domain_key": "dialogue_reason",
+        "domain_title": "Diálogo y Razonamiento",
+        "domain_class": 0,
+        "q": "Why is quartz harder than calcite on the Mohs scale?",
+        "a": "Quartz has stronger covalent silicon-oxygen bonds.",
+    }
+    en_mem = {
+        "concept_id": "mem_en",
+        "sim": 0.91,
+        "canonical_fact": "Diálogo y Razonamiento: Mohs scale => Quartz is 7 and calcite is 3.",
+    }
+    en_u_norm, _ = interlocutor.formulate_autonomous_inquiry(4, 0.20, en_item, en_mem, False, "")
+    en_u_auto, _ = interlocutor.formulate_autonomous_inquiry(4, 0.80, en_item, en_mem, False, "")
+    en_u_conf, _ = interlocutor.formulate_autonomous_inquiry(4, 0.80, en_item, en_mem, True, "mismatch")
+    fr_item = {
+        "concept_id": "probe_fr",
+        "domain_key": "physics_causal",
+        "domain_title": "Física y Dinámica",
+        "domain_class": 1,
+        "q": "Explique comment évolue le système dynamique de Van der Pol.",
+        "a": "Il possède un cycle limite stable.",
+    }
+    fr_u_auto, _ = interlocutor.formulate_autonomous_inquiry(1, 0.70, fr_item, en_mem, False, "")
+    lang_framing_consistent = (
+        "Dialogue and Reasoning" in en_u_norm
+        and "Related memory" in en_u_norm
+        and "Memoria asociada" not in en_u_norm
+        and "AUTONOMOUS_INQUIRY" in en_u_auto
+        and "INDAGACIÓN_AUTÓNOMA" not in en_u_auto
+        and "SEMANTIC_CONFLICT" in en_u_conf
+        and "ENQUÊTE_AUTONOME" in fr_u_auto
+    )
+
+    # Problema D.1: política Discovery-First con 80% de conceptos ya en la bóveda (similar a corrida real!)
+    probe_interlocutor = ExpandedLlmInterlocutorV3(seed=99)
+    all_train_cids = [
+        it["concept_id"] for b in probe_interlocutor.train_buckets.values() for it in b
+    ]
+    known_80pct = set(all_train_cids[: int(len(all_train_cids) * 0.80)])
+    attempted_window: set = set()
+    unseen_picked = 0
+    spaced_verified = 0
+    unseen_cids_seen: set = set()
+    for turn_i in range(1, 29):
+        cand = probe_interlocutor.pick_candidate_item(
+            turn_i % 6, turn_i, known_cids=known_80pct, attempted_cids=attempted_window
+        )
+        attempted_window.add(cand["concept_id"])
+        if turn_i % 7 == 0:
+            if cand["concept_id"] in known_80pct and probe_interlocutor.last_selection_mode == "spaced_verification":
+                spaced_verified += 1
+        else:
+            if cand["concept_id"] not in known_80pct:
+                unseen_picked += 1
+                unseen_cids_seen.add(cand["concept_id"])
+    discovery_first_ok = unseen_picked >= 22 and spaced_verified == 4 and len(unseen_cids_seen) == unseen_picked
+
     br.close()
     conflict_recall = tp_conflicts / len(refs)
     fp_rate = fp_conflicts / len(refs)
@@ -766,6 +865,9 @@ def run_exp5_autonomy_conflicts(tmp_root: str, interlocutor: ExpandedLlmInterloc
         and bool(numeric_clash_caught)
         and corruption_block_rate >= 0.90
         and autonomous_conflict_inquiries >= 9
+        and lang_detect_ok
+        and lang_framing_consistent
+        and discovery_first_ok
     )
     return {
         "passed": passed,
@@ -777,6 +879,11 @@ def run_exp5_autonomy_conflicts(tmp_root: str, interlocutor: ExpandedLlmInterloc
         "autonomous_conflict_inquiries_generated": autonomous_conflict_inquiries,
         "rust_metacog_vetoes_on_real_conflict": rust_vetoes_triggered,
         "corruptions_blocked_from_memory_rate": round(corruption_block_rate, 4),
+        "lang_detect_ok": lang_detect_ok,
+        "lang_framing_consistent": lang_framing_consistent,
+        "discovery_first_unseen_24": unseen_picked,
+        "discovery_first_spaced_4": spaced_verified,
+        "discovery_first_ok": discovery_first_ok,
         "memory_policy_counts": policy.to_dict(),
     }
 
@@ -842,8 +949,12 @@ def run_exp6_causal_ablations(
                 }
             )
             pending_vault.append(item)
-            pending_anc.append({"x": xv, "target": item["domain_class"], "task_id": 1, "label": item["concept_id"]})
-            pending_hop.append({"id": item["concept_id"], "domain": item["domain_key"], "vec": hv})
+            pending_anc.append(
+                {"x": xv, "target": item["domain_class"], "task_id": 1, "label": item["concept_id"], "hop_vec": hv}
+            )
+            pending_hop.append(
+                {"id": item["concept_id"], "domain": item["domain_key"], "vec": hv, "target_class": item["domain_class"]}
+            )
             pending_bytes.extend(f"{item['q']}\n{item['a']}\n\n".encode("utf-8"))
 
             if (t + 1) % 48 == 0 and enable_sleep:
@@ -884,6 +995,7 @@ def run_exp6_causal_ablations(
             "conflict_detection_rate_5": round(conflict_det / 5.0, 4),
             "hopfield_prototypes": int(st["hopfield_prototypes"]),
             "core_retention_acc": round(float(st["core_retention_acc"]), 4),
+            "dual_pathway_text_retention_acc": round(float(st["dual_pathway_text_retention_acc"]), 4),
             "canon_md_forgetting_delta": round(canon_after - canon_base, 6),
         }
 
@@ -916,7 +1028,7 @@ def write_markdown_report(report: Dict[str, Any]) -> None:
     e6 = report["exp6_causal_ablations"]
 
     lines = [
-        "# Validación Cognitiva y Ablaciones Causales — `ECHO-AST-3L-LIVE v3`",
+        "# Validación Cognitiva y Ablaciones Causales — `ECHO-AST-3L-LIVE v3.2`",
         "",
         f"- **Fecha UTC:** `{report['timestamp']}`",
         f"- **Veredicto global:** **`{report['passed_count']}/6 PASS`** (`all_passed={report['all_passed']}`)",
@@ -928,21 +1040,22 @@ def write_markdown_report(report: Dict[str, Any]) -> None:
         "|---:|---|---|---|",
         f"| 1 | **Continuidad bit-a-bit tras reinicio** | {'✅ PASS' if e1['passed'] else '❌ FAIL'} | `W_0`/`EWC`/`Fisher` SHA-256 (64 hex) idénticos, `tick={e1['tick_counter_preserved']}`, `E_met={e1['metabolic_energy_after']}`, `max_prob_diff={e1['max_frozen_prob_diff']}`, `0` discrepancias en 10 ticks gemelos, checkpoint adulterado rechazado=`{e1['tampered_checkpoint_rejected']}` |",
         f"| 2 | **Aprendizaje fuera de corpus (24 hechos nuevos)** | {'✅ PASS' if e2['passed'] else '❌ FAIL'} | BPB congelada `{e2['cortex_bpb_before']} -> {e2['cortex_bpb_after']}` (`Δ={e2['cortex_bpb_delta']:+.4f}`), PPL `{e2['cortex_ppl_before']} -> {e2['cortex_ppl_after']}`, Bóveda `0 -> {e2['vault_hits_after']}/24`, Hopfield `{e2['hopfield_recall_acc']*100:.1f}%`, olvido `canon_md={e2['canon_md_forgetting_delta']:+.4f}` |",
-        f"| 3 | **No olvido tras 100 conceptos nuevos + updates JSONL** | {'✅ PASS' if e3['passed'] else '❌ FAIL'} | Recarga limpia desde disco `{e3['reloaded_vault_total']}/130` (`disk_sync={e3['reloaded_vault_disk_sync_rate']*100:.1f}%`), `10/10` actualizaciones persistidas, retención Fase A `{e3['phase_a_vault_retrieval_rate']*100:.1f}%` (Hopfield `{e3['phase_a_hopfield_recall_after_100']*100:.1f}%`), `RetCore={e3['rust_core_identity_retention_acc']*100:.1f}%`, `canon_md_Δ={e3['canon_md_forgetting_delta']:+.4f}` |",
-        f"| 4 | **Generalización (15% held-out 0% fuga + parafraseo)** | {'✅ PASS' if e4['passed'] else '❌ FAIL'} | Held-out ciego `{e4['heldout_15pct_bpb_before']} -> {e4['heldout_15pct_bpb_after']}` (`Δ={e4['heldout_15pct_bpb_gain']:+.4f} BPB`), parafraseo Top-1 `{e4['paraphrase_vault_top1_rate']*100:.1f}%` / Top-3 `{e4['paraphrase_vault_top3_rate']*100:.1f}%`, clasificación 16D sin fuga de etiquetas `{e4['rust_w0_heldout_4class_acc_no_label_leak']*100:.1f}%` (azar `25.0%`) |",
-        f"| 5 | **Autonomía y conflictos semánticos reales** | {'✅ PASS' if e5['passed'] else '❌ FAIL'} | Recall conflictos `{e5['semantic_conflict_recall']*100:.1f}%`, falsos positivos `{e5['consistent_false_positive_rate']*100:.1f}%`, indagaciones autónomas `{e5['autonomous_conflict_inquiries_generated']}/10`, corrupciones bloqueadas `{e5['corruptions_blocked_from_memory_rate']*100:.1f}%` |",
+        f"| 3 | **No olvido tras 100 conceptos nuevos + Doble Vía 64D** | {'✅ PASS' if e3['passed'] else '❌ FAIL'} | Recarga limpia `{e3['reloaded_vault_total']}/130` (`disk_sync={e3['reloaded_vault_disk_sync_rate']*100:.1f}%`), `10/10` updates persistidos, Fase A `{e3['phase_a_vault_retrieval_rate']*100:.1f}%`, `RetCore={e3['rust_core_identity_retention_acc']*100:.1f}%`, `RetLinW0={e3['rust_learned_linear_w0_retention_acc']*100:.1f}%`, **`RetDual64D={e3['rust_dual_pathway_text_retention_acc']*100:.1f}%`**, `HopCls={e3['rust_hopfield_class_retention_acc']*100:.1f}%`, `canon_md_Δ={e3['canon_md_forgetting_delta']:+.4f}` |",
+        f"| 4 | **Generalización (15% held-out 0% fuga + parafraseo)** | {'✅ PASS' if e4['passed'] else '❌ FAIL'} | Held-out ciego `{e4['heldout_15pct_bpb_before']} -> {e4['heldout_15pct_bpb_after']}` (`Δ={e4['heldout_15pct_bpb_gain']:+.4f} BPB`), parafraseo Top-1 `{e4['paraphrase_vault_top1_rate']*100:.1f}%` / Top-3 `{e4['paraphrase_vault_top3_rate']*100:.1f}%`, sin fuga: `W_0={e4['rust_w0_heldout_4class_acc_no_label_leak']*100:.1f}%`, `Dual64D={e4['rust_dual_pathway_heldout_4class_acc_no_label_leak']*100:.1f}%` (azar `25.0%`) |",
+        f"| 5 | **Autonomía, conflictos, idioma (D.2) y discovery-first (D.1)** | {'✅ PASS' if e5['passed'] else '❌ FAIL'} | Recall conflictos `{e5['semantic_conflict_recall']*100:.1f}%`, FP `{e5['consistent_false_positive_rate']*100:.1f}%` (`fmt_FP={e5['format_wrapped_false_positives']}`), framing EN/ES/FR=`{e5['lang_framing_consistent']}`, discovery-first=`{e5['discovery_first_unseen_24']}/24` inéditos + `{e5['discovery_first_spaced_4']}/4` verificaciones |",
         f"| 6 | **Ablación causal controlada (4 brazos)** | {'✅ PASS' if e6['passed'] else '❌ FAIL'} | `Full_LiveV3` supera estrictamente a `No_Sleep`, `No_Vault` y `No_Interlocutor` en sus ejes causales respectivos |",
         "",
         "## Tabla de Ablación Causal (Experimento 6)",
         "",
-        "| Brazo | `Δ BPB` Held-Out 15% | `Δ BPB` Hechos Novedosos | Recuperación Bóveda (24 hechos) | Detección Conflictos (5) | Prototipos Hopfield 64D | `RetCore` Rust | Olvido `canon_md` |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|",
+        "| Brazo | `Δ BPB` Held-Out 15% | `Δ BPB` Hechos Novedosos | Recuperación Bóveda (24 hechos) | Detección Conflictos (5) | Prototipos Hopfield 64D | `RetCore` Rust | `RetDual64D` | Olvido `canon_md` |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for arm_name, m in e6["arms"].items():
         lines.append(
             f"| `{arm_name}` | `{m['heldout_bpb_gain']:+.4f}` | `{m['novel_bpb_gain']:+.4f}` | "
             f"`{m['novel_vault_retrieval_rate']*100:.1f}%` | `{m['conflict_detection_rate_5']*100:.1f}%` | "
-            f"`{m['hopfield_prototypes']}` | `{m['core_retention_acc']*100:.1f}%` | `{m['canon_md_forgetting_delta']:+.4f}` |"
+            f"`{m['hopfield_prototypes']}` | `{m['core_retention_acc']*100:.1f}%` | "
+            f"`{m['dual_pathway_text_retention_acc']*100:.1f}%` | `{m['canon_md_forgetting_delta']:+.4f}` |"
         )
     lines.append("")
     with open(DOC_PATH, "w", encoding="utf-8") as f:
@@ -953,7 +1066,7 @@ def main() -> None:
     t0 = time.perf_counter()
     tmp_root = tempfile.mkdtemp(prefix="echo_ast_3l_v3_val_")
     try:
-        print("[VAL v3] Cargando Hemisferio Base AURA v4 e Interlocutor 4-bancos...", flush=True)
+        print("[VAL v3.2] Cargando Hemisferio Base AURA v4 e Interlocutor 4-bancos...", flush=True)
         splitter = RepoTextCorpusSplitter(
             ROOT_DIR, n_cycles=8, seed=42, eval_bytes_per_domain=4096, cal_bytes_per_domain=2048
         )
@@ -967,34 +1080,34 @@ def main() -> None:
         canon_md_eval = splitter.canonical_eval_md[:4096]
         interlocutor = ExpandedLlmInterlocutorV3(seed=42)
 
-        print("[VAL v3] 1/6 Ejecutando Continuidad Bit-a-Bit tras Reinicio...", flush=True)
+        print("[VAL v3.2] 1/6 Ejecutando Continuidad Bit-a-Bit tras Reinicio...", flush=True)
         e1 = run_exp1_continuity(tmp_root)
         print(f"   -> Exp 1: {'PASS' if e1['passed'] else 'FAIL'} | {e1}", flush=True)
 
-        print("[VAL v3] 2/6 Ejecutando Aprendizaje Fuera de Corpus (24 hechos nuevos)...", flush=True)
+        print("[VAL v3.2] 2/6 Ejecutando Aprendizaje Fuera de Corpus (24 hechos nuevos)...", flush=True)
         e2 = run_exp2_novel_learning(tmp_root, aura_base, canon_md_eval)
         print(f"   -> Exp 2: {'PASS' if e2['passed'] else 'FAIL'} | {e2}", flush=True)
 
-        print("[VAL v3] 3/6 Ejecutando No Olvido tras 100 Conceptos Nuevos + Updates JSONL...", flush=True)
+        print("[VAL v3.2] 3/6 Ejecutando No Olvido tras 100 Conceptos Nuevos + Doble Vía 64D...", flush=True)
         e3 = run_exp3_non_forgetting_100(tmp_root, interlocutor, aura_base, canon_md_eval)
         print(f"   -> Exp 3: {'PASS' if e3['passed'] else 'FAIL'} | {e3}", flush=True)
 
-        print("[VAL v3] 4/6 Ejecutando Generalización (15% Held-Out + Parafraseo + 16D sin fuga)...", flush=True)
+        print("[VAL v3.2] 4/6 Ejecutando Generalización (15% Held-Out + Parafraseo + Doble Vía)...", flush=True)
         e4 = run_exp4_generalization(tmp_root, interlocutor)
         print(f"   -> Exp 4: {'PASS' if e4['passed'] else 'FAIL'} | {e4}", flush=True)
 
-        print("[VAL v3] 5/6 Ejecutando Autonomía y Detección Real de Conflictos Semánticos...", flush=True)
+        print("[VAL v3.2] 5/6 Ejecutando Autonomía, Conflictos, Idioma (D.2) y Discovery-First (D.1)...", flush=True)
         e5 = run_exp5_autonomy_conflicts(tmp_root, interlocutor)
         print(f"   -> Exp 5: {'PASS' if e5['passed'] else 'FAIL'} | {e5}", flush=True)
 
-        print("[VAL v3] 6/6 Ejecutando Ablación Causal Controlada (4 brazos)...", flush=True)
+        print("[VAL v3.2] 6/6 Ejecutando Ablación Causal Controlada (4 brazos)...", flush=True)
         e6 = run_exp6_causal_ablations(tmp_root, interlocutor, aura_base, canon_md_eval)
         print(f"   -> Exp 6: {'PASS' if e6['passed'] else 'FAIL'} | {e6}", flush=True)
 
         all_exps = [e1, e2, e3, e4, e5, e6]
         passed_count = sum(1 for e in all_exps if e["passed"])
         report = {
-            "version": "ECHO-AST-3L-LIVE v3",
+            "version": "ECHO-AST-3L-LIVE v3.2",
             "timestamp": utc_now(),
             "duration_s": round(time.perf_counter() - t0, 2),
             "passed_count": passed_count,
@@ -1012,7 +1125,7 @@ def main() -> None:
         write_markdown_report(report)
 
         print(
-            f"\n[VAL v3 COMPLETADO] {passed_count}/6 PASS en {report['duration_s']}s -> {DOC_PATH}",
+            f"\n[VAL v3.2 COMPLETADO] {passed_count}/6 PASS en {report['duration_s']}s -> {DOC_PATH}",
             flush=True,
         )
         sys.exit(0 if report["all_passed"] else 1)

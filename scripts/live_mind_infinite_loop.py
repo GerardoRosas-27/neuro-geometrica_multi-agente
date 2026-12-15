@@ -74,6 +74,41 @@ DOMAINS_6 = [
     ("neuro_geometry", "Neuro-Geometría y Sistemas", 1),
 ]
 
+DOMAINS_6_I18N: Dict[str, Dict[str, str]] = {
+    "science_bio": {
+        "es": "Ciencia y Biología",
+        "en": "Science and Biology",
+        "fr": "Science et Biologie",
+    },
+    "physics_causal": {
+        "es": "Física y Dinámica",
+        "en": "Physics and Dynamics",
+        "fr": "Physique et Dynamique",
+    },
+    "history_law": {
+        "es": "Historia y Derecho",
+        "en": "History and Law",
+        "fr": "Histoire et Droit",
+    },
+    "finance_econ": {
+        "es": "Economía y Finanzas",
+        "en": "Economics and Finance",
+        "fr": "Économie et Finances",
+    },
+    "dialogue_reason": {
+        "es": "Diálogo y Razonamiento",
+        "en": "Dialogue and Reasoning",
+        "fr": "Dialogue et Raisonnement",
+    },
+    "neuro_geometry": {
+        "es": "Neuro-Geometría y Sistemas",
+        "en": "Neuro-Geometry and Systems",
+        "fr": "Neuro-Géométrie et Systèmes",
+    },
+}
+
+_DEFAULT_ES_DOMAIN_TITLES: Set[str] = {title for _, title, _ in DOMAINS_6}
+
 # Stopwords multilingües (EN / ES / FR) para evitar coincidencias espurias en similitud semántica
 STOPWORDS: Set[str] = {
     # EN
@@ -95,6 +130,79 @@ STOPWORDS: Set[str] = {
 }
 
 _TOKEN_RE = re.compile(r"[a-zA-Z0-9áéíóúüñçàèéêëîïôùûÀ-ÿ_-]{2,}|\d+")
+_LANG_WORD_RE = re.compile(r"[a-zA-Záéíóúüñçàèéêëîïôùûœ']+")
+
+_ES_LANG_WORDS: Set[str] = {
+    "qué", "que", "cuál", "cual", "cuáles", "cuales", "cómo", "como", "dónde", "donde",
+    "cuándo", "cuando", "quién", "quien", "cuántos", "cuantos", "cuántas", "cuantas",
+    "por", "para", "del", "los", "las", "una", "unos", "unas", "sobre", "entre", "desde",
+    "hasta", "según", "segun", "es", "son", "fue", "está", "esta", "están", "estan",
+    "puede", "pueden", "resume", "explica", "describe", "calcula", "hallazgo", "sistema",
+    "dinámica", "ecuación", "arquitecturas", "respuesta", "pregunta", "mediante", "cuales",
+}
+_FR_LANG_WORDS: Set[str] = {
+    "quel", "quelle", "quels", "quelles", "comment", "pourquoi", "quand", "où", "combien",
+    "est", "sont", "dans", "avec", "pour", "sur", "sous", "entre", "les", "des", "une",
+    "aux", "du", "au", "par", "qui", "quoi", "dont", "cette", "ces", "son", "ses",
+    "explique", "décris", "decris", "calcule", "système", "systeme", "équation", "dynamique",
+    "trajectoire", "équilibre", "equilibre", "peut", "peuvent", "fait", "être", "etre",
+}
+_EN_LANG_WORDS: Set[str] = {
+    "what", "which", "when", "where", "who", "whom", "whose", "why", "how", "the", "and",
+    "for", "with", "from", "that", "this", "these", "those", "is", "are", "was", "were",
+    "be", "been", "being", "have", "has", "had", "do", "does", "did", "can", "could",
+    "would", "should", "will", "shall", "may", "might", "must", "into", "under", "over",
+    "between", "about", "explain", "describe", "write", "give", "find", "calculate",
+    "list", "define", "compare", "not", "your", "you", "its", "their", "they", "there",
+}
+
+
+def detect_question_language(text: str) -> str:
+    """Detecta de forma determinista el idioma dominante ('en', 'es', 'fr') de una pregunta."""
+    low = text.strip().lower()
+    if not low:
+        return "en"
+
+    es_score = 0.0
+    fr_score = 0.0
+    en_score = 0.0
+
+    if "¿" in low or "¡" in low or "ñ" in low:
+        es_score += 3.5
+    es_score += 1.0 * sum(low.count(ch) for ch in ("á", "í", "ó", "ú"))
+
+    fr_score += 1.8 * sum(low.count(ch) for ch in ("œ", "ç", "à", "è", "ê", "ë", "î", "ô", "ù", "û"))
+    for marker in ("qu'", "l'", "d'", "n'", "c'", "est-ce"):
+        if marker in low:
+            fr_score += 2.0
+
+    words = _LANG_WORD_RE.findall(low)
+    for w in words:
+        if w in _EN_LANG_WORDS:
+            en_score += 1.5 if w in ("what", "which", "how", "why", "where", "when", "the", "is", "are") else 1.0
+        if w in _ES_LANG_WORDS:
+            es_score += 1.5 if w in ("qué", "cuál", "cómo", "cuántos", "resume", "explica", "del", "los", "las") else 1.0
+        if w in _FR_LANG_WORDS:
+            fr_score += 1.5 if w in ("quel", "quelle", "comment", "pourquoi", "explique", "décris", "les", "des", "dans") else 1.0
+
+    if fr_score > es_score and fr_score > en_score:
+        return "fr"
+    if es_score > en_score and es_score >= fr_score:
+        return "es"
+    if en_score > 0.0:
+        return "en"
+    return "es" if es_score > 0.0 else "en"
+
+
+def localized_domain_title(domain_key: str, raw_title: str, lang: str) -> str:
+    """Traduce títulos genéricos de dominio al idioma de la pregunta preservando subtemas específicos."""
+    if raw_title in _DEFAULT_ES_DOMAIN_TITLES:
+        return DOMAINS_6_I18N.get(domain_key, {}).get(lang, raw_title)
+    if lang == "en" and raw_title.startswith("Dinámica:"):
+        return "Dynamics:" + raw_title.split(":", 1)[1]
+    if lang == "fr" and raw_title.startswith("Dinámica:"):
+        return "Dynamique:" + raw_title.split(":", 1)[1]
+    return raw_title
 
 
 def _build_jl_projection(out_dim: int, in_dim: int, seed: int) -> np.ndarray:
@@ -827,6 +935,7 @@ class ExpandedLlmInterlocutorV3:
         self.dialogue_threads: List[List[Dict[str, Any]]] = []
         self.active_thread_idx: int = 0
         self.active_turn_in_thread: int = 0
+        self.last_selection_mode: str = "unseen_discovery"
         self._load_4_source_curriculum()
 
         self.total_train_items = sum(len(v) for v in self.train_buckets.values())
@@ -849,10 +958,11 @@ class ExpandedLlmInterlocutorV3:
             for idx, item in enumerate(json.load(open(aa_path, encoding="utf-8"))):
                 q = str(item.get("question", "")).strip()
                 a = str(item.get("answer", "")).strip()
-                sub = str(item.get("subtopic", "Ciencia"))
+                sub = str(item.get("subtopic", "Science"))
                 cid = f"aa_{item.get('question_id', idx)}"
                 mod = idx % 4
                 dom_key, _, dom_class = DOMAINS_6[mod]
+                lang = detect_question_language(q)
                 all_items.append(
                     (
                         mod,
@@ -861,6 +971,7 @@ class ExpandedLlmInterlocutorV3:
                             "domain_key": dom_key,
                             "domain_title": sub,
                             "domain_class": dom_class,
+                            "language": lang,
                             "q": q,
                             "a": a,
                             "canonical_fact": f"{sub}: {q} => {a}",
@@ -884,15 +995,18 @@ class ExpandedLlmInterlocutorV3:
                             cid = f"llama3_{pair_id}"
                             mod = 4 if (pair_id % 2 == 0) else 5
                             dom_key, dom_title, dom_class = DOMAINS_6[mod]
+                            lang = detect_question_language(u)
+                            loc_title = localized_domain_title(dom_key, dom_title, lang)
                             rec = {
                                 "concept_id": cid,
                                 "thread_id": f"thread_{thread_i}",
                                 "domain_key": dom_key,
-                                "domain_title": dom_title,
+                                "domain_title": loc_title,
                                 "domain_class": dom_class,
+                                "language": lang,
                                 "q": u[:220],
                                 "a": a[:320],
-                                "canonical_fact": f"{dom_title}: {u[:140]} => {a[:180]}",
+                                "canonical_fact": f"{loc_title}: {u[:140]} => {a[:180]}",
                                 "source_mode": "offline_llama3_thread_corpus",
                                 "grounding_tier": "corpus_dialogue_unverified",
                             }
@@ -912,7 +1026,8 @@ class ExpandedLlmInterlocutorV3:
                 prompt = str(item.get("llm_prompt", "")).strip()
                 fam = str(item.get("family_name", "dinámica"))
                 cat = str(item.get("category", "sistema"))
-                lang = str(item.get("language", "es"))
+                raw_lang = str(item.get("language", "")).strip().lower()
+                lang = raw_lang if raw_lang in ("en", "es", "fr") else detect_question_language(prompt)
                 params = item.get("params", [])
                 p_str = (
                     ", ".join(f"{float(x):.3f}" for x in params[:4])
@@ -926,17 +1041,19 @@ class ExpandedLlmInterlocutorV3:
                 cid = f"dyn_{item.get('id', idx)}"
                 mod = 1 if (idx % 2 == 0) else 5
                 dom_key, _, dom_class = DOMAINS_6[mod]
+                dom_title = localized_domain_title(dom_key, f"Dinámica:{fam}", lang)
                 all_items.append(
                     (
                         mod,
                         {
                             "concept_id": cid,
                             "domain_key": dom_key,
-                            "domain_title": f"Dinámica:{fam}",
+                            "domain_title": dom_title,
                             "domain_class": dom_class,
+                            "language": lang,
                             "q": prompt[:220],
                             "a": ans,
-                            "canonical_fact": f"Dinámica ({fam}, {cat}): {prompt[:130]} => {ans}",
+                            "canonical_fact": f"{dom_title} ({cat}): {prompt[:130]} => {ans}",
                             "source_mode": "offline_multilingual_dyn550",
                             "grounding_tier": "corpus_dialogue_unverified",
                         },
@@ -966,6 +1083,7 @@ class ExpandedLlmInterlocutorV3:
                             "domain_key": dom_key,
                             "domain_title": "Monografía Neuro-Geométrica",
                             "domain_class": dom_class,
+                            "language": "es",
                             "q": q,
                             "a": ln[:320],
                             "canonical_fact": f"Neuro-Geometría #{idx + 1}: {ln[:220]}",
@@ -988,7 +1106,18 @@ class ExpandedLlmInterlocutorV3:
         ho_rng.shuffle(ho_chunks)
         self.heldout_eval_blob = b"".join(ho_chunks)[:16384]
 
-    def _call_openai_http_multiturn(self, mind_prompt: str) -> Tuple[Optional[str], float]:
+    def count_unseen_train_items(self, known_cids: Set[str]) -> int:
+        """Cuenta cuántos conceptos del currículo train aún no están consolidados en la bóveda."""
+        return sum(
+            1
+            for bucket in self.train_buckets.values()
+            for item in bucket
+            if item["concept_id"] not in known_cids
+        )
+
+    def _call_openai_http_multiturn(
+        self, mind_prompt: str, target_lang: str = "en"
+    ) -> Tuple[Optional[str], float]:
         if not self.live_http_enabled:
             return None, 0.0
         url = (
@@ -996,14 +1125,20 @@ class ExpandedLlmInterlocutorV3:
             if self.api_base.endswith("/v1")
             else f"{self.api_base}/v1/chat/completions"
         )
+        lang_directive = {
+            "en": "CRITICAL: The user's current question is in ENGLISH. You MUST answer strictly in English.",
+            "es": "CRÍTICO: La pregunta actual está en ESPAÑOL. DEBES responder estrictamente en español.",
+            "fr": "CRITIQUE : La question actuelle est en FRANÇAIS. Tu DOIS répondre strictement en français.",
+        }.get(target_lang, "CRITICAL: Reply strictly in the exact language of the user's current question.")
+
         messages: List[Dict[str, str]] = [
             {
                 "role": "system",
                 "content": (
                     "You are a rigorous scientific interlocutor in a continuous multi-turn dialogue "
-                    "with the ECHO-AST-3L v3 cognitive architecture. Always reply in the SAME language "
-                    "as the user's question (English, Spanish, or French), remember prior turns in the "
-                    "history, resolve contradictions explicitly, and answer concisely in 1-2 factual sentences."
+                    "with the ECHO-AST-3L v3 cognitive architecture. Remember prior turns in the "
+                    "history, resolve contradictions explicitly, and answer concisely in 1-2 factual sentences. "
+                    + lang_directive
                 ),
             }
         ]
@@ -1039,9 +1174,70 @@ class ExpandedLlmInterlocutorV3:
             self.http_fallbacks += 1
         return None, (time.perf_counter() - t0) * 1000.0
 
-    def pick_candidate_item(self, module_idx: int, turn_index: int) -> Dict[str, Any]:
+    def pick_candidate_item(
+        self,
+        module_idx: int,
+        turn_index: int,
+        known_cids: Optional[Set[str]] = None,
+        attempted_cids: Optional[Set[str]] = None,
+    ) -> Dict[str, Any]:
+        """
+        Política Discovery-First (Problema D.1):
+          - ~85.7% de los turnos (`turn_index % 7 != 0`): prioriza conceptos NO VISTOS
+            (`concept_id not in known_cids`), preservando continuidad multi-turno en hilos
+            conversacionales inéditos antes de recorrer los demás bancos.
+          - ~14.3% de los turnos (`turn_index % 7 == 0`): verificación espaciada sobre
+            recuerdos ya almacenados en la bóveda para auditar consistencia y no olvido.
+        """
         mod = module_idx % 6
-        # Para módulos conversacionales (4 y 5), avanzar secuencialmente dentro de un hilo multi-turno real
+        known = known_cids or set()
+        attempted = attempted_cids or set()
+        seen_all = known | attempted
+
+        # Verificación espaciada periódica (~14.3% de los turnos) cuando ya existen recuerdos
+        if known and (turn_index % 7 == 0):
+            for offset in range(6):
+                b = self.train_buckets[(mod + offset) % 6]
+                known_in_b = [it for it in b if it["concept_id"] in known]
+                if known_in_b:
+                    self.last_selection_mode = "spaced_verification"
+                    return known_in_b[(turn_index * 11 + mod * 17) % len(known_in_b)]
+
+        # Fase Discovery-First (~85.7%): buscar primero conceptos nunca vistos ni intentados
+        if known or attempted:
+            for exclude_set in (seen_all, known):
+                # 1. En módulos conversacionales (4 y 5), priorizar hilos multi-turno con turnos inéditos
+                if mod in (4, 5) and self.dialogue_threads:
+                    n_threads = len(self.dialogue_threads)
+                    for t_off in range(n_threads):
+                        t_idx = (self.active_thread_idx + t_off) % n_threads
+                        thread = self.dialogue_threads[t_idx]
+                        start_k = self.active_turn_in_thread if t_off == 0 else 0
+                        for k in range(start_k, len(thread)):
+                            if thread[k]["concept_id"] not in exclude_set:
+                                self.active_thread_idx = t_idx
+                                if k + 1 < len(thread):
+                                    self.active_turn_in_thread = k + 1
+                                else:
+                                    self.active_turn_in_thread = 0
+                                    self.active_thread_idx = (t_idx + 1) % n_threads
+                                self.last_selection_mode = "unseen_discovery"
+                                return thread[k]
+                # 2. Buscar en el bucket del módulo ganador y luego en los demás buckets
+                for offset in range(6):
+                    m_cur = (mod + offset) % 6
+                    b = self.train_buckets[m_cur]
+                    if not b:
+                        continue
+                    start = (turn_index * 7 + m_cur * 29) % len(b)
+                    for step in range(len(b)):
+                        cand = b[(start + step) % len(b)]
+                        if cand["concept_id"] not in exclude_set:
+                            self.last_selection_mode = "unseen_discovery"
+                            return cand
+
+        # Fallback (modo sin known_cids o cuando el 100% del currículo ya fue descubierto)
+        self.last_selection_mode = "exhaustive_revisit" if known else "unseen_discovery"
         if mod in (4, 5) and self.dialogue_threads:
             thread = self.dialogue_threads[self.active_thread_idx % len(self.dialogue_threads)]
             item = thread[self.active_turn_in_thread % len(thread)]
@@ -1052,6 +1248,18 @@ class ExpandedLlmInterlocutorV3:
             return item
         bucket = self.train_buckets[mod] or self.train_buckets[0]
         return bucket[(turn_index * 7 + mod * 29) % len(bucket)]
+
+    @staticmethod
+    def _clean_memory_snippet_for_lang(mem: Dict[str, Any], lang: str) -> str:
+        snippet = str(mem.get("canonical_fact", ""))[:90]
+        if lang != "es":
+            for dk, es_title, _ in DOMAINS_6:
+                prefix = f"{es_title}:"
+                if snippet.startswith(prefix):
+                    loc = DOMAINS_6_I18N.get(dk, {}).get(lang, es_title)
+                    snippet = f"{loc}:" + snippet[len(prefix) :]
+                    break
+        return snippet
 
     def formulate_autonomous_inquiry(
         self,
@@ -1064,29 +1272,69 @@ class ExpandedLlmInterlocutorV3:
     ) -> Tuple[str, bool]:
         """
         Genera la emisión de la mente incorporando activamente recuerdos recuperados,
-        incertidumbre epistémica y conflictos semánticos detectados (Sección 5).
+        incertidumbre epistémica y conflictos semánticos detectados, manteniendo
+        consistencia estricta con el idioma de la pregunta (`en`, `es`, `fr` — Problema D.2).
         """
-        dom_title = item["domain_title"]
+        raw_lang = str(item.get("language", "")).strip().lower()
+        lang = raw_lang if raw_lang in ("en", "es", "fr") else detect_question_language(item["q"])
+        dom_title = localized_domain_title(item.get("domain_key", ""), item["domain_title"], lang)
         is_autonomous_followup = False
+
         if semantic_conflict and recalled_memory is not None:
             is_autonomous_followup = True
-            utterance = (
-                f"[ECHO-AST-3L v3 · Mod{module_idx} · CONFLICTO_SEMÁNTICO U={uncertainty:.2f}] "
-                f"Contraste necesario ({conflict_detail}): recuerdo previo "
-                f"'{recalled_memory['canonical_fact'][:95]}' vs pregunta actual: {item['q']}"
-            )
+            mem_snip = self._clean_memory_snippet_for_lang(recalled_memory, lang)
+            if lang == "en":
+                utterance = (
+                    f"[ECHO-AST-3L v3 · Mod{module_idx} · SEMANTIC_CONFLICT U={uncertainty:.2f}] "
+                    f"Contrast required ({conflict_detail}): prior memory "
+                    f"'{mem_snip}' vs current question: {item['q']}"
+                )
+            elif lang == "fr":
+                utterance = (
+                    f"[ECHO-AST-3L v3 · Mod{module_idx} · CONFLIT_SÉMANTIQUE U={uncertainty:.2f}] "
+                    f"Contraste requis ({conflict_detail}) : mémoire antérieure "
+                    f"'{mem_snip}' vs question actuelle : {item['q']}"
+                )
+            else:
+                utterance = (
+                    f"[ECHO-AST-3L v3 · Mod{module_idx} · CONFLICTO_SEMÁNTICO U={uncertainty:.2f}] "
+                    f"Contraste necesario ({conflict_detail}): recuerdo previo "
+                    f"'{mem_snip}' vs pregunta actual: {item['q']}"
+                )
         elif recalled_memory is not None and uncertainty >= 0.30:
             is_autonomous_followup = True
-            utterance = (
-                f"[ECHO-AST-3L v3 · Mod{module_idx} · INDAGACIÓN_AUTÓNOMA U={uncertainty:.2f}] "
-                f"Relacionando con memoria '{recalled_memory['concept_id']}' "
-                f"(sim={recalled_memory['sim']:.2f}: {recalled_memory['canonical_fact'][:85]}): "
-                f"{item['q']}"
-            )
+            mem_snip = self._clean_memory_snippet_for_lang(recalled_memory, lang)[:85]
+            if lang == "en":
+                utterance = (
+                    f"[ECHO-AST-3L v3 · Mod{module_idx} · AUTONOMOUS_INQUIRY U={uncertainty:.2f}] "
+                    f"Linking with memory '{recalled_memory['concept_id']}' "
+                    f"(sim={recalled_memory['sim']:.2f}: {mem_snip}): "
+                    f"{item['q']}"
+                )
+            elif lang == "fr":
+                utterance = (
+                    f"[ECHO-AST-3L v3 · Mod{module_idx} · ENQUÊTE_AUTONOME U={uncertainty:.2f}] "
+                    f"En lien avec la mémoire '{recalled_memory['concept_id']}' "
+                    f"(sim={recalled_memory['sim']:.2f} : {mem_snip}) : "
+                    f"{item['q']}"
+                )
+            else:
+                utterance = (
+                    f"[ECHO-AST-3L v3 · Mod{module_idx} · INDAGACIÓN_AUTÓNOMA U={uncertainty:.2f}] "
+                    f"Relacionando con memoria '{recalled_memory['concept_id']}' "
+                    f"(sim={recalled_memory['sim']:.2f}: {mem_snip}): "
+                    f"{item['q']}"
+                )
         else:
             utterance = f"[ECHO-AST-3L v3 · Mod{module_idx} {dom_title} · U={uncertainty:.2f}] {item['q']}"
             if recalled_memory is not None:
-                utterance += f" | Memoria asociada ({recalled_memory['sim']:.2f}): {recalled_memory['canonical_fact'][:80]}"
+                mem_snip = self._clean_memory_snippet_for_lang(recalled_memory, lang)[:80]
+                if lang == "en":
+                    utterance += f" | Related memory ({recalled_memory['sim']:.2f}): {mem_snip}"
+                elif lang == "fr":
+                    utterance += f" | Mémoire associée ({recalled_memory['sim']:.2f}) : {mem_snip}"
+                else:
+                    utterance += f" | Memoria asociada ({recalled_memory['sim']:.2f}): {mem_snip}"
         return utterance, is_autonomous_followup
 
     def converse(
@@ -1098,16 +1346,19 @@ class ExpandedLlmInterlocutorV3:
         semantic_conflict: bool,
         conflict_detail: str,
     ) -> Dict[str, Any]:
+        raw_lang = str(item.get("language", "")).strip().lower()
+        lang = raw_lang if raw_lang in ("en", "es", "fr") else detect_question_language(item["q"])
+        dom_title = localized_domain_title(item.get("domain_key", ""), item["domain_title"], lang)
         mind_utterance, is_autonomous_followup = self.formulate_autonomous_inquiry(
             module_idx, uncertainty, item, recalled_memory, semantic_conflict, conflict_detail
         )
 
-        http_reply, lat_ms = self._call_openai_http_multiturn(mind_utterance)
+        http_reply, lat_ms = self._call_openai_http_multiturn(mind_utterance, target_lang=lang)
         if http_reply is not None:
             llm_reply = http_reply
             source_mode = "live_http_llm_multiturn"
             grounding_tier = "live_llm_unverified"
-            canonical_fact = f"{item['domain_title']}: {item['q'][:140]} => {http_reply[:200]}"
+            canonical_fact = f"{dom_title}: {item['q'][:140]} => {http_reply[:200]}"
             turn_mode = "LIVE_LLM_HTTP"
         else:
             llm_reply = item["a"]
@@ -1126,8 +1377,10 @@ class ExpandedLlmInterlocutorV3:
         return {
             "concept_id": item["concept_id"],
             "domain_key": item["domain_key"],
-            "domain_title": item["domain_title"],
+            "domain_title": dom_title,
             "domain_class": item["domain_class"],
+            "question_language": lang,
+            "selection_mode": self.last_selection_mode,
             "q": item["q"],
             "a": llm_reply,
             "mind_utterance": mind_utterance,
@@ -1320,9 +1573,24 @@ class LivingMindRunnerV3:
             if safe_prior:
                 self.llm_cortex.ingest_tables("\n".join(safe_prior).encode("utf-8"))
 
-        # Métricas base congeladas
+        # Métricas base congeladas (snapshot inmutable de 4,096 B para que nuevos .md en docs/ no desplacen la sonda)
+        self.canon_md_snapshot_path = os.path.join(self.ckpt_dir, "canonical_eval_md_frozen.bin")
+        canon_snapshot_just_created = False
+        if os.path.exists(self.canon_md_snapshot_path):
+            with open(self.canon_md_snapshot_path, "rb") as cf:
+                self.canon_eval_md_bytes = cf.read()[:4096]
+        else:
+            self.canon_eval_md_bytes = bytes(self.splitter.canonical_eval_md[:4096])
+            tmp_cf = f"{self.canon_md_snapshot_path}.tmp"
+            with open(tmp_cf, "wb") as cf:
+                cf.write(self.canon_eval_md_bytes)
+                cf.flush()
+                os.fsync(cf.fileno())
+            os.replace(tmp_cf, self.canon_md_snapshot_path)
+            canon_snapshot_just_created = True
+
         base_m = self.aura_base.evaluate_sequence_frozen(
-            self.splitter.canonical_eval_md[:4096], domain="markdown"
+            self.canon_eval_md_bytes, domain="markdown"
         )
         self.baseline_canon_md_bpb = float(base_m["bpb"])
         self.current_canon_md_bpb = self.baseline_canon_md_bpb
@@ -1346,10 +1614,13 @@ class LivingMindRunnerV3:
         self.pending_rust_anchors: List[Dict[str, Any]] = []
         self.pending_hopfield_protos: List[Dict[str, Any]] = []
         self.pending_dialogue_bytes = bytearray()
+        self.attempted_cids: Set[str] = set()
 
         # Restaurar contadores Python + historial conversacional si existe `runner_meta_v3.json`
         self.total_ticks = int(self.rust.boot_info.get("tick_counter", 0))
         self.total_llm_turns = 0
+        self.discovery_turns = 0
+        self.spaced_verification_turns = 0
         self.total_silence_turns = 0
         self.total_vetoes = 0
         self.total_semantic_conflicts = 0
@@ -1363,6 +1634,9 @@ class LivingMindRunnerV3:
         self.recent_dialogues: List[Dict[str, Any]] = []
         self.last_sleep_report: Dict[str, Any] = {}
         self._load_runner_meta_if_exists()
+        if canon_snapshot_just_created:
+            # Al crear el snapshot inmutable por primera vez, fijar su línea base exacta (Δ = 0.0000)
+            self.baseline_canon_md_bpb = self.current_canon_md_bpb
 
         self.last_rust_state: Dict[str, Any] = {
             "restored_from_checkpoint": bool(self.rust.boot_info.get("restored_from_checkpoint", False)),
@@ -1376,17 +1650,32 @@ class LivingMindRunnerV3:
             "fast_norm_a": 0.0,
             "abs_cos_ab": 0.0,
             "seam_continuity": 1.0,
+            "core_retention_acc": round(float(self.rust.boot_info.get("core_retention_acc", 1.0)), 4),
+            "learned_linear_w0_retention_acc": round(
+                float(self.rust.boot_info.get("learned_retention_acc", 1.0)), 4
+            ),
+            "dual_pathway_text_retention_acc": round(
+                float(self.rust.boot_info.get("dual_pathway_text_retention_acc", 1.0)), 4
+            ),
             "hopfield_prototypes": int(self.rust.boot_info.get("hopfield_prototypes", 0)),
+            "hopfield_recall_acc": round(float(self.rust.boot_info.get("hopfield_recall_acc", 1.0)), 4),
+            "hopfield_class_retention_acc": round(
+                float(self.rust.boot_info.get("hopfield_class_retention_acc", 1.0)), 4
+            ),
             "hopfield_energy": 0.0,
         }
         self.started_at = utc_now()
 
         integrity = self.vault.audit_exact_content_integrity()
+        unseen_rem = self.llm.count_unseen_train_items(set(self.vault.entries.keys()))
         print(
-            f"[BOOT v3] Listo en {time.perf_counter() - t_boot:.2f}s | "
+            f"[BOOT v3.2] Listo en {time.perf_counter() - t_boot:.2f}s | "
             f"Dale={self.total_dale_synapses:,} ({self._total_dale_violations()} viol.) | "
             f"Bóveda IDF-1024D={len(self.vault.entries)} (retr={self.vault.audit_vault_retrieval_rate()*100:.1f}%, "
-            f"sha64_sync={integrity['disk_sync_exact_rate']*100:.1f}%) | "
+            f"sha64_sync={integrity['disk_sync_exact_rate']*100:.1f}%, unseen_train={unseen_rem}) | "
+            f"RetCore={self.last_rust_state['core_retention_acc']*100:.1f}% "
+            f"RetDual64D={self.last_rust_state['dual_pathway_text_retention_acc']*100:.1f}% "
+            f"HopCls={self.last_rust_state['hopfield_class_retention_acc']*100:.1f}% | "
             f"canon_md={self.baseline_canon_md_bpb:.4f} BPB | "
             f"heldout={self.baseline_llm_heldout_bpb:.4f} BPB (0% fuga)",
             flush=True,
@@ -1401,6 +1690,8 @@ class LivingMindRunnerV3:
         try:
             meta = json.load(open(self.runner_meta_path, encoding="utf-8"))
             self.total_llm_turns = int(meta.get("total_llm_turns", 0))
+            self.discovery_turns = int(meta.get("discovery_turns", 0))
+            self.spaced_verification_turns = int(meta.get("spaced_verification_turns", 0))
             self.total_silence_turns = int(meta.get("total_silence_turns", 0))
             self.total_vetoes = int(meta.get("total_vetoes", 0))
             self.total_semantic_conflicts = int(meta.get("total_semantic_conflicts", 0))
@@ -1434,6 +1725,8 @@ class LivingMindRunnerV3:
                 "saved_at": utc_now(),
                 "total_ticks": self.total_ticks,
                 "total_llm_turns": self.total_llm_turns,
+                "discovery_turns": self.discovery_turns,
+                "spaced_verification_turns": self.spaced_verification_turns,
                 "total_silence_turns": self.total_silence_turns,
                 "total_vetoes": self.total_vetoes,
                 "total_semantic_conflicts": self.total_semantic_conflicts,
@@ -1486,8 +1779,9 @@ class LivingMindRunnerV3:
             )
         vault_retr = self.vault.audit_vault_retrieval_rate()
         vault_integrity = self.vault.audit_exact_content_integrity()
+        unseen_rem = self.llm.count_unseen_train_items(set(self.vault.entries.keys()))
         status = {
-            "version": "ECHO-AST-3L-LIVE v3",
+            "version": "ECHO-AST-3L-LIVE v3.2",
             "status": "RUNNING" if not self.stop_requested else "STOPPED",
             "phase": phase,
             "pid": os.getpid(),
@@ -1501,6 +1795,9 @@ class LivingMindRunnerV3:
             "total_dale_synapses": self.total_dale_synapses,
             "total_ticks": self.total_ticks,
             "total_llm_turns": self.total_llm_turns,
+            "discovery_turns": self.discovery_turns,
+            "spaced_verification_turns": self.spaced_verification_turns,
+            "unseen_train_items_remaining": unseen_rem,
             "total_silence_turns": self.total_silence_turns,
             "total_sleeps": self.total_sleeps,
             "metabolic_fatigue_sleeps": self.metabolic_sleeps,
@@ -1541,9 +1838,9 @@ class LivingMindRunnerV3:
             self.shutdown_sleeps += 1
         else:
             self.buffer_sleeps += 1
-        self._write_status(phase=f"SLEEPING_V3 (#{sleep_id}: {reason})")
+        self._write_status(phase=f"SLEEPING_V3.2 (#{sleep_id}: {reason})")
 
-        # 1. Consolidación Rust ECHO-AST-3L v3 (EWC Fisher + SWR 256 + Hopfield 64D + Conel)
+        # 1. Consolidación Rust ECHO-AST-3L v3.2 (EWC Fisher + SWR 50/50 + Hopfield 64D Doble Vía + Conel)
         rust_sleep = self.rust.send(
             {
                 "cmd": "sleep",
@@ -1560,8 +1857,19 @@ class LivingMindRunnerV3:
                 "ewc_anchor_sha256": str(rust_sleep.get("ewc_anchor_sha256", "")),
                 "fisher_omega_sha256": str(rust_sleep.get("fisher_omega_sha256", "")),
                 "dale_violations": int(rust_sleep.get("dale_violations", 0)),
+                "core_retention_acc": round(float(rust_sleep.get("core_retention_acc", 1.0)), 4),
+                "learned_linear_w0_retention_acc": round(
+                    float(rust_sleep.get("learned_llm_retention_acc", 1.0)), 4
+                ),
+                "dual_pathway_text_retention_acc": round(
+                    float(rust_sleep.get("dual_pathway_text_retention_acc", 1.0)), 4
+                ),
                 "hopfield_prototypes": int(
                     rust_sleep.get("hopfield_prototypes", self.last_rust_state["hopfield_prototypes"])
+                ),
+                "hopfield_recall_acc": round(float(rust_sleep.get("hopfield_recall_acc", 1.0)), 4),
+                "hopfield_class_retention_acc": round(
+                    float(rust_sleep.get("hopfield_class_retention_acc", 1.0)), 4
                 ),
             }
         )
@@ -1604,7 +1912,7 @@ class LivingMindRunnerV3:
             self.current_llm_heldout_bpb = float(m_ho["bpb"])
 
             m_base = self.aura_base.evaluate_sequence_frozen(
-                self.splitter.canonical_eval_md[:4096], domain="markdown"
+                self.canon_eval_md_bytes, domain="markdown"
             )
             self.current_canon_md_bpb = float(m_base["bpb"])
 
@@ -1619,6 +1927,7 @@ class LivingMindRunnerV3:
 
         vault_retr = self.vault.audit_vault_retrieval_rate()
         vault_integrity = self.vault.audit_exact_content_integrity()
+        unseen_rem = self.llm.count_unseen_train_items(set(self.vault.entries.keys()))
         sleep_summary = {
             "sleep_id": sleep_id,
             "timestamp": utc_now(),
@@ -1635,9 +1944,15 @@ class LivingMindRunnerV3:
             "rust_learned_text_retention_acc": round(
                 float(rust_sleep.get("learned_llm_retention_acc", 1.0)), 4
             ),
+            "rust_dual_pathway_text_retention_acc": round(
+                float(rust_sleep.get("dual_pathway_text_retention_acc", 1.0)), 4
+            ),
             "rust_swr_reservoir_size": rust_sleep.get("swr_reservoir_size", 0),
             "rust_hopfield_prototypes": rust_sleep.get("hopfield_prototypes", 0),
             "rust_hopfield_recall_acc": round(float(rust_sleep.get("hopfield_recall_acc", 1.0)), 4),
+            "rust_hopfield_class_retention_acc": round(
+                float(rust_sleep.get("hopfield_class_retention_acc", 1.0)), 4
+            ),
             "rust_loops_broken_total": self.total_loops_broken,
             "rust_w0_sha256_after": str(rust_sleep.get("w0_sha256_after", "")),
             "rust_ewc_anchor_sha256": str(rust_sleep.get("ewc_anchor_sha256", "")),
@@ -1646,6 +1961,7 @@ class LivingMindRunnerV3:
             "vault_new_concepts_stored": new_stored,
             "vault_existing_updated": updated_existing,
             "vault_total_concepts": len(self.vault.entries),
+            "unseen_train_items_remaining": unseen_rem,
             "vault_graph_edges": self.vault.total_graph_edges,
             "vault_retrieval_rate": round(vault_retr, 4),
             "vault_disk_sync_exact_rate": vault_integrity["disk_sync_exact_rate"],
@@ -1665,13 +1981,16 @@ class LivingMindRunnerV3:
         self.last_sleep_report = sleep_summary
         append_jsonl(self.sleep_ledger_path, sleep_summary)
         print(
-            f"[SUEÑO v3 #{sleep_id} · {reason}] Rust: acept={sleep_summary['rust_episodes_accepted']} "
+            f"[SUEÑO v3.2 #{sleep_id} · {reason}] Rust: acept={sleep_summary['rust_episodes_accepted']} "
             f"tox_rech={sleep_summary['rust_episodes_rejected_toxic']} EWC={sleep_summary['rust_ewc_penalty_mean']:.6f} "
             f"RetCore={sleep_summary['rust_core_retention_acc']*100:.1f}% "
-            f"RetTextNoLeak={sleep_summary['rust_learned_text_retention_acc']*100:.1f}% "
-            f"Hop={sleep_summary['rust_hopfield_prototypes']}({sleep_summary['rust_hopfield_recall_acc']*100:.0f}%) "
+            f"RetLinW0={sleep_summary['rust_learned_text_retention_acc']*100:.1f}% "
+            f"RetDual64D={sleep_summary['rust_dual_pathway_text_retention_acc']*100:.1f}% "
+            f"Hop={sleep_summary['rust_hopfield_prototypes']}(rec={sleep_summary['rust_hopfield_recall_acc']*100:.0f}%,"
+            f"cls={sleep_summary['rust_hopfield_class_retention_acc']*100:.0f}%) "
             f"Loops={self.total_loops_broken} Dale=0 | "
-            f"Bóveda={sleep_summary['vault_total_concepts']}(retr={vault_retr*100:.1f}%,sync={vault_integrity['disk_sync_exact_rate']*100:.0f}%) | "
+            f"Bóveda={sleep_summary['vault_total_concepts']}(+{new_stored},unseen={unseen_rem},"
+            f"retr={vault_retr*100:.1f}%,sync={vault_integrity['disk_sync_exact_rate']*100:.0f}%) | "
             f"HeldOut={self.current_llm_heldout_bpb:.4f} (Δ={sleep_summary['llm_unseen_heldout_gain']:+.4f}) "
             f"CanonMD_Δ={sleep_summary['canon_md_forgetting_delta']:+.4f} ({sleep_summary['duration_s']}s)",
             flush=True,
@@ -1679,11 +1998,11 @@ class LivingMindRunnerV3:
 
     def run_forever(self) -> None:
         print(
-            f"[LIVE v3] Red Viva iniciada (PID={os.getpid()}, modo={self.llm.interlocutor_mode}, "
+            f"[LIVE v3.2] Red Viva iniciada (PID={os.getpid()}, modo={self.llm.interlocutor_mode}, "
             f"max_sleeps={self.args.max_sleeps or 'INFINITO'})",
             flush=True,
         )
-        self._write_status(phase="AWAKE_BOOT_V3")
+        self._write_status(phase="AWAKE_BOOT_V3.2")
 
         most_uncertain = 0
         unc_vec = [1.0] * 6
@@ -1754,7 +2073,18 @@ class LivingMindRunnerV3:
             else:
                 self.total_llm_turns += 1
                 u_val = float(unc_vec[most_uncertain]) if most_uncertain < len(unc_vec) else 0.75
-                candidate = self.llm.pick_candidate_item(most_uncertain, self.total_llm_turns)
+                known_cids = set(self.vault.entries.keys())
+                candidate = self.llm.pick_candidate_item(
+                    most_uncertain,
+                    self.total_llm_turns,
+                    known_cids=known_cids,
+                    attempted_cids=self.attempted_cids,
+                )
+                self.attempted_cids.add(candidate["concept_id"])
+                if self.llm.last_selection_mode == "spaced_verification":
+                    self.spaced_verification_turns += 1
+                else:
+                    self.discovery_turns += 1
 
                 # Nivel 3 -> Nivel 1: recuperar memorias usando la PREGUNTA REAL (no el nombre del dominio!)
                 if self.llm.live_http_enabled:
@@ -1846,6 +2176,7 @@ class LivingMindRunnerV3:
                             "target": conv["domain_class"],
                             "task_id": 1 + (most_uncertain % 4),
                             "label": conv["concept_id"],
+                            "hop_vec": h_vec,
                         }
                     )
                     self.pending_hopfield_protos.append(
@@ -1853,6 +2184,7 @@ class LivingMindRunnerV3:
                             "id": conv["concept_id"],
                             "domain": conv["domain_key"],
                             "vec": h_vec,
+                            "target_class": conv["domain_class"],
                         }
                     )
                     self.pending_dialogue_bytes.extend(block)
@@ -1867,6 +2199,9 @@ class LivingMindRunnerV3:
                     "timestamp": utc_now(),
                     "tick": t,
                     "turn": self.total_llm_turns,
+                    "concept_id": conv["concept_id"],
+                    "question_language": conv["question_language"],
+                    "selection_mode": conv["selection_mode"],
                     "module": most_uncertain,
                     "domain": conv["domain_title"],
                     "turn_mode": conv["turn_mode"],

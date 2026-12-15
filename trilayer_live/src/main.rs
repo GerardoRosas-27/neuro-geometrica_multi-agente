@@ -56,6 +56,8 @@ struct AnchorRecord {
     target: usize,
     task_id: u8,
     label: String,
+    #[serde(default)]
+    hop_vec: Option<Vec<f64>>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -64,6 +66,8 @@ struct HopfieldPrototype {
     domain: String,
     vec: Vec<f64>, // normalizado L2, len = HOPFIELD_DIM
     strength: f64,
+    #[serde(default)]
+    target_class: Option<usize>,
 }
 
 /// Memoria Asociativa Hopfield Moderna Continua (Ramsauer et al. / MARCUS-FEP) en Rust puro.
@@ -94,15 +98,25 @@ impl HopfieldCorticalBank {
         out
     }
 
-    /// Almacena o refuerza un prototipo tras consolidación en sueño.
-    fn store(&mut self, id: String, domain: String, raw_vec: &[f64]) -> bool {
+    /// Almacena o refuerza un prototipo tras consolidación en sueño (incluyendo su clase cortical).
+    fn store(
+        &mut self,
+        id: String,
+        domain: String,
+        raw_vec: &[f64],
+        target_class: Option<usize>,
+    ) -> bool {
         let v = Self::normalize(raw_vec);
+        let cls = target_class.map(|c| c % N_CLASSES);
         if let Some(existing) = self.prototypes.iter_mut().find(|p| p.id == id) {
             for (a, b) in existing.vec.iter_mut().zip(&v) {
                 *a = 0.8 * *a + 0.2 * *b;
             }
             existing.vec = Self::normalize(&existing.vec);
             existing.strength = (existing.strength + 0.15).min(3.0);
+            if cls.is_some() {
+                existing.target_class = cls;
+            }
             return false;
         }
         if self.prototypes.len() >= HOPFIELD_MAX_PROTOS {
@@ -113,6 +127,7 @@ impl HopfieldCorticalBank {
             domain,
             vec: v,
             strength: 1.0,
+            target_class: cls,
         });
         true
     }
@@ -152,6 +167,51 @@ impl HopfieldCorticalBank {
         )
     }
 
+    /// Lectura de clase por atención softmax Hopfield moderna dispersa (top-K=12, Ramsauer et al., 64D × 2,048).
+    /// Evita que la cola de hasta 2,048 prototipos lejanos ahogue al atractor ganador en textos reales.
+    /// Retorna `(clase_pred, max_similitud, distribucion_4_clases)`.
+    fn classify_attention(&self, raw_q: &[f64]) -> (usize, f64, [f64; N_CLASSES]) {
+        let mut labeled: Vec<(usize, f64)> = {
+            let q = Self::normalize(raw_q);
+            self.prototypes
+                .iter()
+                .filter_map(|p| {
+                    p.target_class.map(|c| {
+                        let dot: f64 = q.iter().zip(&p.vec).map(|(a, b)| a * b).sum();
+                        (c % N_CLASSES, dot)
+                    })
+                })
+                .collect()
+        };
+        if labeled.is_empty() {
+            return (0, 0.0, [1.0 / N_CLASSES as f64; N_CLASSES]);
+        }
+        labeled.sort_by(|a, b| b.1.total_cmp(&a.1));
+        let top_k = labeled.len().min(12);
+        let max_sim = labeled[0].1;
+        let beta_cls = (self.beta * 3.0).max(24.0);
+        let mut class_weights = [0.0; N_CLASSES];
+        let mut denom = 0.0;
+        for &(c, s) in &labeled[..top_k] {
+            let w = ((s - max_sim) * beta_cls).clamp(-60.0, 0.0).exp();
+            class_weights[c] += w;
+            denom += w;
+        }
+        let denom = denom.max(1e-15);
+        for w in &mut class_weights {
+            *w /= denom;
+        }
+        let mut best_c = 0usize;
+        let mut best_p = -1.0;
+        for (c, &p) in class_weights.iter().enumerate() {
+            if p > best_p {
+                best_p = p;
+                best_c = c;
+            }
+        }
+        (best_c, max_sim.clamp(-1.0, 1.0), class_weights)
+    }
+
     /// Auditoría de recuperación exacta de prototipos almacenados (muestreo determinista hasta 64).
     fn audit_recall(&self) -> f64 {
         if self.prototypes.is_empty() {
@@ -164,6 +224,29 @@ impl HopfieldCorticalBank {
             let (best_id, _, _, _) = self.query(&p.vec);
             total += 1;
             if best_id.as_deref() == Some(p.id.as_str()) {
+                hits += 1;
+            }
+        }
+        hits as f64 / total.max(1) as f64
+    }
+
+    /// Auditoría de retención de clase cortical sobre prototipos etiquetados en Hopfield 64D.
+    fn audit_class_retention(&self) -> f64 {
+        let labeled: Vec<&HopfieldPrototype> = self
+            .prototypes
+            .iter()
+            .filter(|p| p.target_class.is_some())
+            .collect();
+        if labeled.is_empty() {
+            return 1.0;
+        }
+        let step = (labeled.len() / 64).max(1);
+        let mut total = 0usize;
+        let mut hits = 0usize;
+        for p in labeled.iter().step_by(step).take(64) {
+            let (pred_c, _, _) = self.classify_attention(&p.vec);
+            total += 1;
+            if Some(pred_c) == p.target_class {
                 hits += 1;
             }
         }
@@ -685,7 +768,7 @@ impl LivePersistentMind {
 
     /// Restaura BIT-A-BIT TODO el estado persistido verificando integridad criptográfica
     /// SHA-256 completa (64 hex) de `W_0`, `ewc_anchor_w`, `fisher_omega` y Ley de Dale == 0.
-    fn restore_from_state(saved: PersistedLiveStateV3) -> Result<BuiltMindBundle, String> {
+    fn restore_from_state(mut saved: PersistedLiveStateV3) -> Result<BuiltMindBundle, String> {
         if saved.version != 3 {
             return Err(format!(
                 "Versión de checkpoint no soportada: {}",
@@ -718,6 +801,23 @@ impl LivePersistentMind {
             return Err(format!(
                 "Checkpoint rechazado por violaciones de Ley de Dale: {dale_v}"
             ));
+        }
+
+        // Retrocompatibilidad v3.0/v3.1 -> v3.2: sincronizar `target_class` y `hop_vec` entre
+        // prototipos Hopfield 64D y anclas aprendidas sin alterar ningún peso ni hash de `W_0`.
+        for p in &mut saved.hopfield.prototypes {
+            if p.target_class.is_none() {
+                if let Some(a) = saved.learned_llm_anchors.iter().find(|a| a.label == p.id) {
+                    p.target_class = Some(a.target % N_CLASSES);
+                }
+            }
+        }
+        for a in &mut saved.learned_llm_anchors {
+            if a.hop_vec.is_none() {
+                if let Some(p) = saved.hopfield.prototypes.iter().find(|p| p.id == a.label) {
+                    a.hop_vec = Some(p.vec.clone());
+                }
+            }
         }
 
         // Reconstruir Capa 3 restaurando pesos GRU, ventanas, contadores y calibración exacta de marcus_meta
@@ -799,6 +899,8 @@ struct HopfieldInput {
     id: String,
     domain: String,
     vec: Vec<f64>,
+    #[serde(default)]
+    target_class: Option<usize>,
 }
 
 #[derive(Deserialize)]
@@ -825,6 +927,8 @@ enum Request {
     EvalFrozen {
         x: [f64; D_IN],
         use_fast: Option<bool>,
+        #[serde(default)]
+        hop_q: Option<Vec<f64>>,
     },
     EvalRetention,
     ExportDiagnostics,
@@ -851,6 +955,60 @@ fn eval_anchors(mind: &LivePersistentMind, anchors: &[AnchorRecord], use_fast: b
     let mut ok = 0usize;
     for a in anchors {
         let (pred, _, _) = mind.evaluate_frozen(&a.x, use_fast);
+        if pred == a.target {
+            ok += 1;
+        }
+    }
+    ok as f64 / anchors.len() as f64
+}
+
+/// Lectura cortical de doble vía (estabilidad–plasticidad, cero fuga de etiquetas):
+/// - Vía lenta `W_0` (`4×16`): identidad núcleo + generalización lineal compacta.
+/// - Vía cortical `HopfieldCorticalBank` (`64D × 2,048`): atención softmax sobre prototipos
+///   semánticos consolidados en sueño (consulta estricta por vector 64D, nunca por ID).
+///
+/// Una compuerta sigmoide de familiaridad `alpha(max_sim)` fusiona ambas distribuciones.
+fn eval_dual_pathway_single(
+    mind: &LivePersistentMind,
+    hopfield: &HopfieldCorticalBank,
+    x: &[f64; D_IN],
+    hop_q: Option<&[f64]>,
+    use_fast: bool,
+) -> (usize, f64, [f64; N_CLASSES], f64, f64) {
+    let (w0_pred, w0_conf, p_w0) = mind.evaluate_frozen(x, use_fast);
+    let Some(hq) = hop_q else {
+        return (w0_pred, w0_conf, p_w0, 0.0, 0.0);
+    };
+    if !hopfield.prototypes.iter().any(|p| p.target_class.is_some()) {
+        return (w0_pred, w0_conf, p_w0, 0.0, 0.0);
+    }
+    let (_, max_sim, p_hop) = hopfield.classify_attention(hq);
+    let alpha = 1.0 / (1.0 + (-12.0 * (max_sim - 0.55)).exp());
+    let mut p_dual = [0.0; N_CLASSES];
+    let mut best_c = 0usize;
+    let mut best_p = -1.0;
+    for c in 0..N_CLASSES {
+        p_dual[c] = (1.0 - alpha) * p_w0[c] + alpha * p_hop[c];
+        if p_dual[c] > best_p {
+            best_p = p_dual[c];
+            best_c = c;
+        }
+    }
+    (best_c, best_p, p_dual, alpha, max_sim)
+}
+
+fn eval_dual_pathway_anchors(
+    mind: &LivePersistentMind,
+    hopfield: &HopfieldCorticalBank,
+    anchors: &[AnchorRecord],
+) -> f64 {
+    if anchors.is_empty() {
+        return 1.0;
+    }
+    let mut ok = 0usize;
+    for a in anchors {
+        let (pred, _, _, _, _) =
+            eval_dual_pathway_single(mind, hopfield, &a.x, a.hop_vec.as_deref(), false);
         if pred == a.target {
             ok += 1;
         }
@@ -979,6 +1137,7 @@ fn build_fresh_mind(seed: u64) -> BuiltMindBundle {
             target,
             task_id: 0,
             label: format!("core_identity_c{target}_#{idx}"),
+            hop_vec: None,
         })
         .collect();
 
@@ -1036,10 +1195,12 @@ fn main() {
         "learned_llm_anchors": learned_anchors.len(),
         "hopfield_prototypes": hopfield.prototypes.len(),
         "hopfield_recall_acc": hopfield.audit_recall(),
+        "hopfield_class_retention_acc": hopfield.audit_class_retention(),
         "total_sleeps": total_sleeps,
         "loops_broken_total": mind.layer3.loops_broken,
         "core_retention_acc": eval_anchors(&mind, &core_anchors, false),
         "learned_retention_acc": eval_anchors(&mind, &learned_anchors, false),
+        "dual_pathway_text_retention_acc": eval_dual_pathway_anchors(&mind, &hopfield, &learned_anchors),
     });
     let _ = writeln!(stdout, "{boot_msg}");
     let _ = stdout.flush();
@@ -1153,8 +1314,27 @@ fn main() {
                 new_anchors,
                 new_hopfield,
             } => {
+                let mut hop_new_added = 0usize;
+                if let Some(hlist) = new_hopfield {
+                    for h in hlist {
+                        if hopfield.store(h.id, h.domain, &h.vec, h.target_class) {
+                            hop_new_added += 1;
+                        }
+                    }
+                }
                 if let Some(anchors) = new_anchors {
-                    for a in anchors {
+                    for mut a in anchors {
+                        if a.hop_vec.is_none() {
+                            if let Some(p) = hopfield.prototypes.iter().find(|p| p.id == a.label) {
+                                a.hop_vec = Some(p.vec.clone());
+                            }
+                        } else if let Some(p) =
+                            hopfield.prototypes.iter_mut().find(|p| p.id == a.label)
+                        {
+                            if p.target_class.is_none() {
+                                p.target_class = Some(a.target % N_CLASSES);
+                            }
+                        }
                         if learned_anchors.len() >= MAX_LLM_SWR_ANCHORS {
                             let rm_idx = learned_anchors.len() / 2;
                             learned_anchors.remove(rm_idx);
@@ -1167,21 +1347,14 @@ fn main() {
                 mind.consolidator.swr_anchors =
                     rebuild_balanced_swr_replay(&core_anchors, &learned_anchors);
 
-                let mut hop_new_added = 0usize;
-                if let Some(hlist) = new_hopfield {
-                    for h in hlist {
-                        if hopfield.store(h.id, h.domain, &h.vec) {
-                            hop_new_added += 1;
-                        }
-                    }
-                }
-
                 let rep = mind.disconnected_sleep_cycle();
                 total_sleeps += 1;
 
                 let core_ret = eval_anchors(&mind, &core_anchors, false);
                 let llm_ret = eval_anchors(&mind, &learned_anchors, false);
                 let hop_recall = hopfield.audit_recall();
+                let hop_class_ret = hopfield.audit_class_retention();
+                let dual_ret = eval_dual_pathway_anchors(&mind, &hopfield, &learned_anchors);
 
                 serde_json::json!({
                     "ok": true,
@@ -1200,22 +1373,31 @@ fn main() {
                     "metabolic_energy": mind.body.metabolic_energy,
                     "core_retention_acc": core_ret,
                     "learned_llm_retention_acc": llm_ret,
+                    "dual_pathway_text_retention_acc": dual_ret,
                     "swr_reservoir_size": mind.consolidator.swr_anchors.len(),
                     "learned_anchors_count": learned_anchors.len(),
                     "hopfield_new_added": hop_new_added,
                     "hopfield_prototypes": hopfield.prototypes.len(),
                     "hopfield_recall_acc": hop_recall,
+                    "hopfield_class_retention_acc": hop_class_ret,
                     "loops_broken_total": mind.layer3.loops_broken,
                 })
             }
-            Request::EvalFrozen { x, use_fast } => {
-                let (pred_class, confidence, probs) =
-                    mind.evaluate_frozen(&x, use_fast.unwrap_or(false));
+            Request::EvalFrozen { x, use_fast, hop_q } => {
+                let uf = use_fast.unwrap_or(false);
+                let (pred_class, confidence, probs) = mind.evaluate_frozen(&x, uf);
+                let (dual_pred, dual_conf, dual_probs, dual_alpha, hop_max_sim) =
+                    eval_dual_pathway_single(&mind, &hopfield, &x, hop_q.as_deref(), uf);
                 serde_json::json!({
                     "ok": true,
                     "pred_class": pred_class,
                     "confidence": confidence,
                     "probs": probs,
+                    "dual_pred_class": dual_pred,
+                    "dual_confidence": dual_conf,
+                    "dual_probs": dual_probs,
+                    "dual_alpha": dual_alpha,
+                    "hopfield_max_sim": hop_max_sim,
                 })
             }
             Request::EvalRetention => {
@@ -1223,9 +1405,11 @@ fn main() {
                     "ok": true,
                     "core_retention_acc": eval_anchors(&mind, &core_anchors, false),
                     "learned_llm_retention_acc": eval_anchors(&mind, &learned_anchors, false),
+                    "dual_pathway_text_retention_acc": eval_dual_pathway_anchors(&mind, &hopfield, &learned_anchors),
                     "learned_anchors_count": learned_anchors.len(),
                     "hopfield_prototypes": hopfield.prototypes.len(),
                     "hopfield_recall_acc": hopfield.audit_recall(),
+                    "hopfield_class_retention_acc": hopfield.audit_class_retention(),
                     "w0_sha256": mind.core_readonly().sha256_hash(),
                     "dale_violations": mind.core_readonly().dale_violations(),
                 })
@@ -1293,8 +1477,10 @@ fn main() {
                     "echo_vetoes": mind.layer3.echo_vetoes,
                     "core_retention_acc": eval_anchors(&mind, &core_anchors, false),
                     "learned_llm_retention_acc": eval_anchors(&mind, &learned_anchors, false),
+                    "dual_pathway_text_retention_acc": eval_dual_pathway_anchors(&mind, &hopfield, &learned_anchors),
                     "hopfield_prototypes": hopfield.prototypes.len(),
                     "hopfield_recall_acc": hopfield.audit_recall(),
+                    "hopfield_class_retention_acc": hopfield.audit_class_retention(),
                 })
             }
             Request::Quit => {
@@ -1359,9 +1545,12 @@ mod tests {
             let mut hv = vec![0.0; HOPFIELD_DIM];
             hv[(i * 7) % HOPFIELD_DIM] = 1.0;
             hv[(i * 11 + 3) % HOPFIELD_DIM] = -0.5;
-            bundle
-                .hopfield
-                .store(format!("proto_{i}"), "test_dom".into(), &hv);
+            bundle.hopfield.store(
+                format!("proto_{i}"),
+                "test_dom".into(),
+                &hv,
+                Some(i % N_CLASSES),
+            );
         }
         let _rep = bundle.mind.disconnected_sleep_cycle();
         bundle.total_sleeps += 1;
@@ -1515,9 +1704,15 @@ mod tests {
             let mut v = vec![0.0; HOPFIELD_DIM];
             v[i % HOPFIELD_DIM] = 1.0;
             v[(i * 3 + 5) % HOPFIELD_DIM] = 0.6;
-            assert!(hop.store(format!("concept_{i}"), "science".into(), &v));
+            assert!(hop.store(
+                format!("concept_{i}"),
+                "science".into(),
+                &v,
+                Some(i % N_CLASSES)
+            ));
         }
         assert!((hop.audit_recall() - 1.0).abs() < 1e-12);
+        assert!((hop.audit_class_retention() - 1.0).abs() < 1e-12);
     }
 
     #[test]
@@ -1558,6 +1753,7 @@ mod tests {
                     target,
                     task_id: 1,
                     label: format!("s{sleep_idx}_j{j}"),
+                    hop_vec: None,
                 });
             }
 
@@ -1581,6 +1777,117 @@ mod tests {
         assert!(
             final_core_ret >= 0.96875,
             "RetCore final insuficiente tras 30 sueños: final={final_core_ret:.4}"
+        );
+    }
+
+    #[test]
+    fn test_dual_pathway_stability_plasticity_30_sleeps() {
+        use rand_xoshiro::rand_core::RngCore;
+        let mut bundle = build_fresh_mind(0xB704);
+        let mut feat_rng = make_rng(0xD0A1_64D0);
+        let mut min_core_ret = 1.0_f64;
+
+        for sleep_idx in 0..30 {
+            for j in 0..18 {
+                let tick = bundle.tick_counter;
+                bundle.tick_counter += 1;
+                let mut x = [0.0; D_IN];
+                for slot in &mut x {
+                    let u = (feat_rng.next_u64() as f64) / (u64::MAX as f64);
+                    *slot = (u * 2.0 - 1.0) * 0.9;
+                }
+                let mut hv = vec![0.0; HOPFIELD_DIM];
+                for slot in &mut hv {
+                    let u = (feat_rng.next_u64() as f64) / (u64::MAX as f64);
+                    *slot = u * 2.0 - 1.0;
+                }
+                let target = (sleep_idx + j) % N_CLASSES;
+                let label = format!("dual_s{sleep_idx}_j{j}");
+                let inp = SensoryTickInput {
+                    tick,
+                    external_x: Some(x),
+                    stimulated_channel: Some(j % K_MODULES),
+                    hazard_urgency: 0.0,
+                    hazard_action: 0,
+                    contradiction_strength: 0.0,
+                    sticky_trap_module: None,
+                    phase_noise: 0.03,
+                    source: SourceTag::ExternalGrounded,
+                    grounded_target: Some(target),
+                };
+                let _ = bundle.mind.tick(&inp, 1);
+                bundle
+                    .hopfield
+                    .store(label.clone(), format!("dom_{target}"), &hv, Some(target));
+                if bundle.learned_anchors.len() >= MAX_LLM_SWR_ANCHORS {
+                    let rm = bundle.learned_anchors.len() / 2;
+                    bundle.learned_anchors.remove(rm);
+                }
+                bundle.learned_anchors.push(AnchorRecord {
+                    x,
+                    target,
+                    task_id: 1,
+                    label,
+                    hop_vec: Some(HopfieldCorticalBank::normalize(&hv)),
+                });
+            }
+
+            bundle.mind.consolidator.ewc_mu = bundle.mind.consolidator.ewc_mu.max(24.0);
+            bundle.mind.consolidator.swr_anchors =
+                rebuild_balanced_swr_replay(&bundle.core_anchors, &bundle.learned_anchors);
+            let rep = bundle.mind.disconnected_sleep_cycle();
+            assert_eq!(rep.dale_violations, 0);
+
+            let ret_core = eval_anchors(&bundle.mind, &bundle.core_anchors, false);
+            if ret_core < min_core_ret {
+                min_core_ret = ret_core;
+            }
+        }
+
+        let final_core_ret = eval_anchors(&bundle.mind, &bundle.core_anchors, false);
+        let hop_recall = bundle.hopfield.audit_recall();
+        let hop_class_ret = bundle.hopfield.audit_class_retention();
+        let dual_text_ret =
+            eval_dual_pathway_anchors(&bundle.mind, &bundle.hopfield, &bundle.learned_anchors);
+
+        assert!(
+            min_core_ret >= 0.9375 && final_core_ret >= 0.96875,
+            "RetCore degradada: min={min_core_ret:.4}, final={final_core_ret:.4}"
+        );
+        assert!(hop_recall >= 0.98, "Hopfield recall bajo: {hop_recall:.4}");
+        assert!(
+            hop_class_ret >= 0.95,
+            "Hopfield class retention baja: {hop_class_ret:.4}"
+        );
+        assert!(
+            dual_text_ret >= 0.95,
+            "Dual-pathway text retention insuficiente: {dual_text_ret:.4}"
+        );
+
+        // Validar retrocompatibilidad v3.1 -> v3.2: quitar `target_class` y `hop_vec` antes de restaurar
+        let mut legacy_state = bundle.mind.export_state(
+            bundle.tick_counter,
+            30,
+            &bundle.core_anchors,
+            &bundle.learned_anchors,
+            &bundle.hopfield,
+        );
+        for p in &mut legacy_state.hopfield.prototypes {
+            p.target_class = None;
+        }
+        for a in &mut legacy_state.learned_llm_anchors {
+            a.hop_vec = None;
+        }
+        let restored = LivePersistentMind::restore_from_state(legacy_state)
+            .expect("legacy backfill restore failed");
+        let restored_dual = eval_dual_pathway_anchors(
+            &restored.mind,
+            &restored.hopfield,
+            &restored.learned_anchors,
+        );
+        assert!(
+            restored_dual >= 0.95,
+            "Backfill v3.1->v3.2 falló: dual={restored_dual:.4}"
         );
     }
 }
