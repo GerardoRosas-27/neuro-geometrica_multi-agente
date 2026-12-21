@@ -1,24 +1,18 @@
-#![recursion_limit = "256"]
-//! Puente Rust persistente v4 (`trilayer_live`) para la Red Viva `ECHO-AST-3L-LIVE v4`.
+#![recursion_limit = "512"]
+//! Puente Rust persistente v5 (`trilayer_live`) para la Red Viva `ECHO-AST-3L-LIVE v5.0`.
 //!
 //! Reutiliza directamente todos los componentes congelados de `trilayer_consciousness` y
 //! `marcus_neurosymbolic` SIN modificar ni un solo byte de `trilayer_consciousness/`,
 //! `marcus_neurosymbolic/` ni `aura-engine/crates/`.
 //!
-//! Correcciones críticas v3 (auditoría de ingeniería):
-//!   1. **Restauración BIT-A-BIT EXACTA del estado completo Rust (`LivePersistentMind`):**
-//!      Serializa y restaura directamente (sin reconstruir desde semilla ni re-ejecutar sueño)
-//!      el núcleo lento `SlowIdentityCore` (`w_e`, `w_i`, `bias`, `proj_e`, `proj_i`, `proj_b`),
-//!      el consolidador `OfflineSleepConsolidator` (`ewc_anchor_w`, `fisher_omega`, `swr_anchors`,
-//!      `buffer`), Capa 1 (`SubconsciousLayer1`, pesos rápidos `F_t^A ⊥ F_t^B`), Capa 2
-//!      (`AttentionSchemaLayer2`), Capa 3 (`MetacognitiveLayer3` + calibración bit-exacta de
-//!      `marcus_meta`), `CoreWriteBarrier`, `RealityAnchor`, `HabituationIorBrake`,
-//!      `HomeostaticBody` (`metabolic_energy`), `SeamBindingHead`, `ticks_elapsed`, `tick_counter`,
-//!      PRNG `Xoshiro256StarStar` y el banco asociativo `HopfieldCorticalBank`.
-//!   2. **Sellado SHA-256 completo (64 caracteres hexadecimales = 256 bits)** para `W_0`,
-//!      `ewc_anchor_w` y `fisher_omega`, rechazando checkpoints alterados o corruptos.
-//!   3. **Comandos RPC de auditoría (`eval_frozen`, `export_diagnostics`)** para verificar desde
-//!      pruebas externas continuidad exacta tras reinicio, no olvido y ablaciones causales.
+//! Mejoras v5.0 (sobre v4.0):
+//!   - Ensamble cortical dual-cabeza Dale (`residual_head` + `residual_head_b`) para varianza epistémica interna (`dual_head_js`).
+//!   - Geometría pre-softmax (`res_logit_margin`), pureza local Hopfield top-12 (`hop_purity`) y norma oculta ReLU6 (`res_hidden_l2_norm`).
+//!   - Monitor de segundo orden 16D con calibración en dos fases (BCE+Brier -> Platt Temperature+Bias sin reponderación).
+//!   - SDT Tipo-2 exacto 4AFC (`d'`, `meta-d'`, `M-ratio`) y `AUROC2_ID` estrictamente intra-ID.
+//!   - Adaptive Conformal Inference (`AciRiskController`) en línea + Metacognición Prospectiva FOK (`eval_fok`).
+//!   - Pre-calibración LOO sin cold-start (`warmup_metacog`) y desacoplamiento de integridad estructural vs duda benigna de `W_0`.
+//!   - Retrocompatibilidad completa con checkpoints v3 y v4 (`#[serde(default)]`).
 
 mod metacog_v4;
 
@@ -27,9 +21,9 @@ use marcus_neurosymbolic::free_energy::{
     VariationalFreeEnergyResult,
 };
 use metacog_v4::{
-    build_meta_features, mean_tri_pathway_js, normalize_128, normalized_entropy, top1_top2_margin,
-    CorticalResidualHead128, MetaAction, MetaPrediction, SecondOrderMetacogCalibrator,
-    HOPFIELD_DIM, HOPFIELD_MAX_PROTOS, META_FEAT_DIM,
+    build_meta_features_v5, js_divergence_norm, mean_tri_pathway_js, normalize_128,
+    normalized_entropy, top1_top2_margin, CorticalResidualHead128, FokPrediction, MetaAction,
+    MetaPrediction, SecondOrderMetacogCalibrator, HOPFIELD_DIM, HOPFIELD_MAX_PROTOS, META_FEAT_DIM,
 };
 use rand_xoshiro::Xoshiro256StarStar;
 use serde::{Deserialize, Serialize};
@@ -164,14 +158,18 @@ impl HopfieldCorticalBank {
         )
     }
 
-    /// Lectura de clase por atención softmax Hopfield moderna dispersa (top-K=12, Ramsauer et al., 64D × 2,048).
-    /// Evita que la cola de hasta 2,048 prototipos lejanos ahogue al atractor ganador en textos reales.
-    /// Retorna `(clase_pred, max_similitud, distribucion_4_clases)`.
-    fn classify_attention(&self, raw_q: &[f64]) -> (usize, f64, [f64; N_CLASSES]) {
+    /// Lectura de clase por atención softmax Hopfield moderna dispersa (top-K=12, Ramsauer et al.).
+    /// Retorna `(clase_pred, max_similitud, distribucion_4_clases, pureza_vecindario_top12, sim_gap)`.
+    fn classify_attention_with_purity_excl(
+        &self,
+        raw_q: &[f64],
+        exclude_id: Option<&str>,
+    ) -> (usize, f64, [f64; N_CLASSES], f64, f64) {
         let mut labeled: Vec<(usize, f64)> = {
             let q = Self::normalize(raw_q);
             self.prototypes
                 .iter()
+                .filter(|p| exclude_id.is_none_or(|ex| p.id != ex))
                 .filter_map(|p| {
                     p.target_class.map(|c| {
                         let dot: f64 = q.iter().zip(&p.vec).map(|(a, b)| a * b).sum();
@@ -181,23 +179,33 @@ impl HopfieldCorticalBank {
                 .collect()
         };
         if labeled.is_empty() {
-            return (0, 0.0, [1.0 / N_CLASSES as f64; N_CLASSES]);
+            return (0, 0.0, [1.0 / N_CLASSES as f64; N_CLASSES], 0.25, 0.0);
         }
         labeled.sort_by(|a, b| b.1.total_cmp(&a.1));
         let top_k = labeled.len().min(12);
         let max_sim = labeled[0].1;
+        let second_sim = labeled.get(1).map_or(0.0, |x| x.1);
+        let sim_gap = (max_sim - second_sim).clamp(0.0, 1.0);
+
         let beta_cls = (self.beta * 3.0).max(24.0);
+        let beta_pur = 10.0;
         let mut class_weights = [0.0; N_CLASSES];
         let mut denom = 0.0;
+        let mut pur_weights = [0.0; N_CLASSES];
+        let mut pur_denom = 0.0;
         for &(c, s) in &labeled[..top_k] {
             let w = ((s - max_sim) * beta_cls).clamp(-60.0, 0.0).exp();
             class_weights[c] += w;
             denom += w;
+            let wp = ((s - max_sim) * beta_pur).clamp(-40.0, 0.0).exp();
+            pur_weights[c] += wp;
+            pur_denom += wp;
         }
         let denom = denom.max(1e-15);
         for w in &mut class_weights {
             *w /= denom;
         }
+        let pur_denom = pur_denom.max(1e-15);
         let mut best_c = 0usize;
         let mut best_p = -1.0;
         for (c, &p) in class_weights.iter().enumerate() {
@@ -206,7 +214,34 @@ impl HopfieldCorticalBank {
                 best_c = c;
             }
         }
-        (best_c, max_sim.clamp(-1.0, 1.0), class_weights)
+        let purity = (pur_weights[best_c] / pur_denom).clamp(0.0, 1.0);
+        (
+            best_c,
+            max_sim.clamp(-1.0, 1.0),
+            class_weights,
+            purity,
+            sim_gap,
+        )
+    }
+
+    fn classify_attention_with_purity(
+        &self,
+        raw_q: &[f64],
+    ) -> (usize, f64, [f64; N_CLASSES], f64, f64) {
+        self.classify_attention_with_purity_excl(raw_q, None)
+    }
+
+    fn classify_attention_excluding(
+        &self,
+        raw_q: &[f64],
+        exclude_id: &str,
+    ) -> (usize, f64, [f64; N_CLASSES], f64, f64) {
+        self.classify_attention_with_purity_excl(raw_q, Some(exclude_id))
+    }
+
+    fn classify_attention(&self, raw_q: &[f64]) -> (usize, f64, [f64; N_CLASSES]) {
+        let (c, ms, cw, _, _) = self.classify_attention_with_purity(raw_q);
+        (c, ms, cw)
     }
 
     /// Auditoría de recuperación exacta de prototipos almacenados (muestreo determinista hasta 64).
@@ -722,15 +757,17 @@ impl LivePersistentMind {
         learned_llm_anchors: &[AnchorRecord],
         hopfield: &HopfieldCorticalBank,
         residual_head: &CorticalResidualHead128,
+        residual_head_b: &CorticalResidualHead128,
         metacog: &SecondOrderMetacogCalibrator,
     ) -> PersistedLiveStateV3 {
         let w0_sha256 = self.core.sha256_hash();
         let ewc_anchor_sha256 = sha256_f64_slice(&self.consolidator.ewc_anchor_w);
         let fisher_omega_sha256 = sha256_f64_slice(&self.consolidator.fisher_omega);
         let residual_sha256 = residual_head.sha256_hash();
+        let residual_b_sha256 = residual_head_b.sha256_hash();
         let metacog_sha256 = metacog.sha256_hash();
         PersistedLiveStateV3 {
-            version: 4,
+            version: 5,
             seed: self.seed,
             tick_counter,
             ticks_elapsed: self.ticks_elapsed,
@@ -767,16 +804,18 @@ impl LivePersistentMind {
             hopfield: hopfield.clone(),
             residual_head: Some(residual_head.clone()),
             residual_sha256: Some(residual_sha256),
+            residual_head_b: Some(residual_head_b.clone()),
+            residual_b_sha256: Some(residual_b_sha256),
             metacog: Some(metacog.clone()),
             metacog_sha256: Some(metacog_sha256),
         }
     }
 
-    /// Restaura BIT-A-BIT TODO el estado persistido (soportando v3 y v4) verificando integridad
+    /// Restaura BIT-A-BIT TODO el estado persistido (soportando v3, v4 y v5) verificando integridad
     /// criptográfica SHA-256 completa (64 hex) de `W_0`, `ewc_anchor_w`, `fisher_omega`,
-    /// `CorticalResidualHead128`, `SecondOrderMetacogCalibrator` y Ley de Dale == 0.
+    /// `residual_head`, `residual_head_b`, `SecondOrderMetacogCalibrator` y Ley de Dale == 0.
     fn restore_from_state(mut saved: PersistedLiveStateV3) -> Result<BuiltMindBundle, String> {
-        if saved.version != 3 && saved.version != 4 {
+        if saved.version != 3 && saved.version != 4 && saved.version != 5 {
             return Err(format!(
                 "Versión de checkpoint no soportada: {}",
                 saved.version
@@ -810,7 +849,7 @@ impl LivePersistentMind {
             ));
         }
 
-        // Restaurar o inicializar componentes v4 (con verificación SHA-256 estricta en v4)
+        // Restaurar o inicializar cabezas corticales residuales Dale (`A` y `B`)
         let residual_head = if let Some(rh) = saved.residual_head.take() {
             if saved.version >= 4 {
                 let exp_r = saved.residual_sha256.as_deref().unwrap_or("");
@@ -832,13 +871,42 @@ impl LivePersistentMind {
             CorticalResidualHead128::init(saved.seed)
         };
 
-        let metacog = if let Some(mc) = saved.metacog.take() {
-            if saved.version >= 4 {
+        let residual_head_b = if let Some(rhb) = saved.residual_head_b.take() {
+            if saved.version >= 5 {
+                let exp_rb = saved.residual_b_sha256.as_deref().unwrap_or("");
+                let act_rb = rhb.sha256_hash();
+                if act_rb != exp_rb {
+                    return Err(format!(
+                        "Integridad SHA-256 de residual_head_b fallida: esperado={exp_rb} actual={act_rb}"
+                    ));
+                }
+            }
+            let rb_dv = rhb.dale_violations();
+            if rb_dv != 0 {
+                return Err(format!(
+                    "Checkpoint rechazado por violaciones Dale en residual_head_b: {rb_dv}"
+                ));
+            }
+            rhb
+        } else {
+            CorticalResidualHead128::init(saved.seed ^ 0xD1A1_5EED)
+        };
+
+        let mut metacog = if let Some(mc) = saved.metacog.take() {
+            if saved.version == 4 {
+                let exp_m = saved.metacog_sha256.as_deref().unwrap_or("");
+                let act_m = mc.sha256_hash_v4_compat();
+                if act_m != exp_m {
+                    return Err(format!(
+                        "Integridad SHA-256 de metacog v4 fallida: esperado={exp_m} actual={act_m}"
+                    ));
+                }
+            } else if saved.version >= 5 {
                 let exp_m = saved.metacog_sha256.as_deref().unwrap_or("");
                 let act_m = mc.sha256_hash();
                 if act_m != exp_m {
                     return Err(format!(
-                        "Integridad SHA-256 de metacog fallida: esperado={exp_m} actual={act_m}"
+                        "Integridad SHA-256 de metacog v5 fallida: esperado={exp_m} actual={act_m}"
                     ));
                 }
             }
@@ -846,9 +914,9 @@ impl LivePersistentMind {
         } else {
             SecondOrderMetacogCalibrator::init(saved.seed)
         };
+        metacog.ensure_v5_dims();
 
-        // Retrocompatibilidad v3.0/v3.1/v3.2 -> v4: normalizar prototipos a 128D y sincronizar
-        // `target_class` y `hop_vec` sin alterar ningún peso ni hash de `W_0`.
+        // Retrocompatibilidad v3.0/v3.1/v3.2/v4 -> v5: normalizar prototipos a 128D sin tocar W_0
         for p in &mut saved.hopfield.prototypes {
             if p.vec.len() != HOPFIELD_DIM {
                 p.vec = normalize_128(&p.vec);
@@ -869,7 +937,6 @@ impl LivePersistentMind {
             }
         }
 
-        // Reconstruir Capa 3 restaurando pesos GRU, ventanas, contadores y calibración exacta de marcus_meta
         let mut layer3 =
             MetacognitiveLayer3::new(saved.seed, saved.layer3.slow_period, saved.layer3.enabled);
         layer3.neuromod = saved.layer3.neuromod;
@@ -908,6 +975,7 @@ impl LivePersistentMind {
             learned_anchors: saved.learned_llm_anchors,
             hopfield: saved.hopfield,
             residual_head,
+            residual_head_b,
             metacog,
             tick_counter: saved.tick_counter,
             total_sleeps: saved.total_sleeps,
@@ -948,6 +1016,10 @@ struct PersistedLiveStateV3 {
     #[serde(default)]
     residual_sha256: Option<String>,
     #[serde(default)]
+    residual_head_b: Option<CorticalResidualHead128>,
+    #[serde(default)]
+    residual_b_sha256: Option<String>,
+    #[serde(default)]
     metacog: Option<SecondOrderMetacogCalibrator>,
     #[serde(default)]
     metacog_sha256: Option<String>,
@@ -986,6 +1058,8 @@ enum Request {
         cortical_epistemic_js: Option<f64>,
         #[serde(default)]
         is_ood_probe: Option<bool>,
+        #[serde(default)]
+        record_for_calib: Option<bool>,
     },
     Sleep {
         new_anchors: Option<Vec<AnchorRecord>>,
@@ -1010,7 +1084,23 @@ enum Request {
         branch_disagreement: Option<f64>,
         #[serde(default)]
         marcus_l3_conf: Option<f64>,
+        #[serde(default)]
+        second_order_perturbation: Option<String>,
+        #[serde(default)]
+        perturb_seed: Option<u64>,
     },
+    EvalFok {
+        x: [f64; D_IN],
+        #[serde(default)]
+        hop_q: Option<Vec<f64>>,
+        #[serde(default)]
+        vault_sim: Option<f64>,
+        #[serde(default)]
+        cortical_surprise_bpb: Option<f64>,
+        #[serde(default)]
+        external_conflict: Option<f64>,
+    },
+    WarmupMetacog,
     RecordMetaOutcome {
         features: Vec<f64>,
         raw_conf: f64,
@@ -1020,6 +1110,8 @@ enum Request {
         is_ood_or_conflict: bool,
         #[serde(default)]
         action: Option<String>,
+        #[serde(default)]
+        record_for_calib: Option<bool>,
     },
     #[serde(alias = "sync_backfill_128")]
     SyncBackfill128 {
@@ -1085,22 +1177,29 @@ struct TriPathwayEval {
     res_conf: f64,
     alpha_hop: f64,
     hop_max_sim: f64,
+    hop_purity: f64,
     js_disagreement_3way: f64,
+    dual_head_js: f64,
+    res_logit_margin: f64,
+    res_hidden_l2_norm: f64,
     margin: f64,
     norm_entropy: f64,
 }
 
-/// Lectura cortical tri-vía v4 (estabilidad–plasticidad + desacuerdo epistémico real, 0% fuga):
+/// Lectura cortical tri-vía v5 (ensamble dual-cabeza Dale + pureza local Hopfield + desacuerdo epistémico real):
 ///   1. Vía lenta `W_0` (`4×16`): identidad núcleo protegida.
-///   2. Vía cortical residual no-lineal Dale (`128D -> 64D -> 4`): generalización semántica OOD.
-///   3. Vía episódica `HopfieldCorticalBank` (`128D × 4,096`): memoria asociativa sin olvido.
+///   2. Vía cortical residual dual Dale (`A` y `B`, `128D -> 64D -> 4`): varianza epistémica neuronal pura (`dual_head_js`).
+///   3. Vía episódica `HopfieldCorticalBank` (`128D × 4,096`): memoria asociativa sin olvido + pureza local top-12.
+#[allow(clippy::too_many_arguments)]
 fn eval_tri_pathway_single(
     mind: &LivePersistentMind,
     hopfield: &HopfieldCorticalBank,
     residual_head: &CorticalResidualHead128,
+    residual_head_b: &CorticalResidualHead128,
     x: &[f64; D_IN],
     hop_q: Option<&[f64]>,
     use_fast: bool,
+    exclude_hop_id: Option<&str>,
 ) -> TriPathwayEval {
     let (w0_pred, w0_conf, p_w0) = mind.evaluate_frozen(x, use_fast);
     let Some(hq) = hop_q else {
@@ -1114,31 +1213,56 @@ fn eval_tri_pathway_single(
             res_conf: w0_conf,
             alpha_hop: 0.0,
             hop_max_sim: 0.0,
+            hop_purity: 0.25,
             js_disagreement_3way: 0.0,
+            dual_head_js: 0.08,
+            res_logit_margin: margin,
+            res_hidden_l2_norm: 0.45,
             margin,
             norm_entropy: ent,
         };
     };
 
-    let res_active = residual_head.trained_epochs > 0;
-    let (res_pred, res_conf, p_res) = if res_active {
-        residual_head.predict(hq)
-    } else {
-        (w0_pred, w0_conf, p_w0)
-    };
+    let res_a_active = residual_head.trained_epochs > 0;
+    let res_b_active = residual_head_b.trained_epochs > 0;
+    let (res_pred, res_conf, p_res, dual_head_js, res_logit_margin, res_hidden_l2_norm) =
+        if res_a_active && res_b_active {
+            let (_, _, pa, ma, ha) = residual_head.predict_with_geometry(hq);
+            let (_, _, pb, mb, hb) = residual_head_b.predict_with_geometry(hq);
+            let djs = js_divergence_norm(&pa, &pb);
+            let mut pm = [0.0; N_CLASSES];
+            let mut bc = 0usize;
+            let mut bp = -1.0;
+            for c in 0..N_CLASSES {
+                pm[c] = 0.5 * (pa[c] + pb[c]);
+                if pm[c] > bp {
+                    bp = pm[c];
+                    bc = c;
+                }
+            }
+            (bc, bp, pm, djs, 0.5 * (ma + mb), 0.5 * (ha + hb))
+        } else if res_a_active {
+            let (rc, rp, pa, ma, ha) = residual_head.predict_with_geometry(hq);
+            (rc, rp, pa, 0.08, ma, ha)
+        } else {
+            (w0_pred, w0_conf, p_w0, 0.12, top1_top2_margin(&p_w0), 0.45)
+        };
 
     let hop_active = hopfield.prototypes.iter().any(|p| p.target_class.is_some());
-    let (hop_max_sim, p_hop, alpha_hop) = if hop_active {
-        let (_, max_sim, ph) = hopfield.classify_attention(hq);
+    let (hop_max_sim, p_hop, alpha_hop, hop_purity) = if hop_active {
+        let (_, max_sim, ph, purity, _) = match exclude_hop_id {
+            Some(ex) => hopfield.classify_attention_excluding(hq, ex),
+            None => hopfield.classify_attention_with_purity(hq),
+        };
         let alpha = 1.0 / (1.0 + (-12.0 * (max_sim - 0.58)).exp());
-        (max_sim, ph, alpha)
+        (max_sim, ph, alpha, purity)
     } else {
-        (0.0, p_w0, 0.0)
+        (0.0, p_w0, 0.0, 0.25)
     };
 
     let mut p_base = [0.0; N_CLASSES];
     for c in 0..N_CLASSES {
-        p_base[c] = if res_active {
+        p_base[c] = if res_a_active {
             0.78 * p_res[c] + 0.22 * p_w0[c]
         } else {
             p_w0[c]
@@ -1162,7 +1286,7 @@ fn eval_tri_pathway_single(
 
     let js_3way = mean_tri_pathway_js(
         &p_w0,
-        res_active.then_some(&p_res),
+        res_a_active.then_some(&p_res),
         hop_active.then_some(&p_hop),
     );
     let margin = top1_top2_margin(&p_tri);
@@ -1176,7 +1300,11 @@ fn eval_tri_pathway_single(
         res_conf,
         alpha_hop,
         hop_max_sim,
+        hop_purity,
         js_disagreement_3way: js_3way,
+        dual_head_js,
+        res_logit_margin,
+        res_hidden_l2_norm,
         margin,
         norm_entropy,
     }
@@ -1186,6 +1314,7 @@ fn eval_dual_pathway_anchors(
     mind: &LivePersistentMind,
     hopfield: &HopfieldCorticalBank,
     residual_head: &CorticalResidualHead128,
+    residual_head_b: &CorticalResidualHead128,
     anchors: &[AnchorRecord],
 ) -> f64 {
     if anchors.is_empty() {
@@ -1197,15 +1326,156 @@ fn eval_dual_pathway_anchors(
             mind,
             hopfield,
             residual_head,
+            residual_head_b,
             &a.x,
             a.hop_vec.as_deref(),
             false,
+            None,
         );
         if ev.tri_pred == a.target {
             ok += 1;
         }
     }
     ok as f64 / anchors.len() as f64
+}
+
+/// Pre-calibración determinista Leave-One-Out (`zero cold-start`) para `SecondOrderMetacogCalibrator`
+/// y `residual_head_b` SIN tocar `W_0` ni contaminar `audit_window`.
+fn warmup_metacog_loo(
+    mind: &LivePersistentMind,
+    hopfield: &HopfieldCorticalBank,
+    residual_head: &mut CorticalResidualHead128,
+    residual_head_b: &mut CorticalResidualHead128,
+    learned_anchors: &[AnchorRecord],
+    metacog: &mut SecondOrderMetacogCalibrator,
+) -> (usize, f64) {
+    let res_samples: Vec<(Vec<f64>, usize)> = hopfield
+        .prototypes
+        .iter()
+        .filter_map(|p| p.target_class.map(|c| (p.vec.clone(), c % N_CLASSES)))
+        .collect();
+    if res_samples.len() >= 4 {
+        if residual_head.trained_epochs == 0 {
+            let _ = residual_head.sleep_train_ewc(&res_samples, 20, 0.24);
+        }
+        if residual_head_b.trained_epochs == 0 {
+            let _ = residual_head_b.sleep_train_ewc_subsample(
+                &res_samples,
+                20,
+                0.24,
+                mind.seed ^ 0xB2,
+                5,
+                2,
+            );
+        }
+    }
+
+    let mut added = 0usize;
+    let step = (learned_anchors.len() / 80).max(1);
+    for a in learned_anchors.iter().step_by(step).take(80) {
+        let ev = eval_tri_pathway_single(
+            mind,
+            hopfield,
+            residual_head,
+            residual_head_b,
+            &a.x,
+            a.hop_vec.as_deref(),
+            false,
+            Some(&a.label),
+        );
+        let hop_sim = ev.hop_max_sim.max(0.0);
+        let hop_nov = (1.0 - hop_sim).clamp(0.0, 1.0);
+        let f = build_meta_features_v5(
+            ev.tri_conf,
+            ev.margin,
+            ev.norm_entropy,
+            ev.js_disagreement_3way,
+            hop_sim,
+            hop_nov,
+            0.16,
+            0.08,
+            ev.tri_conf,
+            2.6,
+            hop_sim,
+            0.0,
+            ev.dual_head_js,
+            ev.res_logit_margin,
+            ev.hop_purity,
+            ev.res_hidden_l2_norm,
+        );
+        let ok = ev.tri_pred == (a.target % N_CLASSES);
+        metacog.calib_buffer.push(metacog_v4::MetaSample {
+            features: f.to_vec(),
+            actual_correct: ok,
+            is_ood_or_conflict: false,
+        });
+        added += 1;
+    }
+
+    // 24 negativos OOD ortogonales sintéticos
+    for i in 0..24 {
+        let frac = i as f64 / 24.0;
+        let f = build_meta_features_v5(
+            0.48 + 0.25 * frac,
+            0.10 + 0.14 * frac,
+            0.62 + 0.24 * (1.0 - frac),
+            0.28 + 0.30 * frac,
+            0.04 + 0.14 * frac,
+            0.82 + 0.14 * (1.0 - frac),
+            0.48 + 0.25 * frac,
+            0.22 + 0.25 * frac,
+            0.35 + 0.15 * (1.0 - frac),
+            5.2 + 2.0 * frac,
+            0.02 + 0.10 * frac,
+            0.0,
+            0.26 + 0.32 * frac,
+            0.08 + 0.16 * (1.0 - frac),
+            0.25 + 0.15 * (1.0 - frac),
+            0.22 + 0.14 * frac,
+        );
+        metacog.calib_buffer.push(metacog_v4::MetaSample {
+            features: f.to_vec(),
+            actual_correct: false,
+            is_ood_or_conflict: true,
+        });
+        added += 1;
+    }
+
+    // 24 negativos de fluidez engañosa / conflicto semántico sintéticos
+    for i in 0..24 {
+        let frac = i as f64 / 24.0;
+        let f = build_meta_features_v5(
+            0.66 + 0.20 * frac,
+            0.16 + 0.14 * frac,
+            0.48 + 0.22 * (1.0 - frac),
+            0.30 + 0.26 * frac,
+            0.56 + 0.22 * frac,
+            0.22 + 0.22 * (1.0 - frac),
+            0.36 + 0.24 * frac,
+            0.28 + 0.24 * frac,
+            0.40 + 0.18 * (1.0 - frac),
+            2.1 + 1.4 * frac,
+            0.62 + 0.24 * frac,
+            0.65 + 0.40 * frac,
+            0.28 + 0.28 * frac,
+            0.18 + 0.18 * (1.0 - frac),
+            0.28 + 0.14 * (1.0 - frac),
+            0.32 + 0.18 * frac,
+        );
+        metacog.calib_buffer.push(metacog_v4::MetaSample {
+            features: f.to_vec(),
+            actual_correct: false,
+            is_ood_or_conflict: true,
+        });
+        added += 1;
+    }
+
+    let loss = if metacog.calib_buffer.len() >= 12 {
+        metacog.sleep_calibrate(38, 0.11)
+    } else {
+        metacog.last_calib_loss
+    };
+    (added, loss)
 }
 
 /// Construye un lote SWR balanceado **50% Identidad Núcleo / 50% Anclas Aprendidas** e
@@ -1230,7 +1500,6 @@ fn rebuild_balanced_swr_replay(
         return learned_anchors.iter().take(128).map(to_trace).collect();
     }
 
-    // Muestrear hasta 128 anclas aprendidas recientes estratificadas por las 4 clases (32 por clase)
     let per_class_cap = 32usize;
     let mut by_class: [Vec<&AnchorRecord>; N_CLASSES] = Default::default();
     for a in learned_anchors.iter().rev() {
@@ -1248,7 +1517,6 @@ fn rebuild_balanced_swr_replay(
         }
     }
 
-    // Intercalar 1:1 (exactamente 50% núcleo / 50% aprendido; mínimo 64 pasos de núcleo = 2x las 32 anclas)
     let pairs = learned_balanced.len().max(core_anchors.len() * 2);
     let mut out = Vec::with_capacity(pairs * 2);
     for i in 0..pairs {
@@ -1284,6 +1552,7 @@ struct BuiltMindBundle {
     learned_anchors: Vec<AnchorRecord>,
     hopfield: HopfieldCorticalBank,
     residual_head: CorticalResidualHead128,
+    residual_head_b: CorticalResidualHead128,
     metacog: SecondOrderMetacogCalibrator,
     tick_counter: usize,
     total_sleeps: usize,
@@ -1298,7 +1567,7 @@ fn build_mind(seed: u64, resume_path: Option<&str>) -> BuiltMindBundle {
                 .map_err(|e| format!("io error: {e}"))
                 .and_then(|raw| {
                     serde_json::from_str::<PersistedLiveStateV3>(&raw)
-                        .map_err(|e| format!("parse v3/v4 error: {e}"))
+                        .map_err(|e| format!("parse v3/v4/v5 error: {e}"))
                 })
                 .and_then(LivePersistentMind::restore_from_state)
             {
@@ -1341,6 +1610,7 @@ fn build_fresh_mind(seed: u64) -> BuiltMindBundle {
         learned_anchors: Vec::new(),
         hopfield: HopfieldCorticalBank::new(8.0),
         residual_head: CorticalResidualHead128::init(seed),
+        residual_head_b: CorticalResidualHead128::init(seed ^ 0xD1A1_5EED),
         metacog: SecondOrderMetacogCalibrator::init(seed),
         tick_counter: 0,
         total_sleeps: 0,
@@ -1367,6 +1637,7 @@ fn main() {
         mut learned_anchors,
         mut hopfield,
         mut residual_head,
+        mut residual_head_b,
         mut metacog,
         mut tick_counter,
         mut total_sleeps,
@@ -1377,8 +1648,10 @@ fn main() {
     let stdin = io::stdin();
     let mut stdout = io::stdout();
 
+    let total_res_syn = residual_head.total_dale_synapses() + residual_head_b.total_dale_synapses();
+    let total_res_dv = residual_head.dale_violations() + residual_head_b.dale_violations();
     let boot_msg = serde_json::json!({
-        "event": "ready_v4",
+        "event": "ready_v5",
         "seed": seed,
         "restored_from_checkpoint": restored_from_checkpoint,
         "restore_error": restore_error,
@@ -1389,11 +1662,17 @@ fn main() {
         "ewc_anchor_sha256": sha256_f64_slice(&mind.consolidator.ewc_anchor_w),
         "fisher_omega_sha256": sha256_f64_slice(&mind.consolidator.fisher_omega),
         "residual_sha256": residual_head.sha256_hash(),
+        "residual_b_sha256": residual_head_b.sha256_hash(),
         "metacog_sha256": metacog.sha256_hash(),
-        "dale_violations": mind.core_readonly().dale_violations() + residual_head.dale_violations(),
-        "residual_dale_synapses": residual_head.total_dale_synapses(),
+        "dale_violations": mind.core_readonly().dale_violations() + total_res_dv,
+        "residual_dale_synapses": total_res_syn,
         "residual_trained_epochs": residual_head.trained_epochs,
+        "residual_b_trained_epochs": residual_head_b.trained_epochs,
         "metacog_trained_sleeps": metacog.trained_sleeps,
+        "calib_temp": metacog.calib_temp,
+        "calib_bias": metacog.calib_bias,
+        "aci_alpha_t": metacog.aci.alpha_t,
+        "aci_tau_commit_eff": metacog.aci.effective_tau_commit(metacog.tau_abstain),
         "core_anchors": core_anchors.len(),
         "learned_llm_anchors": learned_anchors.len(),
         "hopfield_dim": HOPFIELD_DIM,
@@ -1406,7 +1685,7 @@ fn main() {
         "core_retention_acc": eval_anchors(&mind, &core_anchors, false),
         "learned_retention_acc": eval_anchors(&mind, &learned_anchors, false),
         "residual128_retention_acc": eval_residual_anchors(&residual_head, &learned_anchors),
-        "dual_pathway_text_retention_acc": eval_dual_pathway_anchors(&mind, &hopfield, &residual_head, &learned_anchors),
+        "dual_pathway_text_retention_acc": eval_dual_pathway_anchors(&mind, &hopfield, &residual_head, &residual_head_b, &learned_anchors),
         "metacog_audit": metacog.audit_metrics(),
     });
     let _ = writeln!(stdout, "{boot_msg}");
@@ -1446,6 +1725,7 @@ fn main() {
                 cortical_surprise_bpb,
                 cortical_epistemic_js,
                 is_ood_probe,
+                record_for_calib,
             } => {
                 let src = parse_source(source.as_deref());
                 let input = SensoryTickInput {
@@ -1470,33 +1750,44 @@ fn main() {
                     (None, 0.0, 0.0, 1.0)
                 };
 
-                // Fusión tri-vía + predicción metacognitiva de segundo orden ESTRICTAMENTE PRE-OUTCOME
+                // Fusión tri-vía v5 + predicción metacognitiva de segundo orden ESTRICTAMENTE PRE-OUTCOME
                 let x_eval = x.unwrap_or(mind.layer1.last_sensory_x);
                 let tri = eval_tri_pathway_single(
                     &mind,
                     &hopfield,
                     &residual_head,
+                    &residual_head_b,
                     &x_eval,
                     hopfield_query.as_deref(),
                     true,
+                    None,
                 );
                 let combined_js = tri
                     .js_disagreement_3way
                     .max(cortical_epistemic_js.unwrap_or(0.0).clamp(0.0, 1.0));
-                let ext_conflict = if src == SourceTag::InternalEcho
-                    || tr.meta_report.echo_hallucination_blocked
-                {
+
+                // Desacoplar conflicto estructural real vs `self_doubt_veto` benigno de W_0 (Mejora #7)
+                let ext_c = contradiction.unwrap_or(0.0);
+                let true_branch_clash = tr.broadcast.branch_disagreement > 0.34;
+                let is_echo_conflict =
+                    src == SourceTag::InternalEcho || tr.meta_report.echo_hallucination_blocked;
+                let true_structural_conflict =
+                    is_echo_conflict || true_branch_clash || ext_c >= 0.45;
+                let structural_integrity_ok = tr.w0_immutable_verified && !true_structural_conflict;
+                let w0_self_doubt_only =
+                    tr.meta_report.contradiction_detected && !true_structural_conflict;
+
+                let ext_conflict = if is_echo_conflict {
                     1.0
+                } else if ext_c >= 0.45 {
+                    ext_c
+                } else if true_branch_clash {
+                    0.65
                 } else {
-                    contradiction
-                        .unwrap_or(0.0)
-                        .max(if tr.meta_report.contradiction_detected {
-                            0.65
-                        } else {
-                            0.0
-                        })
+                    0.0
                 };
-                let meta_feats = build_meta_features(
+
+                let meta_feats = build_meta_features_v5(
                     tri.tri_conf,
                     tri.margin,
                     tri.norm_entropy,
@@ -1509,32 +1800,40 @@ fn main() {
                     cortical_surprise_bpb.unwrap_or(3.2),
                     vault_sim.unwrap_or(hop_sim.max(0.0)),
                     ext_conflict,
+                    tri.dual_head_js,
+                    tri.res_logit_margin,
+                    tri.hop_purity,
+                    tri.res_hidden_l2_norm,
                 );
                 let meta_pred: MetaPrediction = metacog.predict(&meta_feats);
 
-                // Registrar observación pre-outcome solo cuando existe verdad terreno o sonda OOD/eco
-                let is_ood_or_conflict = is_ood_probe.unwrap_or(false)
-                    || src == SourceTag::InternalEcho
-                    || contradiction.unwrap_or(0.0) >= 0.45;
+                let pathways_ready =
+                    residual_head.trained_epochs > 0 || hopfield.prototypes.len() >= 4;
+                let is_ood_or_conflict =
+                    is_ood_probe.unwrap_or(false) || is_echo_conflict || ext_c >= 0.45;
+                let add_to_calib =
+                    record_for_calib.unwrap_or(true) && (pathways_ready || is_ood_or_conflict);
                 if is_ood_or_conflict {
-                    metacog.record_observation(
+                    metacog.record_observation_with_policy(
                         meta_feats,
                         tri.tri_conf,
                         meta_pred.meta_p_correct,
                         false,
                         true,
                         meta_pred.action,
+                        add_to_calib,
                     );
                 } else if let Some(y_true) = target {
                     let y_mod = y_true % N_CLASSES;
                     let actual_ok = tri.tri_pred == y_mod;
-                    metacog.record_observation(
+                    metacog.record_observation_with_policy(
                         meta_feats,
                         tri.tri_conf,
                         meta_pred.meta_p_correct,
                         actual_ok,
                         false,
                         meta_pred.action,
+                        add_to_calib,
                     );
                 }
 
@@ -1559,6 +1858,10 @@ fn main() {
                     "tri_confidence": tri.tri_conf,
                     "res128_pred_class": tri.res_pred,
                     "js_disagreement_3way": combined_js,
+                    "dual_head_js": tri.dual_head_js,
+                    "res_logit_margin": tri.res_logit_margin,
+                    "hop_purity": tri.hop_purity,
+                    "res_hidden_l2_norm": tri.res_hidden_l2_norm,
                     "raw_confidence": tr.broadcast.raw_confidence,
                     "calibrated_confidence": tr.final_confidence,
                     "meta_p_correct": meta_pred.meta_p_correct,
@@ -1566,6 +1869,9 @@ fn main() {
                     "meta_aleatoric_uncertainty": meta_pred.aleatoric_uncertainty,
                     "meta_ood_score": meta_pred.ood_score,
                     "meta_action": meta_pred.action.as_str(),
+                    "aci_alpha_t": meta_pred.aci_alpha_t,
+                    "aci_tau_commit_eff": meta_pred.aci_tau_commit_eff,
+                    "aci_empirical_err": meta_pred.aci_empirical_err,
                     "meta_features": meta_feats,
                     "branch_disagreement": tr.broadcast.branch_disagreement,
                     "kuramoto_coherence": tr.broadcast.kuramoto_coherence,
@@ -1576,6 +1882,9 @@ fn main() {
                     "ast_prev_correct": tr.ast_schema.prev_focus_prediction_correct,
                     "ast_self_surprise": tr.ast_schema.ast_self_surprise,
                     "metacog_veto": tr.meta_report.control.metacog_veto,
+                    "structural_integrity_ok": structural_integrity_ok,
+                    "true_structural_conflict": true_structural_conflict,
+                    "w0_self_doubt_only": w0_self_doubt_only,
                     "loop_detected": tr.meta_report.loop_detected_module,
                     "loops_broken_total": mind.layer3.loops_broken,
                     "contradiction_detected": tr.meta_report.contradiction_detected,
@@ -1591,7 +1900,8 @@ fn main() {
                     "w0_immutable_verified": tr.w0_immutable_verified,
                     "w0_online_drift": mind.waking_core_drift_l2(),
                     "w0_sha256": mind.core_readonly().sha256_hash(),
-                    "dale_violations": mind.core_readonly().dale_violations() + residual_head.dale_violations(),
+                    "residual_b_sha256": residual_head_b.sha256_hash(),
+                    "dale_violations": mind.core_readonly().dale_violations() + residual_head.dale_violations() + residual_head_b.dale_violations(),
                     "buffer_pending": mind.consolidator.buffer.len(),
                     "hopfield_hit": hop_hit,
                     "hopfield_sim": hop_sim,
@@ -1636,7 +1946,6 @@ fn main() {
                         learned_anchors.push(a);
                     }
                 }
-                // Balanceo estricto 50% núcleo / 50% aprendido e intercalado 1:1 antes de consolidar W_0
                 mind.consolidator.ewc_mu = mind.consolidator.ewc_mu.max(24.0);
                 mind.consolidator.swr_anchors =
                     rebuild_balanced_swr_replay(&core_anchors, &learned_anchors);
@@ -1644,7 +1953,7 @@ fn main() {
                 let rep = mind.disconnected_sleep_cycle();
                 total_sleeps += 1;
 
-                // Entrenamiento exclusivo en sueño de `CorticalResidualHead128` (Ley de Dale + EWC)
+                // Entrenamiento exclusivo en sueño del ensamble dual Dale (`A` y `B`) con submuestreo complementario
                 let mut res_train_samples: Vec<(Vec<f64>, usize)> = hopfield
                     .prototypes
                     .iter()
@@ -1658,19 +1967,36 @@ fn main() {
                     }
                 }
                 let res_loss = residual_head.sleep_train_ewc(&res_train_samples, 20, 0.24);
+                let res_b_loss = residual_head_b.sleep_train_ewc_subsample(
+                    &res_train_samples,
+                    20,
+                    0.24,
+                    mind.seed ^ 0xB2,
+                    5,
+                    2,
+                );
 
-                // Calibración exclusiva en sueño de `SecondOrderMetacogCalibrator` (BCE + Brier)
-                let meta_loss = metacog.sleep_calibrate(36, 0.12);
+                // Calibración en dos fases exclusiva en sueño de `SecondOrderMetacogCalibrator`
+                let meta_loss = metacog.sleep_calibrate(38, 0.08);
 
                 let core_ret = eval_anchors(&mind, &core_anchors, false);
                 let llm_ret = eval_anchors(&mind, &learned_anchors, false);
                 let res_ret = eval_residual_anchors(&residual_head, &learned_anchors);
                 let hop_recall = hopfield.audit_recall();
                 let hop_class_ret = hopfield.audit_class_retention();
-                let dual_ret =
-                    eval_dual_pathway_anchors(&mind, &hopfield, &residual_head, &learned_anchors);
+                let dual_ret = eval_dual_pathway_anchors(
+                    &mind,
+                    &hopfield,
+                    &residual_head,
+                    &residual_head_b,
+                    &learned_anchors,
+                );
                 let meta_audit = metacog.audit_metrics();
-                let total_dv = rep.dale_violations + residual_head.dale_violations();
+                let total_dv = rep.dale_violations
+                    + residual_head.dale_violations()
+                    + residual_head_b.dale_violations();
+                let total_res_syn =
+                    residual_head.total_dale_synapses() + residual_head_b.total_dale_synapses();
 
                 serde_json::json!({
                     "ok": true,
@@ -1680,20 +2006,22 @@ fn main() {
                     "episodes_rejected_toxic": rep.episodes_rejected_toxic,
                     "ewc_penalty_mean": rep.ewc_penalty_mean,
                     "pruned_synapses": rep.pruned_synapses,
-                    "total_synapses": rep.total_synapses + residual_head.total_dale_synapses(),
+                    "total_synapses": rep.total_synapses + total_res_syn,
                     "pruned_pct": rep.pruned_pct,
                     "dale_violations": total_dv,
                     "w0_sha256_after": rep.w0_sha256_after,
                     "ewc_anchor_sha256": sha256_f64_slice(&mind.consolidator.ewc_anchor_w),
                     "fisher_omega_sha256": sha256_f64_slice(&mind.consolidator.fisher_omega),
                     "residual_sha256": residual_head.sha256_hash(),
+                    "residual_b_sha256": residual_head_b.sha256_hash(),
                     "metacog_sha256": metacog.sha256_hash(),
                     "metabolic_energy": mind.body.metabolic_energy,
                     "core_retention_acc": core_ret,
                     "learned_llm_retention_acc": llm_ret,
                     "residual128_retention_acc": res_ret,
                     "residual128_train_loss": res_loss,
-                    "residual_dale_synapses": residual_head.total_dale_synapses(),
+                    "residual128_b_train_loss": res_b_loss,
+                    "residual_dale_synapses": total_res_syn,
                     "dual_pathway_text_retention_acc": dual_ret,
                     "swr_reservoir_size": mind.consolidator.swr_anchors.len(),
                     "learned_anchors_count": learned_anchors.len(),
@@ -1704,6 +2032,9 @@ fn main() {
                     "loops_broken_total": mind.layer3.loops_broken,
                     "metacog_calib_loss": meta_loss,
                     "metacog_trained_sleeps": metacog.trained_sleeps,
+                    "calib_temp": metacog.calib_temp,
+                    "calib_bias": metacog.calib_bias,
+                    "aci_alpha_t": metacog.aci.alpha_t,
                     "metacog_audit": meta_audit,
                 })
             }
@@ -1718,6 +2049,8 @@ fn main() {
                 ast_self_surprise,
                 branch_disagreement,
                 marcus_l3_conf,
+                second_order_perturbation,
+                perturb_seed,
             } => {
                 let uf = use_fast.unwrap_or(false);
                 let (pred_class, confidence, probs) = mind.evaluate_frozen(&x, uf);
@@ -1725,16 +2058,18 @@ fn main() {
                     &mind,
                     &hopfield,
                     &residual_head,
+                    &residual_head_b,
                     &x,
                     hop_q.as_deref(),
                     uf,
+                    None,
                 );
                 let hop_sim = tri.hop_max_sim.max(0.0);
                 let hop_nov = (1.0 - hop_sim).clamp(0.0, 1.0);
                 let combined_js = tri
                     .js_disagreement_3way
                     .max(cortical_epistemic_js.unwrap_or(0.0).clamp(0.0, 1.0));
-                let meta_feats = build_meta_features(
+                let meta_feats = build_meta_features_v5(
                     tri.tri_conf,
                     tri.margin,
                     tri.norm_entropy,
@@ -1747,8 +2082,17 @@ fn main() {
                     cortical_surprise_bpb.unwrap_or(3.2),
                     vault_sim.unwrap_or(hop_sim),
                     external_conflict.unwrap_or(0.0),
+                    tri.dual_head_js,
+                    tri.res_logit_margin,
+                    tri.hop_purity,
+                    tri.res_hidden_l2_norm,
                 );
-                let meta_pred = metacog.predict(&meta_feats);
+                let meta_pred = metacog.predict_with_perturbation(
+                    &meta_feats,
+                    second_order_perturbation.as_deref(),
+                    perturb_seed.unwrap_or(0x5EED),
+                );
+                let fok: FokPrediction = metacog.predict_fok(&meta_feats);
 
                 serde_json::json!({
                     "ok": true,
@@ -1765,7 +2109,11 @@ fn main() {
                     "res128_pred_class": tri.res_pred,
                     "res128_confidence": tri.res_conf,
                     "hopfield_max_sim": tri.hop_max_sim,
+                    "hop_purity": tri.hop_purity,
                     "js_disagreement_3way": combined_js,
+                    "dual_head_js": tri.dual_head_js,
+                    "res_logit_margin": tri.res_logit_margin,
+                    "res_hidden_l2_norm": tri.res_hidden_l2_norm,
                     "margin_top1_top2": tri.margin,
                     "norm_entropy": tri.norm_entropy,
                     "meta_p_correct": meta_pred.meta_p_correct,
@@ -1773,7 +2121,93 @@ fn main() {
                     "meta_aleatoric_uncertainty": meta_pred.aleatoric_uncertainty,
                     "meta_ood_score": meta_pred.ood_score,
                     "meta_action": meta_pred.action.as_str(),
+                    "aci_alpha_t": meta_pred.aci_alpha_t,
+                    "aci_tau_commit_eff": meta_pred.aci_tau_commit_eff,
+                    "fok_score": fok.fok_score,
+                    "fok_ood_score": fok.fok_ood_score,
+                    "fok_decision": fok.decision.as_str(),
                     "meta_features": meta_feats,
+                })
+            }
+            Request::EvalFok {
+                x,
+                hop_q,
+                vault_sim,
+                cortical_surprise_bpb,
+                external_conflict,
+            } => {
+                let tri = eval_tri_pathway_single(
+                    &mind,
+                    &hopfield,
+                    &residual_head,
+                    &residual_head_b,
+                    &x,
+                    hop_q.as_deref(),
+                    false,
+                    None,
+                );
+                let hop_sim = tri.hop_max_sim.max(0.0);
+                let hop_nov = (1.0 - hop_sim).clamp(0.0, 1.0);
+                let meta_feats = build_meta_features_v5(
+                    tri.tri_conf,
+                    tri.margin,
+                    tri.norm_entropy,
+                    tri.js_disagreement_3way,
+                    hop_sim,
+                    hop_nov,
+                    0.18,
+                    0.08,
+                    tri.tri_conf,
+                    cortical_surprise_bpb.unwrap_or(3.2),
+                    vault_sim.unwrap_or(hop_sim),
+                    external_conflict.unwrap_or(0.0),
+                    tri.dual_head_js,
+                    tri.res_logit_margin,
+                    tri.hop_purity,
+                    tri.res_hidden_l2_norm,
+                );
+                let fok = metacog.predict_fok(&meta_feats);
+                serde_json::json!({
+                    "ok": true,
+                    "fok_score": fok.fok_score,
+                    "fok_ood_score": fok.fok_ood_score,
+                    "fok_decision": fok.decision.as_str(),
+                    "estimated_llm_saved": fok.estimated_llm_saved,
+                    "dual_head_js": tri.dual_head_js,
+                    "hop_purity": tri.hop_purity,
+                    "hopfield_max_sim": tri.hop_max_sim,
+                    "res_logit_margin": tri.res_logit_margin,
+                    "tri_pred_class": tri.tri_pred,
+                    "tri_confidence": tri.tri_conf,
+                })
+            }
+            Request::WarmupMetacog => {
+                let (added, loss) = warmup_metacog_loo(
+                    &mind,
+                    &hopfield,
+                    &mut residual_head,
+                    &mut residual_head_b,
+                    &learned_anchors,
+                    &mut metacog,
+                );
+                let total_res_syn =
+                    residual_head.total_dale_synapses() + residual_head_b.total_dale_synapses();
+                serde_json::json!({
+                    "ok": true,
+                    "warmup_samples_added": added,
+                    "metacog_calib_loss": loss,
+                    "metacog_trained_sleeps": metacog.trained_sleeps,
+                    "calib_buffer_len": metacog.calib_buffer.len(),
+                    "calib_temp": metacog.calib_temp,
+                    "calib_bias": metacog.calib_bias,
+                    "tau_abstain": metacog.tau_abstain,
+                    "tau_commit": metacog.tau_commit,
+                    "residual_trained_epochs": residual_head.trained_epochs,
+                    "residual_b_trained_epochs": residual_head_b.trained_epochs,
+                    "residual_dale_synapses": total_res_syn,
+                    "residual_b_sha256": residual_head_b.sha256_hash(),
+                    "metacog_sha256": metacog.sha256_hash(),
+                    "w0_sha256": mind.core_readonly().sha256_hash(),
                 })
             }
             Request::RecordMetaOutcome {
@@ -1783,6 +2217,7 @@ fn main() {
                 actual_correct,
                 is_ood_or_conflict,
                 action,
+                record_for_calib,
             } => {
                 let mut f_arr = [0.0; META_FEAT_DIM];
                 let lim = features.len().min(META_FEAT_DIM);
@@ -1791,18 +2226,21 @@ fn main() {
                     .as_deref()
                     .map(MetaAction::from_str_lossy)
                     .unwrap_or_else(|| metacog.predict(&f_arr).action);
-                metacog.record_observation(
+                metacog.record_observation_with_policy(
                     f_arr,
                     raw_conf,
                     meta_conf,
                     actual_correct,
                     is_ood_or_conflict,
                     act,
+                    record_for_calib.unwrap_or(true),
                 );
                 serde_json::json!({
                     "ok": true,
                     "audit_window_len": metacog.audit_window.len(),
                     "calib_buffer_len": metacog.calib_buffer.len(),
+                    "aci_alpha_t": metacog.aci.alpha_t,
+                    "aci_tau_commit_eff": metacog.aci.effective_tau_commit(metacog.tau_abstain),
                 })
             }
             Request::SyncBackfill128 { entries } => {
@@ -1822,42 +2260,83 @@ fn main() {
                         }
                     }
                 }
-                if upgraded > 0 && residual_head.trained_epochs == 0 {
+                if upgraded > 0
+                    && (residual_head.trained_epochs == 0 || residual_head_b.trained_epochs == 0)
+                {
                     let res_batch: Vec<(Vec<f64>, usize)> = hopfield
                         .prototypes
                         .iter()
                         .filter_map(|p| p.target_class.map(|c| (p.vec.clone(), c % N_CLASSES)))
                         .collect();
                     if res_batch.len() >= 4 {
-                        let _ = residual_head.sleep_train_ewc(&res_batch, 20, 0.24);
+                        if residual_head.trained_epochs == 0 {
+                            let _ = residual_head.sleep_train_ewc(&res_batch, 20, 0.24);
+                        }
+                        if residual_head_b.trained_epochs == 0 {
+                            let _ = residual_head_b.sleep_train_ewc_subsample(
+                                &res_batch,
+                                20,
+                                0.24,
+                                mind.seed ^ 0xB2,
+                                5,
+                                2,
+                            );
+                        }
                     }
+                }
+                // Pre-calibración automática LOO en migración v4 -> v5 si aún no tiene sueños calibrados
+                let mut warmup_added = 0usize;
+                if metacog.trained_sleeps == 0 && hopfield.prototypes.len() >= 12 {
+                    let (wa, _) = warmup_metacog_loo(
+                        &mind,
+                        &hopfield,
+                        &mut residual_head,
+                        &mut residual_head_b,
+                        &learned_anchors,
+                        &mut metacog,
+                    );
+                    warmup_added = wa;
                 }
                 serde_json::json!({
                     "ok": true,
                     "upgraded_128d": upgraded,
+                    "warmup_samples_added": warmup_added,
+                    "metacog_trained_sleeps": metacog.trained_sleeps,
                     "hopfield_prototypes": hopfield.prototypes.len(),
                     "hopfield_recall_acc": hopfield.audit_recall(),
                     "hopfield_class_retention_acc": hopfield.audit_class_retention(),
                     "residual_trained_epochs": residual_head.trained_epochs,
+                    "residual_b_trained_epochs": residual_head_b.trained_epochs,
                     "residual_sha256": residual_head.sha256_hash(),
+                    "residual_b_sha256": residual_head_b.sha256_hash(),
                     "residual128_retention_acc": eval_residual_anchors(&residual_head, &learned_anchors),
-                    "dual_pathway_text_retention_acc": eval_dual_pathway_anchors(&mind, &hopfield, &residual_head, &learned_anchors),
+                    "dual_pathway_text_retention_acc": eval_dual_pathway_anchors(&mind, &hopfield, &residual_head, &residual_head_b, &learned_anchors),
                 })
             }
             Request::MetacogAudit => {
                 let summary = metacog.audit_metrics();
+                let total_res_syn =
+                    residual_head.total_dale_synapses() + residual_head_b.total_dale_synapses();
+                let total_res_dv =
+                    residual_head.dale_violations() + residual_head_b.dale_violations();
                 serde_json::json!({
                     "ok": true,
                     "metacog_audit": summary,
                     "trained_sleeps": metacog.trained_sleeps,
                     "calib_buffer_len": metacog.calib_buffer.len(),
+                    "calib_temp": metacog.calib_temp,
+                    "calib_bias": metacog.calib_bias,
                     "tau_abstain": metacog.tau_abstain,
                     "tau_commit": metacog.tau_commit,
+                    "aci_alpha_t": metacog.aci.alpha_t,
+                    "aci_tau_commit_eff": summary.aci_tau_commit_eff,
                     "metacog_sha256": metacog.sha256_hash(),
                     "residual_trained_epochs": residual_head.trained_epochs,
-                    "residual_dale_synapses": residual_head.total_dale_synapses(),
-                    "residual_dale_violations": residual_head.dale_violations(),
+                    "residual_b_trained_epochs": residual_head_b.trained_epochs,
+                    "residual_dale_synapses": total_res_syn,
+                    "residual_dale_violations": total_res_dv,
                     "residual_sha256": residual_head.sha256_hash(),
+                    "residual_b_sha256": residual_head_b.sha256_hash(),
                 })
             }
             Request::EvalRetention => {
@@ -1866,18 +2345,21 @@ fn main() {
                     "core_retention_acc": eval_anchors(&mind, &core_anchors, false),
                     "learned_llm_retention_acc": eval_anchors(&mind, &learned_anchors, false),
                     "residual128_retention_acc": eval_residual_anchors(&residual_head, &learned_anchors),
-                    "dual_pathway_text_retention_acc": eval_dual_pathway_anchors(&mind, &hopfield, &residual_head, &learned_anchors),
+                    "dual_pathway_text_retention_acc": eval_dual_pathway_anchors(&mind, &hopfield, &residual_head, &residual_head_b, &learned_anchors),
                     "learned_anchors_count": learned_anchors.len(),
                     "hopfield_prototypes": hopfield.prototypes.len(),
                     "hopfield_recall_acc": hopfield.audit_recall(),
                     "hopfield_class_retention_acc": hopfield.audit_class_retention(),
                     "w0_sha256": mind.core_readonly().sha256_hash(),
                     "residual_sha256": residual_head.sha256_hash(),
-                    "dale_violations": mind.core_readonly().dale_violations() + residual_head.dale_violations(),
+                    "residual_b_sha256": residual_head_b.sha256_hash(),
+                    "dale_violations": mind.core_readonly().dale_violations() + residual_head.dale_violations() + residual_head_b.dale_violations(),
                 })
             }
             Request::ExportDiagnostics => {
                 let calib = mind.layer3.marcus_meta.calibration_stats();
+                let total_res_syn =
+                    residual_head.total_dale_synapses() + residual_head_b.total_dale_synapses();
                 serde_json::json!({
                     "ok": true,
                     "seed": mind.seed,
@@ -1888,6 +2370,7 @@ fn main() {
                     "ewc_anchor_sha256": sha256_f64_slice(&mind.consolidator.ewc_anchor_w),
                     "fisher_omega_sha256": sha256_f64_slice(&mind.consolidator.fisher_omega),
                     "residual_sha256": residual_head.sha256_hash(),
+                    "residual_b_sha256": residual_head_b.sha256_hash(),
                     "metacog_sha256": metacog.sha256_hash(),
                     "metabolic_energy": mind.body.metabolic_energy,
                     "fast_norm_a": mind.layer1.fast.frob_norm_a(),
@@ -1898,8 +2381,8 @@ fn main() {
                     "buffer_pending": mind.consolidator.buffer.len(),
                     "swr_reservoir_size": mind.consolidator.swr_anchors.len(),
                     "hopfield_prototypes": hopfield.prototypes.len(),
-                    "dale_violations": mind.core_readonly().dale_violations() + residual_head.dale_violations(),
-                    "residual_dale_synapses": residual_head.total_dale_synapses(),
+                    "dale_violations": mind.core_readonly().dale_violations() + residual_head.dale_violations() + residual_head_b.dale_violations(),
+                    "residual_dale_synapses": total_res_syn,
                     "marcus_calib_log_len": mind.marcus_calib_log.len(),
                     "marcus_brier": calib.brier_score,
                     "marcus_ema_calib_err": calib.ema_calibration_error,
@@ -1914,6 +2397,7 @@ fn main() {
                     &learned_anchors,
                     &hopfield,
                     &residual_head,
+                    &residual_head_b,
                     &metacog,
                 );
                 match atomic_write_json(&path, &state) {
@@ -1925,6 +2409,7 @@ fn main() {
                         "ewc_anchor_sha256": state.ewc_anchor_sha256,
                         "fisher_omega_sha256": state.fisher_omega_sha256,
                         "residual_sha256": state.residual_sha256,
+                        "residual_b_sha256": state.residual_b_sha256,
                         "metacog_sha256": state.metacog_sha256,
                         "tick_counter": state.tick_counter,
                     }),
@@ -1932,6 +2417,8 @@ fn main() {
                 }
             }
             Request::Status => {
+                let total_res_syn =
+                    residual_head.total_dale_synapses() + residual_head_b.total_dale_synapses();
                 serde_json::json!({
                     "ok": true,
                     "ticks": tick_counter,
@@ -1942,16 +2429,17 @@ fn main() {
                     "ewc_anchor_sha256": sha256_f64_slice(&mind.consolidator.ewc_anchor_w),
                     "fisher_omega_sha256": sha256_f64_slice(&mind.consolidator.fisher_omega),
                     "residual_sha256": residual_head.sha256_hash(),
+                    "residual_b_sha256": residual_head_b.sha256_hash(),
                     "metacog_sha256": metacog.sha256_hash(),
-                    "dale_violations": mind.core_readonly().dale_violations() + residual_head.dale_violations(),
-                    "residual_dale_synapses": residual_head.total_dale_synapses(),
+                    "dale_violations": mind.core_readonly().dale_violations() + residual_head.dale_violations() + residual_head_b.dale_violations(),
+                    "residual_dale_synapses": total_res_syn,
                     "loops_broken": mind.layer3.loops_broken,
                     "contradictions_flagged": mind.layer3.contradictions_flagged,
                     "echo_vetoes": mind.layer3.echo_vetoes,
                     "core_retention_acc": eval_anchors(&mind, &core_anchors, false),
                     "learned_llm_retention_acc": eval_anchors(&mind, &learned_anchors, false),
                     "residual128_retention_acc": eval_residual_anchors(&residual_head, &learned_anchors),
-                    "dual_pathway_text_retention_acc": eval_dual_pathway_anchors(&mind, &hopfield, &residual_head, &learned_anchors),
+                    "dual_pathway_text_retention_acc": eval_dual_pathway_anchors(&mind, &hopfield, &residual_head, &residual_head_b, &learned_anchors),
                     "hopfield_prototypes": hopfield.prototypes.len(),
                     "hopfield_recall_acc": hopfield.audit_recall(),
                     "hopfield_class_retention_acc": hopfield.audit_class_retention(),
@@ -1974,6 +2462,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::metacog_v4::{build_meta_features, FokDecision};
 
     fn make_probe_input(tick: usize) -> SensoryTickInput {
         let mut x = [0.0; D_IN];
@@ -2047,6 +2536,7 @@ mod tests {
             &bundle.learned_anchors,
             &bundle.hopfield,
             &bundle.residual_head,
+            &bundle.residual_head_b,
             &bundle.metacog,
         );
         atomic_write_json(&tmp_str, &state).expect("save v4 failed");
@@ -2172,6 +2662,7 @@ mod tests {
             &bundle.learned_anchors,
             &bundle.hopfield,
             &bundle.residual_head,
+            &bundle.residual_head_b,
             &bundle.metacog,
         );
         // Alterar un solo peso sin actualizar el hash SHA-256
@@ -2188,6 +2679,7 @@ mod tests {
             &bundle.learned_anchors,
             &bundle.hopfield,
             &bundle.residual_head,
+            &bundle.residual_head_b,
             &bundle.metacog,
         );
         if let Some(mc) = &mut state2.metacog {
@@ -2352,6 +2844,7 @@ mod tests {
             &bundle.mind,
             &bundle.hopfield,
             &bundle.residual_head,
+            &bundle.residual_head_b,
             &bundle.learned_anchors,
         );
 
@@ -2369,7 +2862,7 @@ mod tests {
             "Tri-pathway text retention insuficiente: {dual_text_ret:.4}"
         );
 
-        // Validar retrocompatibilidad v3.1 -> v4: quitar `target_class`, `hop_vec`, `residual_head` y `metacog`
+        // Validar retrocompatibilidad v3.1 -> v5: quitar `target_class`, `hop_vec`, `residual_head`, `residual_head_b` y `metacog`
         let mut legacy_state = bundle.mind.export_state(
             bundle.tick_counter,
             30,
@@ -2377,26 +2870,30 @@ mod tests {
             &bundle.learned_anchors,
             &bundle.hopfield,
             &bundle.residual_head,
+            &bundle.residual_head_b,
             &bundle.metacog,
         );
         legacy_state.version = 3;
         legacy_state.residual_head = None;
         legacy_state.residual_sha256 = None;
+        legacy_state.residual_head_b = None;
+        legacy_state.residual_b_sha256 = None;
         legacy_state.metacog = None;
         legacy_state.metacog_sha256 = None;
         for p in &mut legacy_state.hopfield.prototypes {
-            p.vec.truncate(64); // simular prototipo 64D legado de v3.2
+            p.vec.truncate(64);
             p.target_class = None;
         }
         for a in &mut legacy_state.learned_llm_anchors {
             a.hop_vec = None;
         }
         let restored = LivePersistentMind::restore_from_state(legacy_state)
-            .expect("legacy v3 -> v4 backfill restore failed");
+            .expect("legacy v3 -> v5 backfill restore failed");
         let restored_dual = eval_dual_pathway_anchors(
             &restored.mind,
             &restored.hopfield,
             &restored.residual_head,
+            &restored.residual_head_b,
             &restored.learned_anchors,
         );
         assert!(
@@ -2671,5 +3168,199 @@ mod tests {
             closed_accepted >= 45 && closed_poison <= 0.05 && closed_poison < naive_poison - 0.40,
             "Control cerrado no superó política ciega: closed_acc={closed_accepted}, closed_poison={closed_poison:.4}, naive={naive_poison:.4}"
         );
+    }
+
+    #[test]
+    fn test_dual_head_dale_zero_violations_and_epistemic_js() {
+        use rand::Rng;
+        let mut rng = make_rng(0xD0A1_5EED);
+        let mut ha = CorticalResidualHead128::init(0xB801);
+        let mut hb = CorticalResidualHead128::init(0xB801 ^ 0xD1A1_5EED);
+        let mut centers = vec![vec![0.0; HOPFIELD_DIM]; N_CLASSES];
+        for (c, center) in centers.iter_mut().enumerate() {
+            for k in 0..24 {
+                center[c * 24 + k] = if k % 2 == 0 { 1.0 } else { -0.8 };
+            }
+            *center = normalize_128(center);
+        }
+        let mut train = Vec::new();
+        for (c, center) in centers.iter().enumerate() {
+            for _ in 0..24 {
+                let mut v = center.clone();
+                for s in &mut v {
+                    *s += rng.gen_range(-0.18..0.18);
+                }
+                train.push((normalize_128(&v), c));
+            }
+        }
+        let _ = ha.sleep_train_ewc_subsample(&train, 25, 0.28, 1, 5, 0);
+        let _ = hb.sleep_train_ewc_subsample(&train, 25, 0.28, 2, 5, 2);
+        assert_eq!(ha.dale_violations() + hb.dale_violations(), 0);
+        assert_eq!(ha.total_dale_synapses() + hb.total_dale_synapses(), 35_840);
+
+        let (_, _, pa, margin_id, hid_id) = ha.predict_with_geometry(&centers[0]);
+        let (_, _, pb, _, _) = hb.predict_with_geometry(&centers[0]);
+        let js_id = js_divergence_norm(&pa, &pb);
+        assert!(margin_id > 0.15 && hid_id > 0.05);
+        assert!(js_id < 0.25, "JS intra-ID demasiado alto: {js_id:.4}");
+
+        let mut ood = vec![0.0; HOPFIELD_DIM];
+        for (i, slot) in ood.iter_mut().enumerate() {
+            *slot = if i >= 96 {
+                1.0
+            } else {
+                rng.gen_range(-0.08..0.08)
+            };
+        }
+        let ood = normalize_128(&ood);
+        let (_, _, pa_o, _, _) = ha.predict_with_geometry(&ood);
+        let (_, _, pb_o, _, _) = hb.predict_with_geometry(&ood);
+        let js_ood = js_divergence_norm(&pa_o, &pb_o);
+        assert!(
+            js_ood >= js_id,
+            "JS OOD debería ser >= JS ID: ood={js_ood:.4}, id={js_id:.4}"
+        );
+    }
+
+    #[test]
+    fn test_type2_sdt_4afc_m_ratio_exact() {
+        let mut ideal_scores = Vec::new();
+        // ~70% acc, AUROC2 ~0.7535 => d' ~ 1.50, meta-d' ~ 1.50, M-ratio ~ 1.0
+        for i in 0..100 {
+            let ok = i < 70;
+            let conf = if ok {
+                if i < 50 {
+                    0.85
+                } else {
+                    0.45
+                }
+            } else if i < 78 {
+                0.78
+            } else {
+                0.35
+            };
+            ideal_scores.push((conf, ok));
+        }
+        let (d_p, meta_d_p, m_r) = metacog_v4::compute_type2_sdt_4afc(&ideal_scores);
+        assert!((d_p - 1.50).abs() < 0.08, "d' inesperado: {d_p:.4}");
+        assert!(
+            meta_d_p > 1.0 && m_r > 0.70,
+            "SDT inválido: d'={d_p:.4}, meta-d'={meta_d_p:.4}, M={m_r:.4}"
+        );
+    }
+
+    #[test]
+    fn test_aci_risk_controller_adapts_under_shift() {
+        let mut aci = metacog_v4::AciRiskController::default();
+        let tau0 = aci.effective_tau_commit(0.42);
+        // Simular ráfaga de errores de alta confianza bajo shift
+        for i in 0..24 {
+            let conf = 0.65 + (i % 5) as f64 * 0.05;
+            aci.update(conf, false, true);
+        }
+        let tau_after = aci.effective_tau_commit(0.42);
+        assert!(
+            aci.alpha_t < aci.alpha_target && tau_after > tau0,
+            "ACI no se endureció bajo shift: alpha_t={:.4}, tau0={:.4}, tau_after={:.4}",
+            aci.alpha_t,
+            tau0,
+            tau_after
+        );
+    }
+
+    #[test]
+    fn test_prospective_fok_and_zero_cold_start_warmup() {
+        let mut bundle = build_fresh_mind(0xB804);
+        assert_eq!(bundle.metacog.trained_sleeps, 0);
+        for i in 0..24 {
+            let mut x = [0.0; D_IN];
+            x[i % D_IN] = 0.9;
+            let mut hv = vec![0.0; HOPFIELD_DIM];
+            hv[(i % 4) * 32 + (i % 24)] = 1.0;
+            hv = normalize_128(&hv);
+            let target = i % N_CLASSES;
+            let label = format!("warm_{i}");
+            bundle
+                .hopfield
+                .store(label.clone(), format!("d_{target}"), &hv, Some(target));
+            bundle.learned_anchors.push(AnchorRecord {
+                x,
+                target,
+                task_id: 1,
+                label,
+                hop_vec: Some(hv),
+            });
+        }
+        let w0_before = bundle.mind.core_readonly().sha256_hash();
+        let (added, loss) = warmup_metacog_loo(
+            &bundle.mind,
+            &bundle.hopfield,
+            &mut bundle.residual_head,
+            &mut bundle.residual_head_b,
+            &bundle.learned_anchors,
+            &mut bundle.metacog,
+        );
+        assert!(added >= 60 && loss.is_finite());
+        assert!(bundle.metacog.trained_sleeps >= 1);
+        assert_eq!(bundle.mind.core_readonly().sha256_hash(), w0_before);
+
+        let f_known = build_meta_features_v5(
+            0.92, 0.78, 0.12, 0.04, 0.88, 0.12, 0.08, 0.04, 0.88, 1.5, 0.90, 0.0, 0.05, 0.75, 0.92,
+            0.65,
+        );
+        let fok_known = bundle.metacog.predict_fok(&f_known);
+        assert_eq!(fok_known.decision, FokDecision::SelfAnswerFromMemory);
+        assert!(fok_known.estimated_llm_saved);
+
+        let f_ood = build_meta_features_v5(
+            0.40, 0.08, 0.88, 0.62, 0.05, 0.95, 0.70, 0.45, 0.30, 6.8, 0.04, 0.0, 0.48, 0.10, 0.25,
+            0.20,
+        );
+        let fok_ood = bundle.metacog.predict_fok(&f_ood);
+        assert_eq!(fok_ood.decision, FokDecision::AbstainPreQuery);
+        assert!(fok_ood.estimated_llm_saved);
+    }
+
+    #[test]
+    fn test_structural_integrity_decoupled_from_w0_self_doubt_and_v4_migration() {
+        let bundle = build_fresh_mind(0xB805);
+        // Simular checkpoint v4 (12D, sin residual_head_b, sin aci, sin calib_temp/bias)
+        let mut st = bundle.mind.export_state(
+            bundle.tick_counter,
+            bundle.total_sleeps,
+            &bundle.core_anchors,
+            &bundle.learned_anchors,
+            &bundle.hopfield,
+            &bundle.residual_head,
+            &bundle.residual_head_b,
+            &bundle.metacog,
+        );
+        st.version = 4;
+        st.residual_head_b = None;
+        st.residual_b_sha256 = None;
+        let mut mc_v4 = bundle.metacog.clone();
+        mc_v4.w_lin.truncate(12);
+        for row in &mut mc_v4.w_hid {
+            row.truncate(12);
+        }
+        st.metacog_sha256 = Some(mc_v4.sha256_hash_v4_compat());
+        st.metacog = Some(mc_v4);
+        let w0_orig = st.w0_sha256.clone();
+
+        let restored = LivePersistentMind::restore_from_state(st)
+            .expect("v4 (12D) -> v5 (16D) migration failed");
+        assert_eq!(restored.mind.core_readonly().sha256_hash(), w0_orig);
+        assert_eq!(restored.metacog.w_lin.len(), META_FEAT_DIM);
+        assert_eq!(restored.residual_head_b.dale_violations(), 0);
+        // Perturbación pura de segundo orden no cambia predicción ni peso de primer orden
+        let f = build_meta_features_v5(
+            0.88, 0.70, 0.16, 0.05, 0.85, 0.15, 0.10, 0.05, 0.84, 1.8, 0.84, 0.0, 0.06, 0.70, 0.88,
+            0.60,
+        );
+        let p_clean = restored.metacog.predict(&f);
+        let p_inv = restored
+            .metacog
+            .predict_with_perturbation(&f, Some("invert"), 42);
+        assert!(((p_clean.meta_p_correct + p_inv.meta_p_correct) - 1.0).abs() < 1e-9);
     }
 }

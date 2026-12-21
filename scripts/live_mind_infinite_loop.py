@@ -887,15 +887,101 @@ class LongTermKnowledgeVaultV3:
 class EpistemicConsistencyChecker:
     r"""
     Separa la validación semántica/epistémica del gate estructural interno del núcleo Rust:
-      - Consulta recuerdos relacionados en `LongTermKnowledgeVaultV3` por la pregunta real.
-      - Combina Jaccard + **coeficiente de contención de Szymkiewicz–Simpson**
-        |A ∩ B| / min(|A|, |B|) y comparación de literales numéricos para evitar falsos
-        positivos cuando una respuesta corta ("9.9") aparece envuelta en prosa elaborada,
-        detectando únicamente divergencias factuales o numéricas reales.
+      - Detecta rechazos epistémicos EN/ES/FR y ecos meta-evaluativos (`is_llm_refusal`).
+      - Combina Jaccard + contención de Szymkiewicz–Simpson |A ∩ B| / min(|A|, |B|) +
+        similitud coseno IDF-2048D + polaridad de negación + tolerancia numérica relativa (3%).
       - Nunca asume que "ausencia de veto interno == verdad factual".
     """
 
     _NUM_RE = re.compile(r"(?<![a-zA-Z])-?\d+(?:[.,]\d+)?%?")
+    _REFUSAL_PATTERNS = (
+        "i cannot find",
+        "i can't find",
+        "i do not know",
+        "i don't know",
+        "cannot determine",
+        "can't determine",
+        "no reliable information",
+        "not enough context",
+        "not enough information",
+        "unable to verify",
+        "unable to answer",
+        "no puedo encontrar",
+        "no tengo acceso",
+        "no tengo información",
+        "no cuento con información",
+        "desconozco",
+        "no es posible verificar",
+        "no se puede determinar",
+        "je ne peux pas",
+        "je ne sais pas",
+        "je n'ai pas accès",
+        "impossible de vérifier",
+        "impossible de déterminer",
+        "the answer is accurate",
+        "yes, that is accurate",
+        "yes, my previous answer",
+        "la respuesta es correcta",
+        "sí, es correcta",
+        "la réponse est exacte",
+    )
+    _NEG_WORDS = frozenset(
+        {
+            "not",
+            "never",
+            "none",
+            "no",
+            "neither",
+            "nor",
+            "false",
+            "cannot",
+            "doesnt",
+            "doesn't",
+            "dont",
+            "don't",
+            "isn't",
+            "isnt",
+            "won't",
+            "wont",
+            "no",
+            "nunca",
+            "jamás",
+            "jamas",
+            "ningún",
+            "ningun",
+            "ninguno",
+            "ninguna",
+            "falso",
+            "falsa",
+            "jamais",
+            "aucun",
+            "aucune",
+            "faux",
+            "fausse",
+            "pas",
+        }
+    )
+
+    @classmethod
+    def is_llm_refusal(cls, text: str) -> Tuple[bool, str]:
+        tl = (text or "").strip().lower()
+        if not tl:
+            return True, "empty_response"
+        if tl in ("unknown", "unknown.", "desconocido", "desconocido.", "inconnu", "inconnu.", "n/a"):
+            return True, "explicit_unknown"
+        if tl.startswith("unknown ") or tl.startswith("unknown:") or tl.startswith("unknown,"):
+            return True, "explicit_unknown_prefix"
+        for pat in cls._REFUSAL_PATTERNS:
+            if pat in tl:
+                return True, pat.replace(" ", "_")
+        return False, ""
+
+    @classmethod
+    def _has_negation_polarity(cls, text: str) -> bool:
+        words = set(re.findall(r"[a-zA-Záéíóúüñçàâêîôû']+", (text or "").lower()))
+        if words & cls._NEG_WORDS:
+            return True
+        return False
 
     @classmethod
     def _extract_numbers(cls, text: str, exclude: Optional[Set[str]] = None) -> Set[str]:
@@ -906,6 +992,34 @@ class EpistemicConsistencyChecker:
                 continue
             nums.add(cleaned)
         return nums
+
+    @classmethod
+    def _extract_numeric_floats(cls, text: str, exclude: Optional[Set[str]] = None) -> List[float]:
+        out: List[float] = []
+        for s in cls._extract_numbers(text, exclude=exclude):
+            try:
+                out.append(float(s))
+            except ValueError:
+                continue
+        return out
+
+    @classmethod
+    def _numbers_compatible(
+        cls, nums_a: List[float], nums_b: List[float], rel_tol: float = 0.03
+    ) -> bool:
+        if not nums_a or not nums_b:
+            return False
+
+        def _all_covered(src: List[float], dst: List[float]) -> bool:
+            return all(
+                any(abs(a - b) <= max(1e-6, rel_tol * max(abs(a), abs(b))) for b in dst)
+                for a in src
+            )
+
+        if len(nums_a) == len(nums_b):
+            return _all_covered(nums_a, nums_b) and _all_covered(nums_b, nums_a)
+        smaller, larger = (nums_a, nums_b) if len(nums_a) < len(nums_b) else (nums_b, nums_a)
+        return _all_covered(smaller, larger)
 
     @staticmethod
     def _payload_tokens(a: str, exclude: Optional[Set[str]] = None) -> Set[str]:
@@ -933,6 +1047,12 @@ class EpistemicConsistencyChecker:
             return 1.0 if a.strip().lower() == b.strip().lower() else 0.0
         return len(sa & sb) / max(1, min(len(sa), len(sb)))
 
+    @staticmethod
+    def _idf_cosine(a: str, b: str, idf_weights: Optional[np.ndarray] = None) -> float:
+        va = text_multiscale_features_1024d(a, idf_weights=idf_weights, dim=2048)
+        vb = text_multiscale_features_1024d(b, idf_weights=idf_weights, dim=2048)
+        return float(np.clip(va @ vb, -1.0, 1.0))
+
     def evaluate(
         self,
         question: str,
@@ -940,11 +1060,23 @@ class EpistemicConsistencyChecker:
         vault: LongTermKnowledgeVaultV3,
         exclude_cids: Optional[Set[str]] = None,
     ) -> Dict[str, Any]:
+        is_refusal, refusal_reason = self.is_llm_refusal(candidate_answer)
         hits = vault.recall_top_k(question, k=3, exclude_cids=exclude_cids, min_sim=0.14)
         top_hit = hits[0] if hits else None
         semantic_conflict = False
         contradiction_strength = 0.0
         conflict_detail = ""
+
+        if is_refusal:
+            return {
+                "top_memory": top_hit,
+                "related_memories": hits,
+                "semantic_conflict": False,
+                "contradiction_strength": 0.0,
+                "conflict_detail": "",
+                "is_refusal": True,
+                "refusal_reason": refusal_reason,
+            }
 
         for h in hits:
             q_sim = self._token_jaccard(question, h["question"])
@@ -955,28 +1087,50 @@ class EpistemicConsistencyChecker:
             q_nums = self._extract_numbers(question) | self._extract_numbers(h["question"])
             ans_jaccard = self._token_jaccard(candidate_answer, h["answer"], exclude=q_echo)
             ans_containment = self._token_containment(candidate_answer, h["answer"], exclude=q_echo)
-            nums_cand = self._extract_numbers(candidate_answer, exclude=q_nums)
-            nums_mem = self._extract_numbers(h["answer"], exclude=q_nums)
+            ans_idf_cos = self._idf_cosine(candidate_answer, h["answer"], idf_weights=vault.idf_weights)
+            nums_cand = self._extract_numeric_floats(candidate_answer, exclude=q_nums)
+            nums_mem = self._extract_numeric_floats(h["answer"], exclude=q_nums)
+            pol_clash = (
+                self._has_negation_polarity(candidate_answer) != self._has_negation_polarity(h["answer"])
+            ) and (ans_containment >= 0.25 or ans_idf_cos >= 0.28)
 
-            # 1. Coincidencia numérica exacta o alta contención => elaboración/formato consistente, NO conflicto!
-            if nums_cand and nums_mem and (nums_cand & nums_mem):
+            # 1. Choque explícito de polaridad (afirmación vs negación sobre el mismo concepto)
+            if pol_clash:
+                semantic_conflict = True
+                contradiction_strength = max(contradiction_strength, 0.96)
+                conflict_detail = (
+                    f"Conflicto (polarity_clash) con recuerdo '{h['concept_id']}' "
+                    f"(cont={ans_containment:.2f}, idf_cos={ans_idf_cos:.2f})"
+                )
+                break
+
+            # 2. Compatibilidad numérica (tolerancia relativa 3%) o alta contención / IDF cosine => consistente
+            if nums_cand and nums_mem and self._numbers_compatible(nums_cand, nums_mem, rel_tol=0.03):
+                if q_sim >= 0.90:
+                    break
                 continue
-            if ans_containment >= 0.45 and not (nums_cand and nums_mem and not (nums_cand & nums_mem)):
+            if (ans_containment >= 0.45 or ans_idf_cos >= 0.44) and not (
+                nums_cand and nums_mem and not self._numbers_compatible(nums_cand, nums_mem, rel_tol=0.03)
+            ):
+                if q_sim >= 0.90:
+                    break
                 continue
 
-            # 2. Divergencia numérica directa o divergencia léxica + baja contención => conflicto semántico real!
-            numeric_clash = bool(nums_cand and nums_mem and not (nums_cand & nums_mem))
-            lexical_clash = ans_jaccard < 0.25 and ans_containment < 0.45
+            # 3. Divergencia numérica directa o divergencia léxica + baja contención + baja similitud IDF
+            numeric_clash = bool(
+                nums_cand and nums_mem and not self._numbers_compatible(nums_cand, nums_mem, rel_tol=0.03)
+            )
+            lexical_clash = ans_jaccard < 0.25 and ans_containment < 0.45 and ans_idf_cos < 0.44
             if numeric_clash or lexical_clash:
                 semantic_conflict = True
-                div = 1.0 - max(ans_jaccard, ans_containment)
+                div = 1.0 - max(ans_jaccard, ans_containment, ans_idf_cos)
                 contradiction_strength = max(
-                    contradiction_strength, min(1.15, 0.78 + div * 0.37)
+                    contradiction_strength, min(1.15, 0.78 + max(0.0, div) * 0.37)
                 )
                 reason_tag = "numeric_clash" if numeric_clash else "lexical_clash"
                 conflict_detail = (
                     f"Conflicto ({reason_tag}) con recuerdo '{h['concept_id']}' "
-                    f"(q_jaccard={q_sim:.2f}, jaccard={ans_jaccard:.2f}, containment={ans_containment:.2f})"
+                    f"(q_jaccard={q_sim:.2f}, jaccard={ans_jaccard:.2f}, cont={ans_containment:.2f}, idf_cos={ans_idf_cos:.2f})"
                 )
                 break
 
@@ -986,27 +1140,51 @@ class EpistemicConsistencyChecker:
             "semantic_conflict": semantic_conflict,
             "contradiction_strength": round(contradiction_strength, 4),
             "conflict_detail": conflict_detail,
+            "is_refusal": False,
+            "refusal_reason": "",
         }
 
-    def are_answers_consistent(self, question: str, ans_a: str, ans_b: str) -> Tuple[bool, float, str]:
+    def are_answers_consistent(
+        self,
+        question: str,
+        ans_a: str,
+        ans_b: str,
+        idf_weights: Optional[np.ndarray] = None,
+    ) -> Tuple[bool, float, str]:
         """
-        Comprueba auto-consistencia metacognitiva entre respuesta inicial y verificación en bucle
-        cerrado usando contención Szymkiewicz–Simpson y detección de choques numéricos.
+        Comprueba auto-consistencia metacognitiva entre respuesta inicial y blind re-solve
+        usando detección de rechazos, polaridad de negación, tolerancia numérica (3%),
+        contención Szymkiewicz–Simpson y similitud coseno IDF-2048D.
         """
+        ref_a, rsn_a = self.is_llm_refusal(ans_a)
+        if ref_a:
+            return False, 0.0, f"refusal_detected_a:{rsn_a}"
+        ref_b, rsn_b = self.is_llm_refusal(ans_b)
+        if ref_b:
+            return False, 0.0, f"refusal_detected_b:{rsn_b}"
+
         q_echo = set(extract_content_tokens(question))
         q_nums = self._extract_numbers(question)
         jacc = self._token_jaccard(ans_a, ans_b, exclude=q_echo)
         cont = self._token_containment(ans_a, ans_b, exclude=q_echo)
-        nums_a = self._extract_numbers(ans_a, exclude=q_nums)
-        nums_b = self._extract_numbers(ans_b, exclude=q_nums)
+        idf_cos = self._idf_cosine(ans_a, ans_b, idf_weights=idf_weights)
+        score = max(jacc, cont, idf_cos)
+
+        if (self._has_negation_polarity(ans_a) != self._has_negation_polarity(ans_b)) and (
+            cont >= 0.22 or idf_cos >= 0.26
+        ):
+            return False, score, "polarity_self_clash"
+
+        nums_a = self._extract_numeric_floats(ans_a, exclude=q_nums)
+        nums_b = self._extract_numeric_floats(ans_b, exclude=q_nums)
         if nums_a and nums_b:
-            if nums_a & nums_b:
-                return True, max(jacc, cont), "numeric_agreement"
-            return False, max(jacc, cont), f"numeric_self_clash({sorted(nums_a)} vs {sorted(nums_b)})"
-        score = max(jacc, cont)
-        if cont >= 0.35 or jacc >= 0.22:
-            return True, score, "lexical_agreement"
-        return False, score, f"lexical_self_divergence(jacc={jacc:.2f},cont={cont:.2f})"
+            if self._numbers_compatible(nums_a, nums_b, rel_tol=0.03):
+                return True, score, "numeric_agreement"
+            return False, score, f"numeric_self_clash({nums_a[:3]} vs {nums_b[:3]})"
+
+        if cont >= 0.35 or jacc >= 0.22 or idf_cos >= 0.42:
+            return True, score, "semantic_agreement"
+        return False, score, f"lexical_self_divergence(jacc={jacc:.2f},cont={cont:.2f},cos={idf_cos:.2f})"
 
 
 # ==============================================================================
@@ -1304,6 +1482,45 @@ class ExpandedLlmInterlocutorV3:
             self.http_fallbacks += 1
         return None, (time.perf_counter() - t0) * 1000.0
 
+    def _call_openai_http_stateless(
+        self, system_prompt: str, user_prompt: str, temperature: float = 0.15
+    ) -> Tuple[Optional[str], float]:
+        """Llamada HTTP 100% sin estado: NO lee ni modifica el historial conversacional."""
+        if not self.live_http_enabled:
+            return None, 0.0
+        url = (
+            f"{self.api_base}/chat/completions"
+            if self.api_base.endswith("/v1")
+            else f"{self.api_base}/v1/chat/completions"
+        )
+        payload = json.dumps(
+            {
+                "model": self.api_model,
+                "temperature": temperature,
+                "max_tokens": self.max_tokens,
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+            }
+        ).encode("utf-8")
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        req = urllib.request.Request(url, data=payload, headers=headers, method="POST")
+        t0 = time.perf_counter()
+        try:
+            with urllib.request.urlopen(req, timeout=90) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            lat_ms = (time.perf_counter() - t0) * 1000.0
+            text = data["choices"][0]["message"]["content"].strip()
+            if text:
+                self.http_calls_ok += 1
+                return text, lat_ms
+        except (urllib.error.URLError, KeyError, IndexError, TimeoutError, json.JSONDecodeError):
+            self.http_fallbacks += 1
+        return None, (time.perf_counter() - t0) * 1000.0
+
     def pick_candidate_item(
         self,
         module_idx: int,
@@ -1538,35 +1755,68 @@ class ExpandedLlmInterlocutorV3:
         conflict_detail: str = "",
     ) -> Tuple[Optional[str], float]:
         """
-        Turno de auto-verificación metacognitiva en bucle cerrado (Monitoring -> Control):
-        Cuando el monitor de segundo orden detecta baja confianza, desacuerdo entre vías o
-        conflicto semántico, solicita al LLM confirmar o corregir explícitamente su respuesta.
+        Blind Independent Re-Solve (sin estado y SIN mostrar la respuesta previa):
+        Elimina el sesgo de confirmación ('Yes, that is accurate') y la contaminación del historial.
         """
         if not self.live_http_enabled:
             return None, 0.0
         lang = str(conv.get("question_language", "en"))
         if lang == "es":
-            verify_prompt = (
-                f"[ECHO-AST-3L v4 · VERIFICACIÓN_METACOG p={meta_p_correct:.2f}, JS={js_disagreement:.2f}] "
-                f"{('Conflicto detectado: ' + conflict_detail + '. ') if conflict_detail else ''}"
-                f"Verifica brevemente en 1 oración factual si tu respuesta anterior a '{conv['q'][:140]}' "
-                f"es exacta o corrígela: respuesta previa='{conv['a'][:140]}'."
+            sys_p = (
+                "Responde de forma independiente, precisa y factual en 1 oración concisa estrictamente en ESPAÑOL. "
+                "Si la pregunta es incognoscible, ficticia, privada o carece de contexto verificable, responde exactamente: UNKNOWN"
             )
+            user_p = f"Pregunta: {conv['q'][:220]}"
         elif lang == "fr":
-            verify_prompt = (
-                f"[ECHO-AST-3L v4 · VÉRIFICATION_MÉTACOG p={meta_p_correct:.2f}, JS={js_disagreement:.2f}] "
-                f"{('Conflit détecté : ' + conflict_detail + '. ') if conflict_detail else ''}"
-                f"Vérifie brièvement en 1 phrase factuelle si ta réponse précédente à '{conv['q'][:140]}' "
-                f"est exacte ou corrige-la : réponse précédente='{conv['a'][:140]}'."
+            sys_p = (
+                "Réponds de façon indépendante, précise et factuelle en 1 phrase concise strictement en FRANÇAIS. "
+                "Si la question est inconnaissable, fictive ou sans contexte vérifiable, réponds exactement : UNKNOWN"
             )
+            user_p = f"Question : {conv['q'][:220]}"
         else:
-            verify_prompt = (
-                f"[ECHO-AST-3L v4 · METACOG_VERIFY p={meta_p_correct:.2f}, JS={js_disagreement:.2f}] "
-                f"{('Conflict detected: ' + conflict_detail + '. ') if conflict_detail else ''}"
-                f"Double-check briefly in 1 factual sentence whether your previous answer to '{conv['q'][:140]}' "
-                f"is accurate or correct it: prior answer='{conv['a'][:140]}'."
+            sys_p = (
+                "Answer independently, accurately, and factually in 1 concise sentence strictly in ENGLISH. "
+                "If the question is unknowable, fictional, private, or lacks verifiable context, reply strictly: UNKNOWN"
             )
-        return self._call_openai_http_multiturn(verify_prompt, target_lang=lang, temperature=0.15)
+            user_p = f"Question: {conv['q'][:220]}"
+        return self._call_openai_http_stateless(sys_p, user_p, temperature=0.10)
+
+    def converse_neutral_adjudicate(
+        self,
+        question: str,
+        cand_a: str,
+        cand_b: str,
+        lang: str = "en",
+        vault_hint: str = "",
+    ) -> Tuple[Optional[str], float]:
+        """
+        Adjudicación neutral sin estado ante desacuerdo real entre dos resoluciones independientes.
+        Presenta Option A y Option B simétricamente sin revelar cuál ocurrió primero.
+        """
+        if not self.live_http_enabled:
+            return None, 0.0
+        if lang == "es":
+            sys_p = (
+                "Eres un árbitro científico neutral. Compara Option A y Option B respecto a la pregunta. "
+                "Devuelve únicamente la respuesta factual correcta en 1 oración en ESPAÑOL, o UNKNOWN si ninguna es verificable."
+            )
+            hint_line = f"\nMemoria previa: {vault_hint[:160]}" if vault_hint else ""
+            user_p = f"Pregunta: {question[:200]}\nOption A: {cand_a[:180]}\nOption B: {cand_b[:180]}{hint_line}"
+        elif lang == "fr":
+            sys_p = (
+                "Tu es un arbitre scientifique neutre. Compare Option A et Option B pour la question. "
+                "Renvoie uniquement la réponse factuelle correcte en 1 phrase en FRANÇAIS, ou UNKNOWN si aucune n'est vérifiable."
+            )
+            hint_line = f"\nMémoire préalable : {vault_hint[:160]}" if vault_hint else ""
+            user_p = f"Question : {question[:200]}\nOption A : {cand_a[:180]}\nOption B : {cand_b[:180]}{hint_line}"
+        else:
+            sys_p = (
+                "You are a neutral scientific arbiter. Compare Option A and Option B for the question. "
+                "Output only the single factually accurate answer in 1 concise sentence in ENGLISH, or UNKNOWN if neither is verifiable."
+            )
+            hint_line = f"\nPrior reference: {vault_hint[:160]}" if vault_hint else ""
+            user_p = f"Question: {question[:200]}\nOption A: {cand_a[:180]}\nOption B: {cand_b[:180]}{hint_line}"
+        return self._call_openai_http_stateless(sys_p, user_p, temperature=0.05)
 
 
 # ==============================================================================
@@ -1724,13 +1974,13 @@ class LivingMindRunnerV3:
 
         t_boot = time.perf_counter()
         print(
-            f"[BOOT v4] Restaurado_Rust={self.rust.boot_info.get('restored_from_checkpoint')} "
+            f"[BOOT v5] Restaurado_Rust={self.rust.boot_info.get('restored_from_checkpoint')} "
             f"(tick={self.rust.boot_info.get('tick_counter')}, E_met={self.rust.boot_info.get('metabolic_energy', 1.0):.3f}) | "
             f"Modo={self.llm.interlocutor_mode}",
             flush=True,
         )
 
-        # Retrocompatibilidad v3 -> v4: actualizar prototipos 64D legados a 128D + Res128 warmup sin tocar W_0
+        # Retrocompatibilidad v3/v4 -> v5: actualizar prototipos 64D legados a 128D + Res128A/B sin tocar W_0
         if (
             self.vault.entries
             and int(self.rust.boot_info.get("hopfield_prototypes", 0)) > 0
@@ -1750,14 +2000,17 @@ class LivingMindRunnerV3:
                 "hopfield_recall_acc",
                 "hopfield_class_retention_acc",
                 "residual_trained_epochs",
+                "residual_b_trained_epochs",
                 "residual_sha256",
+                "residual_b_sha256",
+                "metacog_trained_sleeps",
                 "residual128_retention_acc",
                 "dual_pathway_text_retention_acc",
             ):
                 if k in bf_res:
                     self.rust.boot_info[k] = bf_res[k]
             print(
-                f"[BOOT v4] Migración v3->v4 Hopfield 128D + Res128 completada: "
+                f"[BOOT v5] Migración v3/v4->v5 Hopfield 128D + Dual-Res128 completada: "
                 f"upgraded={bf_res.get('upgraded_128d', 0)}, "
                 f"Res128={float(bf_res.get('residual128_retention_acc', 0.0))*100:.1f}%, "
                 f"RetTri128D={float(bf_res.get('dual_pathway_text_retention_acc', 0.0))*100:.1f}% "
@@ -1765,7 +2018,41 @@ class LivingMindRunnerV3:
                 flush=True,
             )
 
-        # Tier 2A: Hemisferio Base AURA v3 Genesis v4 (protegido contra olvido!)
+        # Mejora #6 (Zero-Cold-Start): pre-calibrar SecondOrderMetacogCalibrator + residual_head_b vía LOO si aún no entrenó
+        if (
+            int(self.rust.boot_info.get("hopfield_prototypes", 0)) >= 12
+            and (
+                int(self.rust.boot_info.get("metacog_trained_sleeps", 0)) == 0
+                or int(self.rust.boot_info.get("residual_b_trained_epochs", 0)) == 0
+            )
+        ):
+            wm_res = self.rust.send({"cmd": "warmup_metacog"})
+            if wm_res.get("ok"):
+                for k in (
+                    "metacog_trained_sleeps",
+                    "calib_temp",
+                    "calib_bias",
+                    "tau_abstain",
+                    "tau_commit",
+                    "residual_trained_epochs",
+                    "residual_b_trained_epochs",
+                    "residual_dale_synapses",
+                    "residual_b_sha256",
+                    "metacog_sha256",
+                ):
+                    if k in wm_res:
+                        self.rust.boot_info[k] = wm_res[k]
+                print(
+                    f"[BOOT v5] Zero-Cold-Start WarmupMetacog LOO: added={wm_res.get('warmup_samples_added', 0)}, "
+                    f"trained_sleeps={wm_res.get('metacog_trained_sleeps', 0)}, "
+                    f"T={float(wm_res.get('calib_temp', 1.0)):.3f}, "
+                    f"b={float(wm_res.get('calib_bias', 0.0)):+.3f}, "
+                    f"ResB_ep={wm_res.get('residual_b_trained_epochs', 0)} "
+                    f"(W_0 intacto SHA-256={str(wm_res.get('w0_sha256', ''))[:12]}...)",
+                    flush=True,
+                )
+
+        # Tier 2A: Hemisferio Base AURA v3 Genesis (protegido contra olvido con semilla congelada!)
         self.splitter = RepoTextCorpusSplitter(
             ROOT_DIR,
             n_cycles=8,
@@ -1777,12 +2064,26 @@ class LivingMindRunnerV3:
         restored_aura = self.aura_base.load_learned_state(BASE_CKPT_DIR, splitter=None, tag="latest")
         if restored_aura is None:
             self.aura_base.run_prenatal_in_utero_byte_waves(n_bytes=2048)
-        md_shards = self.splitter.train_shards.get("markdown", [])
-        base_seed_md = (b"\n".join(md_shards[0]) if md_shards else b"")[:98304]
+
+        self.aura_seed_md_snapshot_path = os.path.join(self.ckpt_dir, "aura_base_seed_md_frozen.bin")
+        aura_seed_just_created = False
+        if os.path.exists(self.aura_seed_md_snapshot_path):
+            with open(self.aura_seed_md_snapshot_path, "rb") as sf:
+                base_seed_md = sf.read()[:98304]
+        else:
+            md_shards = self.splitter.train_shards.get("markdown", [])
+            base_seed_md = (b"\n".join(md_shards[0]) if md_shards else b"")[:98304]
+            tmp_sf = f"{self.aura_seed_md_snapshot_path}.tmp"
+            with open(tmp_sf, "wb") as sf:
+                sf.write(base_seed_md)
+                sf.flush()
+                os.fsync(sf.fileno())
+            os.replace(tmp_sf, self.aura_seed_md_snapshot_path)
+            aura_seed_just_created = True
         self.aura_base.specialists["markdown"].fit_bytes(base_seed_md)
         self.aura_base.shared_cortex.fit_bytes(base_seed_md)
 
-        # Tier 2B: Hemisferio Cortical Dedicado Dual-Columna v4 (0% fuga con heldout_cids)
+        # Tier 2B: Hemisferio Cortical Dedicado Dual-Columna (0% fuga con heldout_cids)
         self.llm_cortex = DedicatedLlmDialogueCortex(seed=108)
         self.llm_cortex.load_if_exists(self.ckpt_dir)
         if self.vault.entries:
@@ -1796,7 +2097,7 @@ class LivingMindRunnerV3:
                 self.llm_cortex.ingest_tables(safe_prior_bytes)
                 if self.llm_cortex.warmup_deep_column_if_needed(safe_prior_bytes, n_samples=8192):
                     print(
-                        f"[BOOT v4] Columna profunda neural_deep (24576 hashes) calibrada en migración v3->v4 "
+                        f"[BOOT v5] Columna profunda neural_deep (24576 hashes) calibrada "
                         f"sobre {len(safe_prior)} conceptos safe_prior (0% held-out).",
                         flush=True,
                     )
@@ -1816,6 +2117,7 @@ class LivingMindRunnerV3:
                 os.fsync(cf.fileno())
             os.replace(tmp_cf, self.canon_md_snapshot_path)
             canon_snapshot_just_created = True
+        self._sync_canon_baseline_on_load = canon_snapshot_just_created or aura_seed_just_created
 
         base_m = self.aura_base.evaluate_sequence_frozen(
             self.canon_eval_md_bytes, domain="markdown"
@@ -1860,18 +2162,21 @@ class LivingMindRunnerV3:
         self.metabolic_sleeps = 0
         self.buffer_sleeps = 0
         self.shutdown_sleeps = 0
-        # Telemetría metacognitiva de bucle cerrado v4
+        # Telemetría metacognitiva de bucle cerrado v5
         self.metacog_verify_turns = 0
         self.metacog_verify_confirmed = 0
         self.metacog_self_corrections = 0
         self.metacog_inconsistencies_caught = 0
         self.metacog_abstentions = 0
+        self.fok_memory_self_answers = 0
+        self.fok_prequery_abstentions = 0
+        self.refusals_abstained = 0
         self.cortical_epistemic_js_ema = float(ho_m.get("cortical_epistemic_js", 0.0))
         self.last_metacog_audit: Dict[str, Any] = dict(self.rust.boot_info.get("metacog_audit", {}))
         self.recent_dialogues: List[Dict[str, Any]] = []
         self.last_sleep_report: Dict[str, Any] = {}
         self._load_runner_meta_if_exists()
-        if canon_snapshot_just_created:
+        if self._sync_canon_baseline_on_load:
             self.baseline_canon_md_bpb = self.current_canon_md_bpb
 
         self.last_rust_state: Dict[str, Any] = {
@@ -1882,10 +2187,12 @@ class LivingMindRunnerV3:
             "ewc_anchor_sha256": str(self.rust.boot_info.get("ewc_anchor_sha256", "")),
             "fisher_omega_sha256": str(self.rust.boot_info.get("fisher_omega_sha256", "")),
             "residual_sha256": str(self.rust.boot_info.get("residual_sha256", "")),
+            "residual_b_sha256": str(self.rust.boot_info.get("residual_b_sha256", "")),
             "metacog_sha256": str(self.rust.boot_info.get("metacog_sha256", "")),
+            "metacog_trained_sleeps": int(self.rust.boot_info.get("metacog_trained_sleeps", 0)),
             "w0_immutable_verified": True,
             "dale_violations": int(self.rust.boot_info.get("dale_violations", 0)),
-            "residual_dale_synapses": int(self.rust.boot_info.get("residual_dale_synapses", 17920)),
+            "residual_dale_synapses": int(self.rust.boot_info.get("residual_dale_synapses", 35840)),
             "fast_norm_a": 0.0,
             "abs_cos_ab": 0.0,
             "seam_continuity": 1.0,
@@ -1951,6 +2258,9 @@ class LivingMindRunnerV3:
             self.metacog_self_corrections = int(meta.get("metacog_self_corrections", 0))
             self.metacog_inconsistencies_caught = int(meta.get("metacog_inconsistencies_caught", 0))
             self.metacog_abstentions = int(meta.get("metacog_abstentions", 0))
+            self.fok_memory_self_answers = int(meta.get("fok_memory_self_answers", 0))
+            self.fok_prequery_abstentions = int(meta.get("fok_prequery_abstentions", 0))
+            self.refusals_abstained = int(meta.get("refusals_abstained", 0))
             if "baseline_canon_md_bpb" in meta:
                 self.baseline_canon_md_bpb = float(meta["baseline_canon_md_bpb"])
             if "baseline_llm_heldout_bpb" in meta:
@@ -1979,7 +2289,7 @@ class LivingMindRunnerV3:
         atomic_write_json(
             self.runner_meta_path,
             {
-                "version": 4,
+                "version": 5,
                 "saved_at": utc_now(),
                 "total_ticks": self.total_ticks,
                 "total_llm_turns": self.total_llm_turns,
@@ -2000,6 +2310,9 @@ class LivingMindRunnerV3:
                 "metacog_self_corrections": self.metacog_self_corrections,
                 "metacog_inconsistencies_caught": self.metacog_inconsistencies_caught,
                 "metacog_abstentions": self.metacog_abstentions,
+                "fok_memory_self_answers": self.fok_memory_self_answers,
+                "fok_prequery_abstentions": self.fok_prequery_abstentions,
+                "refusals_abstained": self.refusals_abstained,
                 "baseline_canon_md_bpb": self.baseline_canon_md_bpb,
                 "baseline_llm_heldout_bpb": self.baseline_llm_heldout_bpb,
                 "conversation_history": self.llm.conversation_history[-self.llm.max_history_messages * 2 :],
@@ -2024,6 +2337,9 @@ class LivingMindRunnerV3:
                         float(last_rust.get("metabolic_energy", self.last_rust_state["metabolic_energy"])), 4
                     ),
                     "w0_sha256": str(last_rust.get("w0_sha256", self.last_rust_state["w0_sha256"])),
+                    "residual_b_sha256": str(
+                        last_rust.get("residual_b_sha256", self.last_rust_state.get("residual_b_sha256", ""))
+                    ),
                     "w0_immutable_verified": bool(last_rust.get("w0_immutable_verified", True)),
                     "dale_violations": int(last_rust.get("dale_violations", 0)),
                     "fast_norm_a": round(
@@ -2057,13 +2373,17 @@ class LivingMindRunnerV3:
                         ),
                         4,
                     ),
+                    "last_dual_head_js": round(float(last_rust.get("dual_head_js", 0.0)), 4),
+                    "last_hop_purity": round(float(last_rust.get("hop_purity", 0.0)), 4),
+                    "aci_alpha_t": round(float(last_rust.get("aci_alpha_t", 0.10)), 4),
                 }
             )
         vault_retr = self.vault.audit_vault_retrieval_rate()
         vault_integrity = self.vault.audit_exact_content_integrity()
         unseen_rem = self.llm.count_unseen_train_items(set(self.vault.entries.keys()))
+        ma = self.last_metacog_audit
         status = {
-            "version": "ECHO-AST-3L-LIVE v4.0",
+            "version": "ECHO-AST-3L-LIVE v5.0",
             "status": "RUNNING" if not self.stop_requested else "STOPPED",
             "phase": phase,
             "pid": os.getpid(),
@@ -2096,6 +2416,12 @@ class LivingMindRunnerV3:
                 "self_corrections": self.metacog_self_corrections,
                 "inconsistencies_caught": self.metacog_inconsistencies_caught,
                 "abstentions": self.metacog_abstentions,
+                "fok_memory_self_answers": self.fok_memory_self_answers,
+                "fok_prequery_abstentions": self.fok_prequery_abstentions,
+                "refusals_abstained": self.refusals_abstained,
+                "auroc2_id_meta": round(float(ma.get("auroc2_id_meta", 0.5)), 4),
+                "m_ratio_id": round(float(ma.get("m_ratio_id", 0.0)), 4),
+                "aci_alpha_t": round(float(ma.get("aci_alpha_t", 0.10)), 4),
                 "cortical_epistemic_js_ema": round(self.cortical_epistemic_js_ema, 5),
             },
             "metacog_audit": self.last_metacog_audit,
@@ -2230,7 +2556,7 @@ class LivingMindRunnerV3:
         unseen_rem = self.llm.count_unseen_train_items(set(self.vault.entries.keys()))
         ma = self.last_metacog_audit
         sleep_summary = {
-            "version": "v4.0",
+            "version": "v5.0",
             "sleep_id": sleep_id,
             "timestamp": utc_now(),
             "reason": reason,
@@ -2263,10 +2589,14 @@ class LivingMindRunnerV3:
             "rust_ewc_anchor_sha256": str(rust_sleep.get("ewc_anchor_sha256", "")),
             "rust_fisher_omega_sha256": str(rust_sleep.get("fisher_omega_sha256", "")),
             "rust_residual_sha256": str(rust_sleep.get("residual_sha256", "")),
+            "rust_residual_b_sha256": str(rust_sleep.get("residual_b_sha256", "")),
             "rust_metacog_sha256": str(rust_sleep.get("metacog_sha256", "")),
             "rust_ckpt_ok": bool(rust_save.get("ok", False)),
             "metacog_auroc2_meta": round(float(ma.get("auroc2_meta", 0.5)), 4),
             "metacog_auroc2_raw": round(float(ma.get("auroc2_raw", 0.5)), 4),
+            "metacog_auroc2_id_meta": round(float(ma.get("auroc2_id_meta", 0.5)), 4),
+            "metacog_m_ratio_id": round(float(ma.get("m_ratio_id", 0.0)), 4),
+            "metacog_aci_alpha_t": round(float(ma.get("aci_alpha_t", 0.10)), 4),
             "metacog_ece_meta": round(float(ma.get("ece_meta", 0.0)), 4),
             "metacog_ece_raw": round(float(ma.get("ece_raw", 0.0)), 4),
             "metacog_brier_meta": round(float(ma.get("brier_meta", 0.0)), 4),
@@ -2279,6 +2609,9 @@ class LivingMindRunnerV3:
             "metacog_self_corrections": self.metacog_self_corrections,
             "metacog_inconsistencies_caught": self.metacog_inconsistencies_caught,
             "metacog_abstentions": self.metacog_abstentions,
+            "fok_memory_self_answers": self.fok_memory_self_answers,
+            "fok_prequery_abstentions": self.fok_prequery_abstentions,
+            "refusals_abstained": self.refusals_abstained,
             "vault_new_concepts_stored": new_stored,
             "vault_existing_updated": updated_existing,
             "vault_total_concepts": len(self.vault.entries),
@@ -2303,17 +2636,16 @@ class LivingMindRunnerV3:
         self.last_sleep_report = sleep_summary
         append_jsonl(self.sleep_ledger_path, sleep_summary)
         print(
-            f"[SUEÑO v4 #{sleep_id} · {reason}] Rust: acept={sleep_summary['rust_episodes_accepted']} "
+            f"[SUEÑO v5 #{sleep_id} · {reason}] Rust: acept={sleep_summary['rust_episodes_accepted']} "
             f"RetCore={sleep_summary['rust_core_retention_acc']*100:.1f}% "
             f"Res128={sleep_summary['rust_residual128_retention_acc']*100:.1f}% "
             f"RetTri128D={sleep_summary['rust_dual_pathway_text_retention_acc']*100:.1f}% "
             f"Hop={sleep_summary['rust_hopfield_prototypes']}(rec={sleep_summary['rust_hopfield_recall_acc']*100:.0f}%,"
             f"cls={sleep_summary['rust_hopfield_class_retention_acc']*100:.0f}%) | "
-            f"Meta: AUROC2={sleep_summary['metacog_auroc2_meta']:.3f}(raw={sleep_summary['metacog_auroc2_raw']:.3f}) "
-            f"ECE={sleep_summary['metacog_ece_meta']:.3f}(raw={sleep_summary['metacog_ece_raw']:.3f}) "
-            f"Sel70={sleep_summary['metacog_selective_acc_70']*100:.1f}% "
-            f"OOD_Abst={sleep_summary['metacog_ood_abstention_rate']*100:.0f}% "
-            f"Verif={self.metacog_verify_turns}(ok={self.metacog_verify_confirmed},fix={self.metacog_self_corrections},catch={self.metacog_inconsistencies_caught}) | "
+            f"Meta: AUROC2={sleep_summary['metacog_auroc2_meta']:.3f}(ID={sleep_summary['metacog_auroc2_id_meta']:.3f},M={sleep_summary['metacog_m_ratio_id']:.2f}) "
+            f"ECE={sleep_summary['metacog_ece_meta']:.3f} ACI_a={sleep_summary['metacog_aci_alpha_t']:.3f} "
+            f"FOK(mem={self.fok_memory_self_answers},ab={self.fok_prequery_abstentions}) "
+            f"Verif={self.metacog_verify_turns}(ok={self.metacog_verify_confirmed},fix={self.metacog_self_corrections},catch={self.metacog_inconsistencies_caught},ref={self.refusals_abstained}) | "
             f"Bóveda={sleep_summary['vault_total_concepts']}(+{new_stored},unseen={unseen_rem}) "
             f"HeldOut={self.current_llm_heldout_bpb:.4f} CanonMD_Δ={sleep_summary['canon_md_forgetting_delta']:+.4f} "
             f"Dale={self.total_dale_synapses:,}(0v) ({sleep_summary['duration_s']}s)",
@@ -2322,11 +2654,11 @@ class LivingMindRunnerV3:
 
     def run_forever(self) -> None:
         print(
-            f"[LIVE v4.0] Red Viva iniciada (PID={os.getpid()}, modo={self.llm.interlocutor_mode}, "
+            f"[LIVE v5.0] Red Viva iniciada (PID={os.getpid()}, modo={self.llm.interlocutor_mode}, "
             f"Dale={self.total_dale_synapses:,}, max_sleeps={self.args.max_sleeps or 'INFINITO'})",
             flush=True,
         )
-        self._write_status(phase="AWAKE_BOOT_V4")
+        self._write_status(phase="AWAKE_BOOT_V5")
 
         most_uncertain = 0
         unc_vec = [1.0] * 6
@@ -2443,24 +2775,145 @@ class LivingMindRunnerV3:
                     pre_conflict = bool(epistemic["semantic_conflict"])
                     pre_detail = str(epistemic["conflict_detail"])
 
-                conv = self.llm.converse(
-                    most_uncertain,
-                    u_val,
-                    candidate,
-                    recalled_memory=top_mem,
-                    semantic_conflict=pre_conflict,
-                    conflict_detail=pre_detail,
+                # Mejora #5: Metacognición Prospectiva Pre-Consulta (FOK — Feeling of Knowing)
+                q_vec16 = encode_text_to_semantic_16d(candidate["q"], idf_weights=self.vault.idf_weights)
+                q_vec128 = encode_text_to_hopfield_128d(candidate["q"], idf_weights=self.vault.idf_weights)
+                q_bytes = candidate["q"].encode("utf-8")[:256]
+                q_bpb = float(self.llm_cortex.evaluate_frozen(q_bytes)["bpb"]) if len(q_bytes) >= 16 else 3.5
+                fok_res = self.rust.send(
+                    {
+                        "cmd": "eval_fok",
+                        "x": q_vec16,
+                        "hop_q": q_vec128,
+                        "vault_sim": float(recall_sim),
+                        "cortical_surprise_bpb": q_bpb,
+                        "external_conflict": 0.9 if pre_conflict else 0.0,
+                    }
                 )
-                if conv["is_autonomous_followup"]:
-                    self.total_autonomous_followups += 1
+                fok_decision = str(fok_res.get("fok_decision", "QUERY_LLM_EPISTEMIC"))
+                fok_score = float(fok_res.get("fok_score", 0.5))
 
-                # Verificar consistencia epistémica sobre la respuesta generada por el LLM real
-                if self.llm.live_http_enabled:
-                    epistemic = self.epistemic_checker.evaluate(
-                        conv["q"], conv["a"], self.vault, exclude_cids=self.llm.heldout_cids
+                if (
+                    self.llm.live_http_enabled
+                    and fok_decision == "ABSTAIN_PRE_QUERY"
+                    and not (candidate["concept_id"] in self.vault.entries)
+                ):
+                    self.fok_prequery_abstentions += 1
+                    self.metacog_abstentions += 1
+                    res = self.rust.send(
+                        {
+                            "cmd": "step",
+                            "x": q_vec16,
+                            "channel": most_uncertain,
+                            "source": "external",
+                            "target": candidate["domain_class"],
+                            "hopfield_query": q_vec128,
+                            "vault_sim": float(recall_sim),
+                            "cortical_surprise_bpb": q_bpb,
+                            "is_ood_probe": True,
+                        }
                     )
+                    self.buffer.push_episode(
+                        {"tick": t, "kind": "fok_prequery_abstain", "concept": candidate["concept_id"]}
+                    )
+                    dlg_rec = {
+                        "timestamp": utc_now(),
+                        "tick": t,
+                        "turn": self.total_llm_turns,
+                        "concept_id": candidate["concept_id"],
+                        "question_language": str(candidate.get("language", "en")),
+                        "selection_mode": self.llm.last_selection_mode,
+                        "module": most_uncertain,
+                        "domain": candidate["domain_title"],
+                        "turn_mode": "FOK_PREQUERY_ABSTAIN",
+                        "source_mode": "fok_prospective_gate",
+                        "grounding_tier": "fok_abstained_pre_query",
+                        "is_autonomous_followup": False,
+                        "history_depth": len(self.llm.conversation_history) // 2,
+                        "llm_latency_ms": 0.0,
+                        "mind_utterance": candidate["q"],
+                        "llm_reply": "[ABSTAIN_PRE_QUERY via FOK]",
+                        "vault_sim": round(recall_sim, 3),
+                        "hopfield_sim": round(float(res.get("hopfield_sim", 0.0)), 3),
+                        "fok_score": round(fok_score, 4),
+                        "fok_decision": fok_decision,
+                        "surprise_bpb": round(q_bpb, 3),
+                        "meta_p_correct": round(float(res.get("meta_p_correct", 0.1)), 4),
+                        "meta_action": "ABSTAIN_QUARANTINE",
+                        "structural_gate_passed": bool(res.get("structural_integrity_ok", True)),
+                        "semantic_conflict": False,
+                        "memory_promotion": "fok_prequery_abstained",
+                        "energy": round(float(res.get("metabolic_energy", 1.0)), 3),
+                    }
+                    append_jsonl(self.dialogue_log_path, dlg_rec)
+                    self.recent_dialogues.append(dlg_rec)
+                    if len(self.recent_dialogues) > 12:
+                        self.recent_dialogues.pop(0)
+                    last_rust_res = res
+                    self.total_ticks += 1
+                    most_uncertain = int(res.get("most_uncertain_module", 0))
+                    unc_vec = res.get("epistemic_uncertainty", unc_vec)
+                    self._write_status(phase="AWAKE_LIVE_V5", last_rust=res)
+                    if self.args.tick_sleep > 0.0 and not self.stop_requested:
+                        time.sleep(self.args.tick_sleep)
+                    continue
 
-                if epistemic["semantic_conflict"]:
+                if (
+                    self.llm.live_http_enabled
+                    and fok_decision == "SELF_ANSWER_FROM_MEMORY"
+                    and top_mem is not None
+                    and (candidate["concept_id"] in self.vault.entries or recall_sim >= 0.78)
+                ):
+                    self.fok_memory_self_answers += 1
+                    lang = str(candidate.get("language", "en"))
+                    dom_title = localized_domain_title(candidate.get("domain_key", ""), candidate["domain_title"], lang)
+                    conv = {
+                        "concept_id": candidate["concept_id"],
+                        "domain_key": candidate["domain_key"],
+                        "domain_title": dom_title,
+                        "domain_class": candidate["domain_class"],
+                        "question_language": lang,
+                        "selection_mode": self.llm.last_selection_mode,
+                        "q": candidate["q"],
+                        "a": str(top_mem["answer"]),
+                        "mind_utterance": f"[FOK_SELF_MEMORY sim={recall_sim:.2f}, fok={fok_score:.2f}] {candidate['q']}",
+                        "llm_reply": str(top_mem["answer"]),
+                        "canonical_fact": str(top_mem["canonical_fact"]),
+                        "source_mode": "fok_memory_recall_zero_llm",
+                        "grounding_tier": "fok_verified_memory",
+                        "turn_mode": "FOK_SELF_MEMORY_RECALL",
+                        "is_autonomous_followup": True,
+                        "history_depth": len(self.llm.conversation_history) // 2,
+                        "llm_latency_ms": 0.0,
+                    }
+                    epistemic = {
+                        "top_memory": top_mem,
+                        "related_memories": [top_mem],
+                        "semantic_conflict": False,
+                        "contradiction_strength": 0.0,
+                        "conflict_detail": "",
+                        "is_refusal": False,
+                        "refusal_reason": "",
+                    }
+                else:
+                    conv = self.llm.converse(
+                        most_uncertain,
+                        u_val,
+                        candidate,
+                        recalled_memory=top_mem,
+                        semantic_conflict=pre_conflict,
+                        conflict_detail=pre_detail,
+                    )
+                    if conv["is_autonomous_followup"]:
+                        self.total_autonomous_followups += 1
+
+                    # Verificar consistencia epistémica sobre la respuesta generada por el LLM real
+                    if self.llm.live_http_enabled:
+                        epistemic = self.epistemic_checker.evaluate(
+                            conv["q"], conv["a"], self.vault, exclude_cids=self.llm.heldout_cids
+                        )
+
+                if epistemic.get("semantic_conflict", False):
                     self.total_semantic_conflicts += 1
 
                 block = (
@@ -2490,14 +2943,14 @@ class LivingMindRunnerV3:
                         "channel": most_uncertain,
                         "source": "external",
                         "target": conv["domain_class"],
-                        "contradiction": float(epistemic["contradiction_strength"]),
+                        "contradiction": float(epistemic.get("contradiction_strength", 0.0)),
                         "phase_noise": 0.03,
                         "task_id": 1 + (most_uncertain % 4),
                         "hopfield_query": h_vec,
                         "vault_sim": float(recall_sim),
                         "cortical_surprise_bpb": float(surprise_bpb),
                         "cortical_epistemic_js": float(cort_js),
-                        "is_ood_probe": bool(epistemic["semantic_conflict"]),
+                        "is_ood_probe": bool(epistemic.get("semantic_conflict", False) or epistemic.get("is_refusal", False)),
                     }
                 )
 
@@ -2508,13 +2961,31 @@ class LivingMindRunnerV3:
                 self_consistent: Optional[bool] = None
                 verify_note = ""
 
-                # Control Metacognitivo en Bucle Cerrado (LIVE_LLM_HTTP):
-                # Si el monitor de segundo orden ordena verificar o abstenerse en un hecho nuevo/conflictivo,
-                # dispara un segundo turno de auto-verificación y exige consistencia antes de consolidar!
-                if self.llm.live_http_enabled and (
-                    epistemic["semantic_conflict"]
-                    or meta_action in ("VERIFY_AND_CONTRAST", "ABSTAIN_QUARANTINE")
+                if epistemic.get("is_refusal", False):
+                    self.refusals_abstained += 1
+                    self.metacog_abstentions += 1
+                    self_consistent = False
+                    verify_note = f"abstained_llm_refusal({epistemic.get('refusal_reason', 'refusal')})"
+                    self.rust.send(
+                        {
+                            "cmd": "record_meta_outcome",
+                            "features": list(res.get("meta_features", [0.0] * 16)),
+                            "raw_conf": float(res.get("tri_confidence", 0.5)),
+                            "meta_conf": meta_p_correct,
+                            "actual_correct": False,
+                            "is_ood_or_conflict": True,
+                            "action": "ABSTAIN_QUARANTINE",
+                        }
+                    )
+                elif (
+                    self.llm.live_http_enabled
+                    and conv["turn_mode"] == "LIVE_LLM_HTTP"
+                    and (
+                        epistemic["semantic_conflict"]
+                        or meta_action in ("VERIFY_AND_CONTRAST", "ABSTAIN_QUARANTINE")
+                    )
                 ):
+                    # Mejora #8: Blind Independent Re-Solve (sin estado y SIN mostrar la respuesta previa)
                     self.metacog_verify_turns += 1
                     verify_reply, _vlat = self.llm.converse_metacog_verify(
                         conv,
@@ -2523,50 +2994,16 @@ class LivingMindRunnerV3:
                         conflict_detail=str(epistemic.get("conflict_detail", "")),
                     )
                     if verify_reply:
-                        ep_v = self.epistemic_checker.evaluate(
-                            conv["q"], verify_reply, self.vault, exclude_cids=self.llm.heldout_cids
-                        )
-                        is_sc, sc_score, sc_reason = self.epistemic_checker.are_answers_consistent(
-                            conv["q"], conv["a"], verify_reply
-                        )
-                        if epistemic["semantic_conflict"] and not ep_v["semantic_conflict"]:
-                            # Auto-corrección exitosa frente a recuerdo en bóveda!
-                            self.metacog_self_corrections += 1
-                            conv["a"] = verify_reply
-                            conv["llm_reply"] = verify_reply
-                            conv["grounding_tier"] = "live_llm_self_corrected"
-                            conv["canonical_fact"] = (
-                                f"{conv['domain_title']}: {conv['q'][:140]} => {verify_reply[:200]}"
-                            )
-                            epistemic = ep_v
-                            self_consistent = True
-                            verify_note = "self_corrected_conflict"
-                            block = (
-                                f"### Turno {self.total_llm_turns} ({conv['domain_title']} · {conv['grounding_tier']})\n"
-                                f"ECHO-AST-3L: {conv['mind_utterance']}\n"
-                                f"INTERLOCUTOR ({conv['turn_mode']}): {conv['llm_reply']}\n\n"
-                            ).encode("utf-8")
-                            x_vec = encode_text_to_semantic_16d(
-                                conv["canonical_fact"], idf_weights=self.vault.idf_weights
-                            )
-                            h_vec = encode_text_to_hopfield_128d(
-                                conv["canonical_fact"], idf_weights=self.vault.idf_weights
-                            )
-                        elif not epistemic["semantic_conflict"] and is_sc and not ep_v["semantic_conflict"]:
-                            self.metacog_verify_confirmed += 1
-                            self_consistent = True
-                            conv["grounding_tier"] = "live_llm_self_verified"
-                            verify_note = f"self_verified({sc_reason},s={sc_score:.2f})"
-                        else:
-                            self.metacog_inconsistencies_caught += 1
+                        v_ref, v_ref_rsn = self.epistemic_checker.is_llm_refusal(verify_reply)
+                        if v_ref:
+                            self.refusals_abstained += 1
                             self.metacog_abstentions += 1
                             self_consistent = False
-                            verify_note = f"inconsistent_blocked({sc_reason})"
-                            # Retroalimentar al calibrador metacognitivo la alucinación interceptada
+                            verify_note = f"abstained_blind_resolve_refusal({v_ref_rsn})"
                             self.rust.send(
                                 {
                                     "cmd": "record_meta_outcome",
-                                    "features": list(res.get("meta_features", [0.0] * 12)),
+                                    "features": list(res.get("meta_features", [0.0] * 16)),
                                     "raw_conf": float(res.get("tri_confidence", 0.5)),
                                     "meta_conf": meta_p_correct,
                                     "actual_correct": False,
@@ -2574,26 +3011,106 @@ class LivingMindRunnerV3:
                                     "action": "ABSTAIN_QUARANTINE",
                                 }
                             )
+                        else:
+                            ep_v = self.epistemic_checker.evaluate(
+                                conv["q"], verify_reply, self.vault, exclude_cids=self.llm.heldout_cids
+                            )
+                            is_sc, sc_score, sc_reason = self.epistemic_checker.are_answers_consistent(
+                                conv["q"], conv["a"], verify_reply, idf_weights=self.vault.idf_weights
+                            )
+                            if not epistemic["semantic_conflict"] and is_sc and not ep_v["semantic_conflict"]:
+                                self.metacog_verify_confirmed += 1
+                                self_consistent = True
+                                conv["grounding_tier"] = "live_llm_self_verified"
+                                verify_note = f"self_verified_blind_resolve({sc_reason},s={sc_score:.2f})"
+                            else:
+                                # Desacuerdo o conflicto -> Adjudicación Neutral sin estado (Option A vs Option B)
+                                adj_reply, _alat = self.llm.converse_neutral_adjudicate(
+                                    conv["q"],
+                                    conv["a"],
+                                    verify_reply,
+                                    lang=conv["question_language"],
+                                    vault_hint=str(top_mem["answer"]) if top_mem is not None else "",
+                                )
+                                if adj_reply:
+                                    adj_ref, adj_rsn = self.epistemic_checker.is_llm_refusal(adj_reply)
+                                    ep_adj = self.epistemic_checker.evaluate(
+                                        conv["q"], adj_reply, self.vault, exclude_cids=self.llm.heldout_cids
+                                    )
+                                    if not adj_ref and not ep_adj["semantic_conflict"]:
+                                        self.metacog_self_corrections += 1
+                                        conv["a"] = adj_reply
+                                        conv["llm_reply"] = adj_reply
+                                        conv["grounding_tier"] = "live_llm_self_corrected"
+                                        conv["canonical_fact"] = (
+                                            f"{conv['domain_title']}: {conv['q'][:140]} => {adj_reply[:200]}"
+                                        )
+                                        epistemic = ep_adj
+                                        self_consistent = True
+                                        verify_note = "self_corrected_blind_adjudication"
+                                        block = (
+                                            f"### Turno {self.total_llm_turns} ({conv['domain_title']} · {conv['grounding_tier']})\n"
+                                            f"ECHO-AST-3L: {conv['mind_utterance']}\n"
+                                            f"INTERLOCUTOR ({conv['turn_mode']}): {conv['llm_reply']}\n\n"
+                                        ).encode("utf-8")
+                                        x_vec = encode_text_to_semantic_16d(
+                                            conv["canonical_fact"], idf_weights=self.vault.idf_weights
+                                        )
+                                        h_vec = encode_text_to_hopfield_128d(
+                                            conv["canonical_fact"], idf_weights=self.vault.idf_weights
+                                        )
+                                    else:
+                                        self.metacog_inconsistencies_caught += 1
+                                        self.metacog_abstentions += 1
+                                        self_consistent = False
+                                        verify_note = f"inconsistent_blocked(adj_ref={adj_rsn or 'conflict'})"
+                                        self.rust.send(
+                                            {
+                                                "cmd": "record_meta_outcome",
+                                                "features": list(res.get("meta_features", [0.0] * 16)),
+                                                "raw_conf": float(res.get("tri_confidence", 0.5)),
+                                                "meta_conf": meta_p_correct,
+                                                "actual_correct": False,
+                                                "is_ood_or_conflict": True,
+                                                "action": "ABSTAIN_QUARANTINE",
+                                            }
+                                        )
+                                else:
+                                    self.metacog_inconsistencies_caught += 1
+                                    self.metacog_abstentions += 1
+                                    self_consistent = False
+                                    verify_note = f"inconsistent_blocked({sc_reason})"
+                elif conv["turn_mode"] == "FOK_SELF_MEMORY_RECALL":
+                    self_consistent = True
+                    verify_note = "fok_memory_recall"
 
-                # Validación ESTRUCTURAL (separada explícitamente de la validación epistémica!)
-                structural_gate_passed = (
-                    not res.get("metacog_veto", False)
-                    and not res.get("contradiction_detected", False)
-                    and res.get("w0_immutable_verified", False)
+                # Mejora #7: Gate estructural limpio (desacoplado de self_doubt_veto benigno de W_0)
+                structural_gate_passed = bool(
+                    res.get(
+                        "structural_integrity_ok",
+                        (
+                            not res.get("echo_blocked", False)
+                            and float(res.get("branch_disagreement", 0.0)) <= 0.34
+                            and res.get("w0_immutable_verified", False)
+                        ),
+                    )
                 )
-                if verify_note == "self_corrected_conflict" and res.get("w0_immutable_verified", False):
+                if verify_note == "self_corrected_blind_adjudication" and res.get("w0_immutable_verified", False):
                     structural_gate_passed = True
 
                 hop_novelty = float(res.get("hopfield_novelty", 1.0))
-                promote, promo_reason = self.memory_policy.decide_promotion(
-                    structural_gate_passed=structural_gate_passed,
-                    semantic_conflict=epistemic["semantic_conflict"],
-                    is_new_concept=is_new_cid,
-                    hopfield_novelty=hop_novelty,
-                    surprise_bpb=surprise_bpb,
-                    meta_action=meta_action,
-                    self_consistent=self_consistent,
-                )
+                if epistemic.get("is_refusal", False):
+                    promote, promo_reason = False, "rejected_llm_refusal"
+                else:
+                    promote, promo_reason = self.memory_policy.decide_promotion(
+                        structural_gate_passed=structural_gate_passed,
+                        semantic_conflict=epistemic["semantic_conflict"],
+                        is_new_concept=is_new_cid,
+                        hopfield_novelty=hop_novelty,
+                        surprise_bpb=surprise_bpb,
+                        meta_action=meta_action,
+                        self_consistent=self_consistent,
+                    )
 
                 if promo_reason == "rejected_metacog_abstain":
                     self.metacog_abstentions += 1
@@ -2644,13 +3161,19 @@ class LivingMindRunnerV3:
                     "llm_reply": conv["llm_reply"],
                     "vault_sim": round(recall_sim, 3),
                     "hopfield_sim": round(float(res.get("hopfield_sim", 0.0)), 3),
+                    "hop_purity": round(float(res.get("hop_purity", 0.0)), 3),
+                    "dual_head_js": round(float(res.get("dual_head_js", 0.0)), 4),
+                    "fok_score": round(fok_score, 4),
+                    "fok_decision": fok_decision,
                     "surprise_bpb": round(surprise_bpb, 3),
                     "cortical_epistemic_js": round(cort_js, 4),
                     "js_disagreement_3way": round(js_3way, 4),
                     "meta_p_correct": round(meta_p_correct, 4),
                     "meta_action": meta_action,
+                    "aci_alpha_t": round(float(res.get("aci_alpha_t", 0.10)), 4),
                     "metacog_verify_note": verify_note,
                     "structural_gate_passed": structural_gate_passed,
+                    "w0_self_doubt_only": bool(res.get("w0_self_doubt_only", False)),
                     "semantic_conflict": epistemic["semantic_conflict"],
                     "conflict_detail": epistemic["conflict_detail"],
                     "memory_promotion": promo_reason,
@@ -2673,7 +3196,7 @@ class LivingMindRunnerV3:
                 audit_r = self.rust.send({"cmd": "metacog_audit"})
                 if audit_r.get("ok"):
                     self.last_metacog_audit = dict(audit_r.get("metacog_audit", self.last_metacog_audit))
-                self._write_status(phase="AWAKE_LIVE_V4", last_rust=res)
+                self._write_status(phase="AWAKE_LIVE_V5", last_rust=res)
 
             need_sleep_reason = None
             if res.get("mandatory_sleep_requested", False):
@@ -2684,16 +3207,16 @@ class LivingMindRunnerV3:
             if need_sleep_reason is not None:
                 self._run_disconnected_sleep(need_sleep_reason)
                 last_rust_res = None
-                self._write_status(phase="AWAKE_REFRESHED_V4")
+                self._write_status(phase="AWAKE_REFRESHED_V5")
                 if self.args.max_sleeps > 0 and self.total_sleeps >= self.args.max_sleeps:
-                    print(f"[DONE] Alcanzado límite de {self.args.max_sleeps} ciclos de sueño v4.", flush=True)
+                    print(f"[DONE] Alcanzado límite de {self.args.max_sleeps} ciclos de sueño v5.", flush=True)
                     break
 
             if self.args.tick_sleep > 0.0 and not self.stop_requested:
                 time.sleep(self.args.tick_sleep)
 
         # Cierre seguro sin pérdida de episodios pendientes
-        self._write_status(phase="SHUTTING_DOWN_V4", last_rust=last_rust_res)
+        self._write_status(phase="SHUTTING_DOWN_V5", last_rust=last_rust_res)
         has_pending = bool(
             self.pending_promoted_concepts
             or self.pending_rust_anchors
