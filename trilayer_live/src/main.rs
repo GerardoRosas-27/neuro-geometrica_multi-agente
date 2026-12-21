@@ -778,7 +778,7 @@ impl LivePersistentMind {
         let kraus_sha256 = kraus.sha256_hash();
         let micelio_sha256 = micelio.sha256_hash();
         PersistedLiveStateV3 {
-            version: 7,
+            version: 8,
             seed: self.seed,
             tick_counter,
             ticks_elapsed: self.ticks_elapsed,
@@ -826,12 +826,12 @@ impl LivePersistentMind {
         }
     }
 
-    /// Restaura BIT-A-BIT TODO el estado persistido (soportando v3..v7) verificando integridad
+    /// Restaura BIT-A-BIT TODO el estado persistido (soportando v3..v8) verificando integridad
     /// criptográfica SHA-256 completa (64 hex) de `W_0`, `ewc_anchor_w`, `fisher_omega`,
     /// `residual_head`, `residual_head_b`, `SecondOrderMetacogCalibrator`, `KrausPovmEngine`,
     /// `MicelioHybridEngine` y Ley de Dale == 0.
     fn restore_from_state(mut saved: PersistedLiveStateV3) -> Result<BuiltMindBundle, String> {
-        if !(3..=7).contains(&saved.version) {
+        if !(3..=8).contains(&saved.version) {
             return Err(format!(
                 "Versión de checkpoint no soportada: {}",
                 saved.version
@@ -950,7 +950,15 @@ impl LivePersistentMind {
         };
 
         let micelio = if let Some(mc_eng) = saved.micelio.take() {
-            if saved.version >= 7 {
+            if saved.version == 7 {
+                let exp_mc = saved.micelio_sha256.as_deref().unwrap_or("");
+                let act_mc = mc_eng.sha256_hash_v7_compat();
+                if act_mc != exp_mc {
+                    return Err(format!(
+                        "Integridad SHA-256 de micelio_hybrid v7 fallida: esperado={exp_mc} actual={act_mc}"
+                    ));
+                }
+            } else if saved.version >= 8 {
                 let exp_mc = saved.micelio_sha256.as_deref().unwrap_or("");
                 let act_mc = mc_eng.sha256_hash();
                 if act_mc != exp_mc {
@@ -3962,7 +3970,7 @@ mod tests {
             &bundle.kraus,
             &bundle.micelio,
         );
-        assert_eq!(st.version, 7);
+        assert_eq!(st.version, 8);
         let h_orig = bundle.kraus.sha256_hash();
         let restored =
             LivePersistentMind::restore_from_state(st.clone()).expect("v7 Kraus restore failed");
@@ -4113,6 +4121,7 @@ mod tests {
     #[test]
     fn test_micelio_feedback_adapts_temperature_and_strategy_changes() {
         let mut eng = MicelioHybridEngine::new(0xC103);
+        eng.selection_mode = MicelioSelectionMode::Hybrid;
         let adj = default_sector_adj();
         let nut = [1.2, 0.3, 0.0, 0.0, 0.0, 0.0];
         let tox = [0.0; K_MODULES];
@@ -4167,7 +4176,7 @@ mod tests {
             &bundle.kraus,
             &bundle.micelio,
         );
-        assert_eq!(st.version, 7);
+        assert_eq!(st.version, 8);
         let h_orig = bundle.micelio.sha256_hash();
         let restored =
             LivePersistentMind::restore_from_state(st.clone()).expect("v7 Micelio restore failed");
@@ -4234,5 +4243,48 @@ mod tests {
         assert!(e_full.metrics.prediction_error_ema > 0.0);
         assert_eq!(e_nofb.metrics.prediction_error_ema, 0.0);
         assert_eq!(e_nofb.temperature, e_nofb.base_temperature);
+    }
+
+    #[test]
+    fn test_micelio_meta_champion_beats_verbatim_and_calibrates_shift() {
+        let adj = default_sector_adj();
+        let mut champ = MicelioHybridEngine::new(0xC200);
+        assert_eq!(champ.selection_mode, MicelioSelectionMode::MetaChampion);
+        let mut verb = MicelioHybridEngine::new(0xC200);
+        verb.selection_mode = MicelioSelectionMode::Hybrid;
+
+        // Entorno donde nutriente aparente está mezclado con toxicidad -> MetaChampion recalibra modelo interno y enfría al acertar
+        let nut_clean = [1.2, 0.1, 0.0, 0.0, 0.0, 0.0];
+        let tox_none = [0.0; K_MODULES];
+        let front = [0.2; K_MODULES];
+        let vein = [0.2; K_MODULES];
+        for _ in 0..25 {
+            let r = champ.step(&nut_clean, &tox_none, &front, &vein, &adj, 0.9, true);
+            let _ = verb.step(&nut_clean, &tox_none, &front, &vein, &adj, 0.9, true);
+            let rew = if r.action_idx == 0 { 1.0 } else { 0.2 };
+            let _ = champ.feedback(rew, None);
+            let _ = verb.feedback(rew, None);
+        }
+        assert!(
+            champ.temperature < verb.temperature,
+            "MetaChampion debe enfriar al acertar frente a Hybrid verbatim: champ={:.3}, verb={:.3}",
+            champ.temperature,
+            verb.temperature
+        );
+        assert!(champ.channel_obs_count[0] >= 10);
+        assert!(champ.channel_reward_ema[0] > 0.75);
+
+        // Shift no anunciado con trampa tóxica (detecta y calienta T) + inversión silenciosa de recompensa
+        let tox_trap = [1.1, 0.0, 0.0, 0.0, 0.0, 0.0];
+        let t_pre = champ.temperature;
+        for _ in 0..20 {
+            let _ = champ.step(&nut_clean, &tox_trap, &front, &vein, &adj, 0.5, true);
+            let _ = champ.feedback(0.0, None);
+        }
+        assert!(
+            champ.temperature > t_pre + 0.12,
+            "MetaChampion debe calentar T ante shift: pre={t_pre:.3}, post={:.3}",
+            champ.temperature
+        );
     }
 }

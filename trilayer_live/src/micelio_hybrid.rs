@@ -140,6 +140,8 @@ fn softmax_4(values: &[f64; MICELIO_N_ACTIVE], temperature: f64) -> [f64; MICELI
 #[serde(rename_all = "snake_case")]
 pub enum MicelioSelectionMode {
     #[default]
+    MetaChampion,
+    HybridSymTemp,
     Hybrid,
     Born,
     ClassicalSoftmax,
@@ -148,16 +150,21 @@ pub enum MicelioSelectionMode {
 
 impl MicelioSelectionMode {
     pub fn from_str_opt(s: Option<&str>) -> Self {
-        match s.unwrap_or("hybrid").to_ascii_lowercase().as_str() {
+        match s.unwrap_or("meta_champion").to_ascii_lowercase().as_str() {
+            "meta_champion" | "champion" | "best" => Self::MetaChampion,
+            "hybrid_sym_temp" | "sym_temp" => Self::HybridSymTemp,
+            "hybrid" | "hybrid_verbatim" => Self::Hybrid,
             "born" => Self::Born,
             "classical_softmax" | "classical" => Self::ClassicalSoftmax,
             "no_feedback" | "nofeedback" => Self::NoFeedback,
-            _ => Self::Hybrid,
+            _ => Self::MetaChampion,
         }
     }
 
     pub fn as_str(self) -> &'static str {
         match self {
+            Self::MetaChampion => "meta_champion",
+            Self::HybridSymTemp => "hybrid_sym_temp",
             Self::Hybrid => "hybrid",
             Self::Born => "born",
             Self::ClassicalSoftmax => "classical_softmax",
@@ -625,7 +632,15 @@ pub fn apply_micelio_povm_update(rho: &MatC, m_op: &MatC) -> (MatC, f64) {
     (rho_prime, denom)
 }
 
-/// Motor completo híbrido Micelio (`POVMQuantumBrain` + `HybridCognitiveController`).
+fn default_ch_reward() -> [f64; MICELIO_N_ACTIVE] {
+    [0.5; MICELIO_N_ACTIVE]
+}
+
+fn default_ch_err() -> [f64; MICELIO_N_ACTIVE] {
+    [0.25; MICELIO_N_ACTIVE]
+}
+
+/// Motor completo híbrido Micelio (`POVMQuantumBrain` + `HybridCognitiveController` + `MetaChampion` v7.1).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct MicelioHybridEngine {
     pub seed: u64,
@@ -648,6 +663,12 @@ pub struct MicelioHybridEngine {
     pub feedback_pending: bool,
     pub calib_log: VecDeque<CalibPair>,
     pub rng: Xoshiro256StarStar,
+    #[serde(default = "default_ch_reward")]
+    pub channel_reward_ema: [f64; MICELIO_N_ACTIVE],
+    #[serde(default)]
+    pub channel_obs_count: [u64; MICELIO_N_ACTIVE],
+    #[serde(default = "default_ch_err")]
+    pub channel_err_ema: [f64; MICELIO_N_ACTIVE],
 }
 
 impl MicelioHybridEngine {
@@ -656,7 +677,7 @@ impl MicelioHybridEngine {
             seed,
             rho: MatC::maximally_mixed(),
             sector_adj: default_sector_adj(),
-            selection_mode: MicelioSelectionMode::Hybrid,
+            selection_mode: MicelioSelectionMode::MetaChampion,
             ablation: MicelioAblationConfig::default(),
             temperature: 0.75,
             base_temperature: 0.75,
@@ -679,6 +700,9 @@ impl MicelioHybridEngine {
             feedback_pending: false,
             calib_log: VecDeque::with_capacity(MICELIO_MAX_CALIB_SAMPLES),
             rng: make_rng(seed ^ 0xA1CE_1107),
+            channel_reward_ema: default_ch_reward(),
+            channel_obs_count: [0; MICELIO_N_ACTIVE],
+            channel_err_ema: default_ch_err(),
         }
     }
 
@@ -797,12 +821,31 @@ impl MicelioHybridEngine {
         let max_front = frontier_sense.iter().copied().fold(0.0_f64, f64::max);
         let max_vein = vein_sense.iter().copied().fold(0.0_f64, f64::max);
         let scarcity = (1.0 - energy_ratio).clamp(0.0, 1.0);
-        let expected_rewards = [
+        let expected_raw = [
             max_nut.tanh(),
             max_front.tanh() * (0.45 + 0.55 * (1.0 - max_nut.min(1.0))),
             max_tox.tanh(),
             scarcity * (max_vein + 0.1).tanh(),
         ];
+        // En MetaChampion: predicción pre-acción calibrada combinando señal sensorial y modelo interno por canal
+        let expected_rewards = if matches!(self.selection_mode, MicelioSelectionMode::MetaChampion)
+        {
+            let mut adj_u = expected_raw;
+            if max_tox > 0.35 {
+                adj_u[0] *= 1.0 - 0.85 * max_tox.min(1.0);
+            }
+            let mut cal = [0.0_f64; MICELIO_N_ACTIVE];
+            for c in 0..MICELIO_N_ACTIVE {
+                let w_learn = (self.channel_obs_count[c] as f64
+                    / (self.channel_obs_count[c] as f64 + 6.0))
+                    .clamp(0.0, 0.55);
+                cal[c] = ((1.0 - w_learn) * adj_u[c] + w_learn * self.channel_reward_ema[c])
+                    .clamp(0.0, 1.0);
+            }
+            cal
+        } else {
+            expected_raw
+        };
 
         let aco_probs = self.aco.probabilities();
         let born_active_raw = [born_probs[0], born_probs[1], born_probs[2], born_probs[3]];
@@ -823,7 +866,39 @@ impl MicelioHybridEngine {
                 self.feedback_pending = false;
                 born_active_norm
             }
+            MicelioSelectionMode::MetaChampion => {
+                let risk_w = 0.85 + 0.60 * self.immune.anomaly_ema;
+                for c in 0..MICELIO_N_ACTIVE {
+                    let utility = expected_rewards[c];
+                    let epistemic = if use_epistemic {
+                        information_gain[c]
+                    } else {
+                        0.0
+                    };
+                    let pheromone = if use_aco {
+                        aco_probs[c].max(1e-8).ln()
+                    } else {
+                        0.0
+                    };
+                    let prior = if use_born {
+                        born_active_norm[c].max(1e-8).ln()
+                    } else {
+                        0.0
+                    };
+                    let net_sup = if use_phys { physarum_support[c] } else { 0.0 };
+                    let risk_penalty = if c == 0 || c == 1 { max_tox } else { 0.0 };
+                    scores[c] = 1.65 * utility
+                        + 0.55 * epistemic
+                        + 0.28 * pheromone
+                        + 0.22 * prior
+                        + 0.10 * net_sup
+                        - risk_w * risk_penalty;
+                }
+                self.feedback_pending = true;
+                softmax_4(&scores, self.temperature)
+            }
             MicelioSelectionMode::Hybrid
+            | MicelioSelectionMode::HybridSymTemp
             | MicelioSelectionMode::ClassicalSoftmax
             | MicelioSelectionMode::NoFeedback => {
                 for c in 0..MICELIO_N_ACTIVE {
@@ -993,15 +1068,33 @@ impl MicelioHybridEngine {
             if self.ablation.use_aco {
                 self.aco.reinforce(chosen, observed);
             }
+            if matches!(self.selection_mode, MicelioSelectionMode::MetaChampion) {
+                let lr_ch = (0.16 + 0.34 * self.last_anomaly).clamp(0.16, 0.50);
+                self.channel_reward_ema[chosen] =
+                    (1.0 - lr_ch) * self.channel_reward_ema[chosen] + lr_ch * observed;
+                self.channel_err_ema[chosen] =
+                    (1.0 - lr_ch) * self.channel_err_ema[chosen] + lr_ch * error;
+                self.channel_obs_count[chosen] += 1;
+            }
             if self.ablation.use_temp_adapt {
                 let old_temp = self.temperature;
-                let mult = if self.ablation.symmetric_temp {
-                    0.45 + 1.8 * self.metrics.prediction_error_ema
+                if matches!(self.selection_mode, MicelioSelectionMode::MetaChampion) {
+                    let target = self.base_temperature
+                        * (0.28
+                            + 2.0 * self.metrics.prediction_error_ema
+                            + 0.85 * self.immune.anomaly_ema);
+                    self.temperature = (0.78 * self.temperature + 0.22 * target).clamp(0.15, 2.2);
                 } else {
-                    1.0 + 1.8 * self.metrics.prediction_error_ema
-                };
-                let target = self.base_temperature * mult;
-                self.temperature = (0.85 * self.temperature + 0.15 * target).clamp(0.15, 2.5);
+                    let sym = self.ablation.symmetric_temp
+                        || matches!(self.selection_mode, MicelioSelectionMode::HybridSymTemp);
+                    let mult = if sym {
+                        0.45 + 1.8 * self.metrics.prediction_error_ema
+                    } else {
+                        1.0 + 1.8 * self.metrics.prediction_error_ema
+                    };
+                    let target = self.base_temperature * mult;
+                    self.temperature = (0.85 * self.temperature + 0.15 * target).clamp(0.15, 2.5);
+                }
                 if (self.temperature - old_temp).abs() > 0.015 {
                     self.metrics.strategy_changes += 1;
                 }
@@ -1118,8 +1211,8 @@ impl MicelioHybridEngine {
         Ok(())
     }
 
-    pub fn sha256_hash(&self) -> String {
-        let mut flat = Vec::with_capacity(256);
+    fn sha256_base_vec(&self) -> Vec<f64> {
+        let mut flat = Vec::with_capacity(280);
         for i in 0..K_MODULES {
             for j in 0..K_MODULES {
                 flat.push(self.rho.data[i][j].re);
@@ -1142,6 +1235,20 @@ impl MicelioHybridEngine {
         flat.push(self.metrics.strategy_changes as f64);
         flat.push(self.last_expected_reward);
         flat.push(self.last_completeness_error);
+        flat
+    }
+
+    pub fn sha256_hash_v7_compat(&self) -> String {
+        sha256_f64_slice(&self.sha256_base_vec())
+    }
+
+    pub fn sha256_hash(&self) -> String {
+        let mut flat = self.sha256_base_vec();
+        flat.extend_from_slice(&self.channel_reward_ema);
+        flat.extend_from_slice(&self.channel_err_ema);
+        for &cnt in &self.channel_obs_count {
+            flat.push(cnt as f64);
+        }
         sha256_f64_slice(&flat)
     }
 
@@ -1159,6 +1266,9 @@ impl MicelioHybridEngine {
             "strategy_changes": self.metrics.strategy_changes,
             "aco_pheromones": self.aco.pheromone,
             "aco_probs": self.aco.probabilities(),
+            "channel_reward_ema": self.channel_reward_ema,
+            "channel_err_ema": self.channel_err_ema,
+            "channel_obs_count": self.channel_obs_count,
             "rho_diag": self.rho.diag_real(),
             "von_neumann_entropy": self.rho.von_neumann_entropy(),
             "purity": self.rho.purity(),

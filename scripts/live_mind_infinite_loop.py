@@ -2446,6 +2446,7 @@ class LivingMindRunnerV3:
                     "kraus_zeno_survival_prob": round(float(last_rust.get("kraus_zeno_survival_prob", self.last_rust_state.get("kraus_zeno_survival_prob", 0.0))), 4),
                     "kraus_sha256": str(last_rust.get("kraus_sha256", self.last_rust_state.get("kraus_sha256", ""))),
                     "micelio_action": str(last_rust.get("micelio_action", self.last_rust_state.get("micelio_action", "nutrientes"))),
+                    "micelio_selection_mode": str(last_rust.get("micelio_selection_mode", self.last_rust_state.get("micelio_selection_mode", "meta_champion"))),
                     "micelio_confidence": round(float(last_rust.get("micelio_confidence", self.last_rust_state.get("micelio_confidence", 0.5))), 4),
                     "micelio_pred_error_ema": round(float(last_rust.get("micelio_pred_error_ema", self.last_rust_state.get("micelio_pred_error_ema", 0.0))), 4),
                     "micelio_anomaly": round(float(last_rust.get("micelio_anomaly", self.last_rust_state.get("micelio_anomaly", 0.0))), 4),
@@ -2463,7 +2464,7 @@ class LivingMindRunnerV3:
         unseen_rem = self.llm.count_unseen_train_items(set(self.vault.entries.keys()))
         ma = self.last_metacog_audit
         status = {
-            "version": "ECHO-AST-3L-LIVE v7.0",
+            "version": "ECHO-AST-3L-LIVE v7.1",
             "status": "RUNNING" if not self.stop_requested else "STOPPED",
             "phase": phase,
             "pid": os.getpid(),
