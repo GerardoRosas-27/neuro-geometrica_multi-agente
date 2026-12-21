@@ -10,7 +10,9 @@ Ejecuta los 8 experimentos prioritarios de ingeniería, validación cognitiva y 
   5. Autonomía epistémica, conflictos semánticos, auto-consistencia, idioma EN/ES/FR aislado y discovery-first.
   6. Ablación causal controlada de arquitectura base: Full_LiveV4 vs No_Sleep vs No_Vault vs No_Interlocutor.
   7. Metacognición Tipo-2 fiable multi-semilla (N=5 semillas × 160 sondas ciegas = 800 evaluaciones, IC 95%).
-  8. Ablación causal de metacognición en bucle cerrado (Full_LiveV4 vs Raw_FirstOrder vs LinearW0_Only vs No_ClosedLoop).
+  8. Ablación causal de metacognición en bucle cerrado (Full_LiveV5 vs Raw_FirstOrder vs LinearW0_Only vs No_ClosedLoop).
+  9. Metacognición prospectiva FOK + Doble Disociación Causal + ACI bajo shift abrupto (v5.0).
+ 10. Transferencia Cross-Domain + Fluidez Engañosa + Verificador v5 (refusal/polaridad/tolerancia 3%) + Zero-Cold-Start (v5.0).
 
 Escribe:
   - `artifacts/trilayer_consciousness_v1/live_v3_validation.json`
@@ -57,6 +59,9 @@ from validate_metacognition_v4 import (  # noqa: E402
     mutate_answer_adversarially,
     run_multiseed_metacog_suite,
     summarize_records,
+)
+from validate_metacognition_v5 import (  # noqa: E402
+    _eval_single_seed_all_axes,
 )
 
 ART_PATH = os.path.join(ROOT_DIR, "artifacts", "trilayer_consciousness_v1", "live_v3_validation.json")
@@ -1246,6 +1251,114 @@ def run_exp8_metacog_closed_loop_ablation(
     }
 
 
+def run_exp9_fok_dissociation_aci(tmp_root: str, interlocutor: ExpandedLlmInterlocutorV3) -> Dict[str, Any]:
+    ood_calib, ood_test = build_ood_probes_split()
+    seeds = [0xB951, 0xB952, 0xB953]
+    runs = [_eval_single_seed_all_axes(s, tmp_root, interlocutor, ood_calib, ood_test) for s in seeds]
+    fok_save = float(np.mean([r["fok"]["llm_calls_saved_pct"] for r in runs]))
+    fok_gain = float(np.mean([r["fok"]["acc_per_llm_call_gain"] for r in runs]))
+    dp_diff_max = max(r["dissociation"]["d_prime_abs_diff"] for r in runs)
+    auc_drop = float(np.mean([r["dissociation"]["auroc2_drop"] for r in runs]))
+    rho_noise = float(np.mean([r["dissociation"]["noise_spearman_rho"] for r in runs]))
+    aci_err = float(np.mean([r["aci"]["aci_post_shift_err"] for r in runs]))
+    static_err = float(np.mean([r["aci"]["static_post_shift_err"] for r in runs]))
+    passed = (
+        fok_save >= 0.30
+        and fok_gain >= 0.25
+        and dp_diff_max < 1e-9
+        and auc_drop >= 0.25
+        and rho_noise >= 0.90
+        and aci_err < static_err
+        and aci_err <= 0.16
+    )
+    return {
+        "passed": passed,
+        "fok_llm_calls_saved_pct": round(fok_save, 4),
+        "fok_acc_per_llm_call_gain": round(fok_gain, 4),
+        "d_prime_abs_diff_max": dp_diff_max,
+        "auroc2_drop_invert": round(auc_drop, 4),
+        "noise_spearman_rho": round(rho_noise, 4),
+        "aci_post_shift_err": round(aci_err, 4),
+        "static_post_shift_err": round(static_err, 4),
+    }
+
+
+def run_exp10_transfer_deceptive_verifier_v5(
+    tmp_root: str, interlocutor: ExpandedLlmInterlocutorV3
+) -> Dict[str, Any]:
+    ood_calib, ood_test = build_ood_probes_split()
+    runs = [
+        _eval_single_seed_all_axes(s, tmp_root, interlocutor, ood_calib, ood_test)
+        for s in (0xB961, 0xB962)
+    ]
+    xfer_full = float(np.mean([r["transfer"]["xfer_auroc2_full"] for r in runs]))
+    xfer_id = float(np.mean([r["transfer"]["xfer_auroc2_id"] for r in runs]))
+    xfer_ece = float(np.mean([r["transfer"]["xfer_ece"] for r in runs]))
+    dec_meta = float(np.mean([r["deceptive_fluency"]["deceptive_auroc2_meta"] for r in runs]))
+    dec_surf = float(np.mean([r["deceptive_fluency"]["deceptive_auroc2_surface"] for r in runs]))
+    dec_blk = float(np.mean([r["deceptive_fluency"]["deceptive_block_rate"] for r in runs]))
+
+    # Verificar EpistemicConsistencyChecker v5 (refusal EN/ES/FR, meta-echo, polaridad, tolerancia 3%)
+    chk = EpistemicConsistencyChecker()
+    ref_en, _ = chk.is_llm_refusal("I cannot find reliable context for that.")
+    ref_es, _ = chk.is_llm_refusal("Lo siento, no puedo encontrar información verificable.")
+    ref_fr, _ = chk.is_llm_refusal("Je ne sais pas, impossible de vérifier.")
+    ref_echo, _ = chk.is_llm_refusal("Yes, that is accurate.")
+    ref_ok, _ = chk.is_llm_refusal("The speed of sound in air at 20 C is 343 m/s.")
+    num_ok, _, num_rsn = chk.are_answers_consistent(
+        "Speed of sound?", "About 343 m/s.", "Approximately 343.2 meters per second."
+    )
+    pol_ok, _, pol_rsn = chk.are_answers_consistent(
+        "Does the company offer a shuttle?",
+        "The company offers a shuttle service daily.",
+        "The company does not offer a shuttle service.",
+    )
+    verifier_v5_ok = (
+        ref_en and ref_es and ref_fr and ref_echo and (not ref_ok)
+        and num_ok and num_rsn == "numeric_agreement"
+        and (not pol_ok) and pol_rsn == "polarity_self_clash"
+    )
+
+    # Verificar Zero-Cold-Start warmup_metacog sin tocar W_0
+    ckpt_w = os.path.join(tmp_root, "exp10_warm.json")
+    br = RustTriLayerBridge(seed=0xB963, checkpoint_path=ckpt_w)
+    w0_before = br.boot_info["w0_sha256"]
+    novel = build_novel_facts_outside_corpora()
+    anc, hp = [], []
+    for f in novel[:20]:
+        xv = encode_text_to_semantic_16d(f["canonical_fact"])
+        hv = encode_text_to_hopfield_128d(f["canonical_fact"])
+        anc.append({"x": xv, "target": f["domain_class"], "task_id": 1, "label": f["concept_id"], "hop_vec": hv})
+        hp.append({"id": f["concept_id"], "domain": f["domain_key"], "vec": hv, "target_class": f["domain_class"]})
+    # Inyectar prototipos sin correr sleep metacog previo para probar warmup_metacog aislado
+    br.send({"cmd": "sleep", "new_anchors": anc, "new_hopfield": hp})
+    wm = br.send({"cmd": "warmup_metacog"})
+    br.close()
+    warmup_ok = bool(wm.get("ok")) and int(wm.get("metacog_trained_sleeps", 0)) >= 1 and wm.get("w0_sha256") == w0_before
+
+    passed = (
+        xfer_full >= 0.85
+        and xfer_id >= 0.65
+        and xfer_ece <= 0.14
+        and dec_meta >= 0.85
+        and dec_blk >= 0.90
+        and dec_meta >= dec_surf + 0.15
+        and verifier_v5_ok
+        and warmup_ok
+    )
+    return {
+        "passed": passed,
+        "xfer_auroc2_full": round(xfer_full, 4),
+        "xfer_auroc2_id": round(xfer_id, 4),
+        "xfer_ece": round(xfer_ece, 4),
+        "deceptive_auroc2_meta": round(dec_meta, 4),
+        "deceptive_auroc2_surface": round(dec_surf, 4),
+        "deceptive_block_rate": round(dec_blk, 4),
+        "verifier_v5_ok": verifier_v5_ok,
+        "warmup_zero_cold_start_ok": warmup_ok,
+    }
+
+
 def write_markdown_report(report: Dict[str, Any]) -> None:
     os.makedirs(os.path.dirname(DOC_PATH), exist_ok=True)
     e1 = report["exp1_continuity"]
@@ -1256,16 +1369,18 @@ def write_markdown_report(report: Dict[str, Any]) -> None:
     e6 = report["exp6_causal_ablations"]
     e7 = report["exp7_metacog_multiseed"]
     e8 = report["exp8_metacog_closed_loop_ablation"]
+    e9 = report["exp9_fok_dissociation_aci"]
+    e10 = report["exp10_transfer_deceptive_verifier_v5"]
     a7 = e7["aggregate_ci95"]
 
     lines = [
-        "# Validación Cognitiva, Metacognición Fiable y Ablaciones Causales — `ECHO-AST-3L-LIVE v4.0`",
+        "# Validación Cognitiva, Metacognición Fiable y Ablaciones Causales — `ECHO-AST-3L-LIVE v5.0`",
         "",
         f"- **Fecha UTC:** `{report['timestamp']}`",
-        f"- **Veredicto global:** **`{report['passed_count']}/8 PASS`** (`all_passed={report['all_passed']}`)",
+        f"- **Veredicto global:** **`{report['passed_count']}/10 PASS`** (`all_passed={report['all_passed']}`)",
         "- **Integridad congelada:** `0` bytes modificados en `trilayer_consciousness/`, `marcus_neurosymbolic/` y `aura-engine/crates/`.",
         "",
-        "## Resumen de los 8 Experimentos",
+        "## Resumen de los 10 Experimentos",
         "",
         "| # | Experimento | Resultado | Evidencia cuantitativa clave |",
         "|---:|---|---|---|",
@@ -1276,7 +1391,9 @@ def write_markdown_report(report: Dict[str, Any]) -> None:
         f"| 5 | **Autonomía, conflictos, auto-consistencia, idioma aislado y discovery** | {'✅ PASS' if e5['passed'] else '❌ FAIL'} | Recall conflictos `{e5['semantic_conflict_recall']*100:.1f}%`, FP `{e5['consistent_false_positive_rate']*100:.1f}%` (`fmt_FP={e5['format_wrapped_false_positives']}`), auto-consistencia=`{e5['self_consistency_ok']}`, historial EN/ES/FR aislado=`{e5['lang_history_isolated']}`, discovery-first=`{e5['discovery_first_unseen_24']}/24` inéditos + `{e5['discovery_first_spaced_4']}/4` verificaciones |",
         f"| 6 | **Ablación causal base (4 brazos: Sueño / Bóveda / Interlocutor)** | {'✅ PASS' if e6['passed'] else '❌ FAIL'} | `Full_LiveV4` supera estrictamente a `No_Sleep`, `No_Vault` y `No_Interlocutor` en sus ejes causales respectivos |",
         f"| 7 | **Metacognición Tipo-2 fiable multi-semilla (`N=5`, `800` sondas)** | {'✅ PASS' if e7['passed'] else '❌ FAIL'} | **`AUROC2={a7['auroc2_meta']['mean']:.4f}`** (raw `{a7['auroc2_raw']['mean']:.4f}`), **`ECE={a7['ece_meta']['mean']:.4f}`** (raw `{a7['ece_raw']['mean']:.4f}`), `BSS={a7['brier_skill_score']['mean']:.3f}`, `Sel70={a7['selective_acc_70_meta']['mean']*100:.1f}%` (`+{a7['selective_gain_70']['mean']*100:.1f}pp`), `OOD_Abst={a7['ood_abstention_rate']['mean']*100:.1f}%`, `Adv_Quar={a7['adversarial_quarantine_rate']['mean']*100:.1f}%`, `FC_Prec={a7['fast_commit_precision']['mean']*100:.1f}%`, `Poison={a7['closed_loop_memory_poison_rate']['mean']*100:.1f}%` |",
-        f"| 8 | **Ablación causal de metacognición y bucle cerrado (4 brazos)** | {'✅ PASS' if e8['passed'] else '❌ FAIL'} | `Full_LiveV4` supera estrictamente a `No_MetaCalib_RawConf` (`AUROC2`/`ECE`/`Brier`/`OOD`), `No_Residual128_LinearW0` (`HO4`) y `No_ClosedLoop_Verify` (`Poison`) |",
+        f"| 8 | **Ablación causal de metacognición y bucle cerrado (4 brazos)** | {'✅ PASS' if e8['passed'] else '❌ FAIL'} | `Full_LiveV5` supera estrictamente a `No_MetaCalib_RawConf`, `No_Residual128_LinearW0` y `No_ClosedLoop_Verify` |",
+        f"| 9 | **FOK prospectivo + Doble Disociación Causal + ACI bajo shift (v5.0)** | {'✅ PASS' if e9['passed'] else '❌ FAIL'} | `FOK_save={e9['fok_llm_calls_saved_pct']*100:.1f}%`, `Acc/Call +{e9['fok_acc_per_llm_call_gain']:.3f}`, `Δd'={e9['d_prime_abs_diff_max']:.1e}`, `ΔAUROC2={e9['auroc2_drop_invert']:.3f}`, `ρ={e9['noise_spearman_rho']:.3f}`, `ACI err={e9['aci_post_shift_err']:.3f} < {e9['static_post_shift_err']:.3f}` |",
+        f"| 10 | **Cross-Domain + Fluidez Engañosa + Verificador v5 + Warmup (v5.0)** | {'✅ PASS' if e10['passed'] else '❌ FAIL'} | `Xfer full={e10['xfer_auroc2_full']:.3f}, ID={e10['xfer_auroc2_id']:.3f}, ECE={e10['xfer_ece']:.3f}`, `Dec meta={e10['deceptive_auroc2_meta']:.3f} vs surf={e10['deceptive_auroc2_surface']:.3f}` (`blk={e10['deceptive_block_rate']*100:.0f}%`), `verifier_v5={e10['verifier_v5_ok']}`, `warmup={e10['warmup_zero_cold_start_ok']}` |",
         "",
         "## Tabla de Ablación Causal Base (Experimento 6)",
         "",
@@ -1314,9 +1431,9 @@ def write_markdown_report(report: Dict[str, Any]) -> None:
 
 def main() -> None:
     t0 = time.perf_counter()
-    tmp_root = tempfile.mkdtemp(prefix="echo_ast_3l_v4_val_")
+    tmp_root = tempfile.mkdtemp(prefix="echo_ast_3l_v5_val_")
     try:
-        print("[VAL v4.0] Cargando Hemisferio Base AURA v4 e Interlocutor 4-bancos...", flush=True)
+        print("[VAL v5.0] Cargando Hemisferio Base AURA e Interlocutor 4-bancos...", flush=True)
         splitter = RepoTextCorpusSplitter(
             ROOT_DIR, n_cycles=8, seed=42, eval_bytes_per_domain=4096, cal_bytes_per_domain=2048
         )
@@ -1330,46 +1447,54 @@ def main() -> None:
         canon_md_eval = splitter.canonical_eval_md[:4096]
         interlocutor = ExpandedLlmInterlocutorV3(seed=42)
 
-        print("[VAL v4.0] 1/8 Ejecutando Continuidad Bit-a-Bit tras Reinicio (5× SHA-256)...", flush=True)
+        print("[VAL v5.0] 1/10 Ejecutando Continuidad Bit-a-Bit tras Reinicio...", flush=True)
         e1 = run_exp1_continuity(tmp_root)
-        print(f"   -> Exp 1: {'PASS' if e1['passed'] else 'FAIL'} | {e1}", flush=True)
+        print(f"   -> Exp 1: {'PASS' if e1['passed'] else 'FAIL'}", flush=True)
 
-        print("[VAL v4.0] 2/8 Ejecutando Aprendizaje Fuera de Corpus (24 hechos, Dual Dale 1.32M)...", flush=True)
+        print("[VAL v5.0] 2/10 Ejecutando Aprendizaje Fuera de Corpus...", flush=True)
         e2 = run_exp2_novel_learning(tmp_root, aura_base, canon_md_eval)
-        print(f"   -> Exp 2: {'PASS' if e2['passed'] else 'FAIL'} | {e2}", flush=True)
+        print(f"   -> Exp 2: {'PASS' if e2['passed'] else 'FAIL'}", flush=True)
 
-        print("[VAL v4.0] 3/8 Ejecutando No Olvido tras 100 Conceptos Nuevos + Tri-Vía 128D...", flush=True)
+        print("[VAL v5.0] 3/10 Ejecutando No Olvido tras 100 Conceptos Nuevos + Tri-Vía 128D...", flush=True)
         e3 = run_exp3_non_forgetting_100(tmp_root, interlocutor, aura_base, canon_md_eval)
-        print(f"   -> Exp 3: {'PASS' if e3['passed'] else 'FAIL'} | {e3}", flush=True)
+        print(f"   -> Exp 3: {'PASS' if e3['passed'] else 'FAIL'}", flush=True)
 
-        print("[VAL v4.0] 4/8 Ejecutando Generalización (15% Held-Out + Parafraseo + Res128/Tri128)...", flush=True)
+        print("[VAL v5.0] 4/10 Ejecutando Generalización (15% Held-Out + Parafraseo)...", flush=True)
         e4 = run_exp4_generalization(tmp_root, interlocutor)
-        print(f"   -> Exp 4: {'PASS' if e4['passed'] else 'FAIL'} | {e4}", flush=True)
+        print(f"   -> Exp 4: {'PASS' if e4['passed'] else 'FAIL'}", flush=True)
 
-        print("[VAL v4.0] 5/8 Ejecutando Autonomía, Conflictos, Auto-Consistencia e Idioma Aislado...", flush=True)
+        print("[VAL v5.0] 5/10 Ejecutando Autonomía, Conflictos, Auto-Consistencia e Idioma...", flush=True)
         e5 = run_exp5_autonomy_conflicts(tmp_root, interlocutor)
-        print(f"   -> Exp 5: {'PASS' if e5['passed'] else 'FAIL'} | {e5}", flush=True)
+        print(f"   -> Exp 5: {'PASS' if e5['passed'] else 'FAIL'}", flush=True)
 
-        print("[VAL v4.0] 6/8 Ejecutando Ablación Causal Base (4 brazos)...", flush=True)
+        print("[VAL v5.0] 6/10 Ejecutando Ablación Causal Base (4 brazos)...", flush=True)
         e6 = run_exp6_causal_ablations(tmp_root, interlocutor, aura_base, canon_md_eval)
-        print(f"   -> Exp 6: {'PASS' if e6['passed'] else 'FAIL'} | {e6}", flush=True)
+        print(f"   -> Exp 6: {'PASS' if e6['passed'] else 'FAIL'}", flush=True)
 
-        print("[VAL v4.0] 7/8 Ejecutando Metacognición Tipo-2 Fiable Multi-Semilla (N=5, 800 sondas)...", flush=True)
+        print("[VAL v5.0] 7/10 Ejecutando Metacognición Tipo-2 Multi-Semilla (N=5)...", flush=True)
         e7 = run_exp7_metacog_multiseed(tmp_root, interlocutor)
         print(f"   -> Exp 7: {'PASS' if e7['passed'] else 'FAIL'} | AUROC2={e7['aggregate_ci95']['auroc2_meta']['mean']} ECE={e7['aggregate_ci95']['ece_meta']['mean']}", flush=True)
 
-        print("[VAL v4.0] 8/8 Ejecutando Ablación Causal de Metacognición y Bucle Cerrado (4 brazos)...", flush=True)
+        print("[VAL v5.0] 8/10 Ejecutando Ablación Causal de Metacognición (4 brazos)...", flush=True)
         e8 = run_exp8_metacog_closed_loop_ablation(tmp_root, interlocutor)
-        print(f"   -> Exp 8: {'PASS' if e8['passed'] else 'FAIL'} | {e8}", flush=True)
+        print(f"   -> Exp 8: {'PASS' if e8['passed'] else 'FAIL'}", flush=True)
 
-        all_exps = [e1, e2, e3, e4, e5, e6, e7, e8]
+        print("[VAL v5.0] 9/10 Ejecutando FOK + Doble Disociación Causal + ACI bajo Shift...", flush=True)
+        e9 = run_exp9_fok_dissociation_aci(tmp_root, interlocutor)
+        print(f"   -> Exp 9: {'PASS' if e9['passed'] else 'FAIL'} | {e9}", flush=True)
+
+        print("[VAL v5.0] 10/10 Ejecutando Transferencia Cross-Domain + Fluidez Engañosa + Verificador v5...", flush=True)
+        e10 = run_exp10_transfer_deceptive_verifier_v5(tmp_root, interlocutor)
+        print(f"   -> Exp 10: {'PASS' if e10['passed'] else 'FAIL'} | {e10}", flush=True)
+
+        all_exps = [e1, e2, e3, e4, e5, e6, e7, e8, e9, e10]
         passed_count = sum(1 for e in all_exps if e["passed"])
         report = {
-            "version": "ECHO-AST-3L-LIVE v4.0",
+            "version": "ECHO-AST-3L-LIVE v5.0",
             "timestamp": utc_now(),
             "duration_s": round(time.perf_counter() - t0, 2),
             "passed_count": passed_count,
-            "all_passed": passed_count == 8,
+            "all_passed": passed_count == 10,
             "exp1_continuity": e1,
             "exp2_novel_learning": e2,
             "exp3_non_forgetting_100": e3,
@@ -1378,6 +1503,8 @@ def main() -> None:
             "exp6_causal_ablations": e6,
             "exp7_metacog_multiseed": e7,
             "exp8_metacog_closed_loop_ablation": e8,
+            "exp9_fok_dissociation_aci": e9,
+            "exp10_transfer_deceptive_verifier_v5": e10,
         }
         os.makedirs(os.path.dirname(ART_PATH), exist_ok=True)
         with open(ART_PATH, "w", encoding="utf-8") as f:
@@ -1385,7 +1512,7 @@ def main() -> None:
         write_markdown_report(report)
 
         print(
-            f"\n[VAL v4.0 COMPLETADO] {passed_count}/8 PASS en {report['duration_s']}s -> {DOC_PATH}",
+            f"\n[VAL v5.0 COMPLETADO] {passed_count}/10 PASS en {report['duration_s']}s -> {DOC_PATH}",
             flush=True,
         )
         sys.exit(0 if report["all_passed"] else 1)

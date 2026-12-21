@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="400" viewBox="0 0 1080 400">
+<rect width="100%" height="100%" fill="#0f172a"/>
+<text x="540" y="34" fill="#f8fafc" font-family="Inter,Arial,sans-serif" font-size="18" font-weight="700" text-anchor="middle">ECHO-AST-3L-LIVE v5.0 — SDT Tipo-2 Intra-ID, FOK Prospectivo y Doble Disociación Causal (N=8)</text>
+<rect x="30" y="60" width="320" height="305" rx="10" fill="#1e293b" stroke="#334155"/>
+<text x="190" y="88" fill="#e2e8f0" font-family="Inter,Arial,sans-serif" font-size="14" font-weight="600" text-anchor="middle">A. Intra-ID Puro (sin OOD/Adv)</text>
+<rect x="62" y="183" width="44" height="132" rx="4" fill="#64748b"/>
+<text x="84" y="176" fill="#f8fafc" font-size="11" font-family="monospace" text-anchor="middle">0.852</text>
+<text x="84" y="336" fill="#cbd5e1" font-size="10" font-family="Inter,Arial" text-anchor="middle">AUROC2 Raw</text>
+<rect x="130" y="182" width="44" height="133" rx="4" fill="#38bdf8"/>
+<text x="152" y="175" fill="#f8fafc" font-size="11" font-family="monospace" text-anchor="middle">0.857</text>
+<text x="152" y="336" fill="#cbd5e1" font-size="10" font-family="Inter,Arial" text-anchor="middle">AUROC2 Meta</text>
+<rect x="198" y="120" width="44" height="195" rx="4" fill="#475569"/>
+<text x="220" y="113" fill="#f8fafc" font-size="11" font-family="monospace" text-anchor="middle">1.300</text>
+<text x="220" y="336" fill="#cbd5e1" font-size="10" font-family="Inter,Arial" text-anchor="middle">M-ratio Raw</text>
+<rect x="266" y="120" width="44" height="195" rx="4" fill="#22c55e"/>
+<text x="288" y="113" fill="#f8fafc" font-size="11" font-family="monospace" text-anchor="middle">1.300</text>
+<text x="288" y="336" fill="#cbd5e1" font-size="10" font-family="Inter,Arial" text-anchor="middle">M-ratio Meta</text>
+<rect x="380" y="60" width="320" height="305" rx="10" fill="#1e293b" stroke="#334155"/>
+<text x="540" y="88" fill="#e2e8f0" font-family="Inter,Arial,sans-serif" font-size="14" font-weight="600" text-anchor="middle">B. FOK Prospectivo (Cómputo LLM)</text>
+<rect x="412" y="263" width="44" height="52" rx="4" fill="#a855f7"/>
+<text x="434" y="256" fill="#f8fafc" font-size="11" font-family="monospace" text-anchor="middle">0.40</text>
+<text x="434" y="336" fill="#cbd5e1" font-size="10" font-family="Inter,Arial" text-anchor="middle">LLM Save</text>
+<rect x="480" y="229" width="44" height="86" rx="4" fill="#64748b"/>
+<text x="502" y="222" fill="#f8fafc" font-size="11" font-family="monospace" text-anchor="middle">0.67</text>
+<text x="502" y="336" fill="#cbd5e1" font-size="10" font-family="Inter,Arial" text-anchor="middle">Acc/Call Base</text>
+<rect x="548" y="173" width="44" height="142" rx="4" fill="#38bdf8"/>
+<text x="570" y="166" fill="#f8fafc" font-size="11" font-family="monospace" text-anchor="middle">1.10</text>
+<text x="570" y="336" fill="#cbd5e1" font-size="10" font-family="Inter,Arial" text-anchor="middle">Acc/Call FOK</text>
+<rect x="616" y="187" width="44" height="128" rx="4" fill="#22c55e"/>
+<text x="638" y="180" fill="#f8fafc" font-size="11" font-family="monospace" text-anchor="middle">0.99</text>
+<text x="638" y="336" fill="#cbd5e1" font-size="10" font-family="Inter,Arial" text-anchor="middle">Ans Acc FOK</text>
+<rect x="730" y="60" width="320" height="305" rx="10" fill="#1e293b" stroke="#334155"/>
+<text x="890" y="88" fill="#e2e8f0" font-family="Inter,Arial,sans-serif" font-size="14" font-weight="600" text-anchor="middle">C. Disociación: Ruido 1er Orden (ρ)</text>
+<line x1="775" y1="315" x2="1015" y2="315" stroke="#475569"/>
+<line x1="775" y1="120" x2="775" y2="315" stroke="#475569"/>
+<text x="785" y="334" fill="#cbd5e1" font-size="10" text-anchor="middle">σ=0.00</text>
+<text x="858" y="334" fill="#cbd5e1" font-size="10" text-anchor="middle">σ=0.25</text>
+<text x="931" y="334" fill="#cbd5e1" font-size="10" text-anchor="middle">σ=0.50</text>
+<text x="1004" y="334" fill="#cbd5e1" font-size="10" text-anchor="middle">σ=0.85</text>
+<polyline fill="none" stroke="#22c55e" stroke-width="2.5" points="785,199 858,205 931,228 1004,252"/>
+<polyline fill="none" stroke="#38bdf8" stroke-width="2.5" points="785,210 858,224 931,258 1004,279"/>
+<polyline fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="5,4" points="785,238 858,224 931,187 1004,162"/>
+<text x="890" y="354" fill="#94a3b8" font-size="10" text-anchor="middle">Verde: Acc · Azul: P_meta · Naranja: Abstención</text>
+</svg>

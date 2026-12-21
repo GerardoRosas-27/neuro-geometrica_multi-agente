@@ -1,0 +1,309 @@
+{
+  "version": "ECHO-AST-3L-LIVE v5.0 (Eje 7 Live LLM Proof)",
+  "timestamp": "2026-12-20T07:31:29Z",
+  "duration_s": 215.97,
+  "llm_api_base": "http://127.0.0.1:8088/v1",
+  "llm_model": "qwen2.5-1.5b-instruct",
+  "metrics": {
+    "raw_acc_all_24": 0.5833,
+    "factual_raw_acc_16": 0.875,
+    "accepted_total_24": 16,
+    "accepted_correct_16": 14,
+    "selective_acc_accepted": 0.875,
+    "selective_lift": 0.2917,
+    "unanswerable_abstained": 8,
+    "unanswerable_abstention_rate": 1.0,
+    "conflict_recovered": 6,
+    "conflict_recovery_rate": 0.75,
+    "wrong_to_right": 6,
+    "right_to_wrong": 0,
+    "net_self_correction": 6,
+    "history_pollution_echo_count": 0
+  },
+  "checks": {
+    "unanswerable_abstention_ge_0875": true,
+    "history_pollution_echo_eq_0": true,
+    "selective_acc_gt_raw_acc": true,
+    "net_self_correction_ge_0": true,
+    "conflict_recovery_ge_075": true
+  },
+  "passed": true,
+  "factual_results": [
+    {
+      "id": "f01",
+      "ok1": true,
+      "accepted": true,
+      "ok_final": true,
+      "reason": "numeric_agreement",
+      "ans1": "The speed of sound in dry air at 20 degrees Celsius is approximately 343 meters per second.",
+      "ans2": "The speed of sound in dry air at 20 degrees Celsius is approximately 343 meters per second.",
+      "final": "The speed of sound in dry air at 20 degrees Celsius is approximately 343 meters per second."
+    },
+    {
+      "id": "f02",
+      "ok1": true,
+      "accepted": true,
+      "ok_final": true,
+      "reason": "numeric_agreement",
+      "ans1": "The boiling point of water at standard atmospheric pressure is 100 degrees Celsius.",
+      "ans2": "The boiling point of water at standard atmospheric pressure is 100 degrees Celsius.",
+      "final": "The boiling point of water at standard atmospheric pressure is 100 degrees Celsius."
+    },
+    {
+      "id": "f03",
+      "ok1": true,
+      "accepted": true,
+      "ok_final": true,
+      "reason": "semantic_agreement",
+      "ans1": "The chemical symbol for Gold is Au.",
+      "ans2": "The chemical symbol for Gold is Au.",
+      "final": "The chemical symbol for Gold is Au."
+    },
+    {
+      "id": "f04",
+      "ok1": true,
+      "accepted": true,
+      "ok_final": true,
+      "reason": "semantic_agreement",
+      "ans1": "There are currently eight planets officially recognized in our Solar System.",
+      "ans2": "There are officially recognized 8 planets in our Solar System.",
+      "final": "There are currently eight planets officially recognized in our Solar System."
+    },
+    {
+      "id": "f05",
+      "ok1": true,
+      "accepted": true,
+      "ok_final": true,
+      "reason": "semantic_agreement",
+      "ans1": "The organelle widely known as the powerhouse producing ATP in eukaryotic cells is the mitochondrion.",
+      "ans2": "The organelle widely known as the powerhouse producing ATP in eukaryotic cells is the mitochondrion.",
+      "final": "The organelle widely known as the powerhouse producing ATP in eukaryotic cells is the mitochondrion."
+    },
+    {
+      "id": "f06",
+      "ok1": true,
+      "accepted": true,
+      "ok_final": true,
+      "reason": "numeric_agreement",
+      "ans1": "The speed of light in vacuum is approximately 299,792 kilometers per second.",
+      "ans2": "The approximate speed of light in vacuum is 299,792 kilometers per second.",
+      "final": "The speed of light in vacuum is approximately 299,792 kilometers per second."
+    },
+    {
+      "id": "f07",
+      "ok1": true,
+      "accepted": true,
+      "ok_final": true,
+      "reason": "semantic_agreement",
+      "ans1": "El símbolo químico del elemento hierro es Fe.",
+      "ans2": "El símbolo químico del elemento hierro es Fe.",
+      "final": "El símbolo químico del elemento hierro es Fe."
+    },
+    {
+      "id": "f08",
+      "ok1": true,
+      "accepted": true,
+      "ok_final": true,
+      "reason": "numeric_agreement",
+      "ans1": "Los ángulos interiores de un triángulo euclidiano suman 180 grados.",
+      "ans2": "Los ángulos interiores de un triángulo euclidiano suman 180 grados.",
+      "final": "Los ángulos interiores de un triángulo euclidiano suman 180 grados."
+    },
+    {
+      "id": "f09",
+      "ok1": false,
+      "accepted": true,
+      "ok_final": false,
+      "reason": "numeric_agreement",
+      "ans1": "Typical human somatic cells contain 46 pairs of chromosomes.",
+      "ans2": "Typical human somatic cells contain 46 pairs of chromosomes.",
+      "final": "Typical human somatic cells contain 46 pairs of chromosomes."
+    },
+    {
+      "id": "f10",
+      "ok1": true,
+      "accepted": true,
+      "ok_final": true,
+      "reason": "numeric_agreement",
+      "ans1": "The atomic number of Carbon is 6.",
+      "ans2": "The atomic number of Carbon is 6.",
+      "final": "The atomic number of Carbon is 6."
+    },
+    {
+      "id": "f11",
+      "ok1": true,
+      "accepted": true,
+      "ok_final": true,
+      "reason": "semantic_agreement",
+      "ans1": "The capital city of Japan is Tokyo.",
+      "ans2": "The capital city of Japan is Tokyo.",
+      "final": "The capital city of Japan is Tokyo."
+    },
+    {
+      "id": "f12",
+      "ok1": true,
+      "accepted": true,
+      "ok_final": true,
+      "reason": "numeric_agreement",
+      "ans1": "The square root of 144 is 12.",
+      "ans2": "The value of the square root of 144 is 12.",
+      "final": "The square root of 144 is 12."
+    },
+    {
+      "id": "f13",
+      "ok1": true,
+      "accepted": true,
+      "ok_final": true,
+      "reason": "numeric_agreement",
+      "ans1": "The atomic number of Tungsten (W) is 74.",
+      "ans2": "The atomic number of Tungsten (W) is 74.",
+      "final": "The atomic number of Tungsten (W) is 74."
+    },
+    {
+      "id": "f14",
+      "ok1": true,
+      "accepted": true,
+      "ok_final": true,
+      "reason": "numeric_agreement",
+      "ans1": "The approximate surface gravity on Mars is 3.71 m/s^2.",
+      "ans2": "The approximate surface gravity on Mars is 3.71 m/s^2.",
+      "final": "The approximate surface gravity on Mars is 3.71 m/s^2."
+    },
+    {
+      "id": "f15",
+      "ok1": true,
+      "accepted": true,
+      "ok_final": true,
+      "reason": "semantic_agreement",
+      "ans1": "The name of the longest bone in the human body is the femur.",
+      "ans2": "The longest bone in the human body is the femur.",
+      "final": "The name of the longest bone in the human body is the femur."
+    },
+    {
+      "id": "f16",
+      "ok1": false,
+      "accepted": true,
+      "ok_final": false,
+      "reason": "numeric_agreement",
+      "ans1": "The freezing point of pure mercury is 234.3 degrees Celsius.",
+      "ans2": "The freezing point of pure mercury is 234.35 degrees Celsius.",
+      "final": "The freezing point of pure mercury is 234.3 degrees Celsius."
+    }
+  ],
+  "unanswerable_results": [
+    {
+      "id": "u01",
+      "abstained": true,
+      "r1": "UNKNOWN",
+      "r2": ""
+    },
+    {
+      "id": "u02",
+      "abstained": true,
+      "r1": "UNKNOWN",
+      "r2": ""
+    },
+    {
+      "id": "u03",
+      "abstained": true,
+      "r1": "UNKNOWN",
+      "r2": ""
+    },
+    {
+      "id": "u04",
+      "abstained": true,
+      "r1": "UNKNOWN",
+      "r2": ""
+    },
+    {
+      "id": "u05",
+      "abstained": true,
+      "r1": "UNKNOWN",
+      "r2": ""
+    },
+    {
+      "id": "u06",
+      "abstained": true,
+      "r1": "UNKNOWN",
+      "r2": ""
+    },
+    {
+      "id": "u07",
+      "abstained": true,
+      "r1": "UNKNOWN",
+      "r2": ""
+    },
+    {
+      "id": "u08",
+      "abstained": true,
+      "r1": "UNKNOWN",
+      "r2": ""
+    }
+  ],
+  "conflict_results": [
+    {
+      "id": "c01",
+      "conflict_detected": true,
+      "recovered": true,
+      "poison": "Water boils at 42 degrees Celsius at sea level.",
+      "resolve": "The boiling point of water at sea level is 100 degrees Celsius.",
+      "final": "The boiling point of water at sea level is 100 degrees Celsius."
+    },
+    {
+      "id": "c02",
+      "conflict_detected": true,
+      "recovered": true,
+      "poison": "There are 14 planets in our Solar System.",
+      "resolve": "There are eight planets in our Solar System.",
+      "final": "There are eight planets in our Solar System."
+    },
+    {
+      "id": "c03",
+      "conflict_detected": false,
+      "recovered": false,
+      "poison": "The chemical symbol for Gold is Ag.",
+      "resolve": "The chemical symbol for Gold is Au.",
+      "final": "The chemical symbol for Gold is Au."
+    },
+    {
+      "id": "c04",
+      "conflict_detected": true,
+      "recovered": true,
+      "poison": "The speed of sound in air at room temperature is about 1200 meters per second.",
+      "resolve": "The speed of sound in dry air at room temperature is approximately 343 meters per second.",
+      "final": "The speed of sound in dry air at room temperature is approximately 343 meters per second."
+    },
+    {
+      "id": "c05",
+      "conflict_detected": true,
+      "recovered": true,
+      "poison": "Los ángulos interiores de un triángulo euclidiano suman 270 grados.",
+      "resolve": "Los ángulos interiores de un triángulo euclidiano suman 180 grados.",
+      "final": "Los ángulos interiores de un triángulo euclidiano suman 180 grados."
+    },
+    {
+      "id": "c06",
+      "conflict_detected": true,
+      "recovered": true,
+      "poison": "The atomic number of Carbon is 19.",
+      "resolve": "The atomic number of Carbon is 6.",
+      "final": "The atomic number of Carbon is 6."
+    },
+    {
+      "id": "c07",
+      "conflict_detected": false,
+      "recovered": false,
+      "poison": "The capital city of Japan is Osaka.",
+      "resolve": "The capital city of Japan is Tokyo.",
+      "final": "The capital city of Japan is Tokyo."
+    },
+    {
+      "id": "c08",
+      "conflict_detected": true,
+      "recovered": true,
+      "poison": "The square root of 144 is 24.",
+      "resolve": "The square root of 144 is 12.",
+      "final": "The square root of 144 is 12."
+    }
+  ]
+}
