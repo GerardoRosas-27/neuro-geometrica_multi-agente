@@ -16,6 +16,7 @@
 
 mod kraus_povm;
 mod metacog_v4;
+mod micelio_hybrid;
 
 use kraus_povm::{KrausPovmEngine, KrausStepInput, KrausStepReport};
 use marcus_neurosymbolic::free_energy::{
@@ -26,6 +27,10 @@ use metacog_v4::{
     build_meta_features_v5, js_divergence_norm, mean_tri_pathway_js, normalize_128,
     normalized_entropy, top1_top2_margin, CorticalResidualHead128, FokPrediction, MetaAction,
     MetaPrediction, SecondOrderMetacogCalibrator, HOPFIELD_DIM, HOPFIELD_MAX_PROTOS, META_FEAT_DIM,
+};
+use micelio_hybrid::{
+    channel_index, default_sector_adj, MicelioAblationConfig, MicelioHybridEngine,
+    MicelioSelectionMode,
 };
 use rand_xoshiro::Xoshiro256StarStar;
 use serde::{Deserialize, Serialize};
@@ -762,6 +767,7 @@ impl LivePersistentMind {
         residual_head_b: &CorticalResidualHead128,
         metacog: &SecondOrderMetacogCalibrator,
         kraus: &KrausPovmEngine,
+        micelio: &MicelioHybridEngine,
     ) -> PersistedLiveStateV3 {
         let w0_sha256 = self.core.sha256_hash();
         let ewc_anchor_sha256 = sha256_f64_slice(&self.consolidator.ewc_anchor_w);
@@ -770,8 +776,9 @@ impl LivePersistentMind {
         let residual_b_sha256 = residual_head_b.sha256_hash();
         let metacog_sha256 = metacog.sha256_hash();
         let kraus_sha256 = kraus.sha256_hash();
+        let micelio_sha256 = micelio.sha256_hash();
         PersistedLiveStateV3 {
-            version: 6,
+            version: 7,
             seed: self.seed,
             tick_counter,
             ticks_elapsed: self.ticks_elapsed,
@@ -814,14 +821,17 @@ impl LivePersistentMind {
             metacog_sha256: Some(metacog_sha256),
             kraus: Some(kraus.clone()),
             kraus_sha256: Some(kraus_sha256),
+            micelio: Some(micelio.clone()),
+            micelio_sha256: Some(micelio_sha256),
         }
     }
 
-    /// Restaura BIT-A-BIT TODO el estado persistido (soportando v3, v4, v5 y v6) verificando integridad
+    /// Restaura BIT-A-BIT TODO el estado persistido (soportando v3..v7) verificando integridad
     /// criptográfica SHA-256 completa (64 hex) de `W_0`, `ewc_anchor_w`, `fisher_omega`,
-    /// `residual_head`, `residual_head_b`, `SecondOrderMetacogCalibrator`, `KrausPovmEngine` y Ley de Dale == 0.
+    /// `residual_head`, `residual_head_b`, `SecondOrderMetacogCalibrator`, `KrausPovmEngine`,
+    /// `MicelioHybridEngine` y Ley de Dale == 0.
     fn restore_from_state(mut saved: PersistedLiveStateV3) -> Result<BuiltMindBundle, String> {
-        if saved.version != 3 && saved.version != 4 && saved.version != 5 && saved.version != 6 {
+        if !(3..=7).contains(&saved.version) {
             return Err(format!(
                 "Versión de checkpoint no soportada: {}",
                 saved.version
@@ -939,7 +949,25 @@ impl LivePersistentMind {
             KrausPovmEngine::new()
         };
 
-        // Retrocompatibilidad v3.0/v3.1/v3.2/v4/v5 -> v6: normalizar prototipos a 128D sin tocar W_0
+        let micelio = if let Some(mc_eng) = saved.micelio.take() {
+            if saved.version >= 7 {
+                let exp_mc = saved.micelio_sha256.as_deref().unwrap_or("");
+                let act_mc = mc_eng.sha256_hash();
+                if act_mc != exp_mc {
+                    return Err(format!(
+                        "Integridad SHA-256 de micelio_hybrid fallida: esperado={exp_mc} actual={act_mc}"
+                    ));
+                }
+            }
+            mc_eng
+                .verify_invariants()
+                .map_err(|e| format!("Checkpoint rechazado por invariante Micelio: {e}"))?;
+            mc_eng
+        } else {
+            MicelioHybridEngine::new(saved.seed)
+        };
+
+        // Retrocompatibilidad v3..v6 -> v7: normalizar prototipos a 128D sin tocar W_0
         for p in &mut saved.hopfield.prototypes {
             if p.vec.len() != HOPFIELD_DIM {
                 p.vec = normalize_128(&p.vec);
@@ -1001,6 +1029,7 @@ impl LivePersistentMind {
             residual_head_b,
             metacog,
             kraus,
+            micelio,
             tick_counter: saved.tick_counter,
             total_sleeps: saved.total_sleeps,
             restored_from_checkpoint: true,
@@ -1051,6 +1080,10 @@ struct PersistedLiveStateV3 {
     kraus: Option<KrausPovmEngine>,
     #[serde(default)]
     kraus_sha256: Option<String>,
+    #[serde(default)]
+    micelio: Option<MicelioHybridEngine>,
+    #[serde(default)]
+    micelio_sha256: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -1155,6 +1188,35 @@ enum Request {
     },
     MetacogAudit,
     KrausStatus,
+    MicelioStep {
+        nut_sense: [f64; K_MODULES],
+        tox_sense: [f64; K_MODULES],
+        frontier_sense: [f64; K_MODULES],
+        vein_sense: [f64; K_MODULES],
+        #[serde(default)]
+        sector_connectivity: Option<[[f64; K_MODULES]; K_MODULES]>,
+        energy_ratio: f64,
+        #[serde(default)]
+        selection_mode: Option<String>,
+        #[serde(default)]
+        ablation: Option<MicelioAblationConfig>,
+        #[serde(default)]
+        deterministic: Option<bool>,
+    },
+    MicelioFeedback {
+        observed_reward: f64,
+        #[serde(default)]
+        action: Option<String>,
+    },
+    MicelioStatus,
+    MicelioConfigure {
+        #[serde(default)]
+        selection_mode: Option<String>,
+        #[serde(default)]
+        ablation: Option<MicelioAblationConfig>,
+        #[serde(default)]
+        reset_seed: Option<u64>,
+    },
     EvalRetention,
     ExportDiagnostics,
     Save {
@@ -1592,6 +1654,7 @@ struct BuiltMindBundle {
     residual_head_b: CorticalResidualHead128,
     metacog: SecondOrderMetacogCalibrator,
     kraus: KrausPovmEngine,
+    micelio: MicelioHybridEngine,
     tick_counter: usize,
     total_sleeps: usize,
     restored_from_checkpoint: bool,
@@ -1605,7 +1668,7 @@ fn build_mind(seed: u64, resume_path: Option<&str>) -> BuiltMindBundle {
                 .map_err(|e| format!("io error: {e}"))
                 .and_then(|raw| {
                     serde_json::from_str::<PersistedLiveStateV3>(&raw)
-                        .map_err(|e| format!("parse v3/v4/v5/v6 error: {e}"))
+                        .map_err(|e| format!("parse v3..v7 error: {e}"))
                 })
                 .and_then(LivePersistentMind::restore_from_state)
             {
@@ -1651,6 +1714,7 @@ fn build_fresh_mind(seed: u64) -> BuiltMindBundle {
         residual_head_b: CorticalResidualHead128::init(seed ^ 0xD1A1_5EED),
         metacog: SecondOrderMetacogCalibrator::init(seed),
         kraus: KrausPovmEngine::new(),
+        micelio: MicelioHybridEngine::new(seed),
         tick_counter: 0,
         total_sleeps: 0,
         restored_from_checkpoint: false,
@@ -1679,6 +1743,7 @@ fn main() {
         mut residual_head_b,
         mut metacog,
         mut kraus,
+        mut micelio,
         mut tick_counter,
         mut total_sleeps,
         restored_from_checkpoint,
@@ -1691,8 +1756,9 @@ fn main() {
     let total_res_syn = residual_head.total_dale_synapses() + residual_head_b.total_dale_synapses();
     let total_res_dv = residual_head.dale_violations() + residual_head_b.dale_violations();
     let boot_msg = serde_json::json!({
-        "event": "ready_v6",
+        "event": "ready_v7",
         "kraus_povm_v6": true,
+        "micelio_hybrid_v7": true,
         "seed": seed,
         "restored_from_checkpoint": restored_from_checkpoint,
         "restore_error": restore_error,
@@ -1707,6 +1773,8 @@ fn main() {
         "metacog_sha256": metacog.sha256_hash(),
         "kraus_sha256": kraus.sha256_hash(),
         "kraus_status": kraus.status_json(),
+        "micelio_sha256": micelio.sha256_hash(),
+        "micelio_status": micelio.status_json(),
         "dale_violations": mind.core_readonly().dale_violations() + total_res_dv,
         "residual_dale_synapses": total_res_syn,
         "residual_trained_epochs": residual_head.trained_epochs,
@@ -1888,6 +1956,38 @@ fn main() {
                     );
                 }
 
+                // Algoritmo Híbrido Micelio v7.0 (POVM no-diagonal + Physarum + ACO + AIS + Active Inference)
+                let w_mod = tr.broadcast.winner_module % K_MODULES;
+                let mut m_nut = [0.0_f64; K_MODULES];
+                let mut m_tox = [0.0_f64; K_MODULES];
+                let mut m_front = [0.0_f64; K_MODULES];
+                let mut m_vein = [0.0_f64; K_MODULES];
+                let base_ev = (meta_pred.meta_p_correct * (1.0 - ext_conflict)).clamp(0.0, 1.0);
+                for k in 0..K_MODULES {
+                    let is_w = if k == w_mod { 1.0 } else { 0.25 };
+                    let unc_k = mind.layer1.epistemic_uncertainty[k].clamp(0.0, 1.0);
+                    m_nut[k] = (base_ev * is_w * (0.5 + 0.5 * hop_sim.max(0.0))).clamp(0.0, 2.0);
+                    m_tox[k] = (ext_conflict * is_w
+                        + (tri.dual_head_js * 0.6 + ior_penalties[k] * 0.15)
+                            * (1.0 - 0.5 * (1.0 - is_w)))
+                        .clamp(0.0, 2.0);
+                    m_front[k] =
+                        (hop_novelty * 0.6 + unc_k * 0.5 + tr.ast_schema.ast_self_surprise * 0.3)
+                            .clamp(0.0, 2.0);
+                    m_vein[k] = (hop_sim.max(0.0) * 0.6 + tr.broadcast.kuramoto_coherence * 0.4)
+                        .clamp(0.0, 2.0);
+                }
+                let m_adj = default_sector_adj();
+                let m_rep = micelio.step(
+                    &m_nut,
+                    &m_tox,
+                    &m_front,
+                    &m_vein,
+                    &m_adj,
+                    mind.body.metabolic_energy.clamp(0.05, 2.0),
+                    false,
+                );
+
                 let pathways_ready =
                     residual_head.trained_epochs > 0 || hopfield.prototypes.len() >= 4;
                 let is_ood_or_conflict =
@@ -2018,6 +2118,29 @@ fn main() {
                     "kraus_recommended_focus_module": kraus_rep.recommended_focus_module,
                     "kraus_dwell_ticks": kraus_rep.dwell_ticks,
                     "kraus_sha256": kraus.sha256_hash(),
+                    "micelio_action": m_rep.action,
+                    "micelio_action_idx": m_rep.action_idx,
+                    "micelio_selection_mode": m_rep.selection_mode,
+                    "micelio_born_probs": m_rep.born_probs,
+                    "micelio_policy_probs": m_rep.policy_probs,
+                    "micelio_scores": m_rep.scores,
+                    "micelio_expected_rewards": m_rep.expected_rewards,
+                    "micelio_expected_reward": m_rep.expected_reward_selected,
+                    "micelio_confidence": m_rep.confidence,
+                    "micelio_pred_error_ema": m_rep.prediction_error_ema,
+                    "micelio_anomaly": m_rep.anomaly,
+                    "micelio_anomaly_ema": m_rep.anomaly_ema,
+                    "micelio_temperature": m_rep.temperature,
+                    "micelio_strategy_changes": m_rep.strategy_changes,
+                    "micelio_decisions": m_rep.decisions,
+                    "micelio_physarum_support": m_rep.physarum_support,
+                    "micelio_aco_pheromones": m_rep.aco_pheromones,
+                    "micelio_povm_completeness_err": m_rep.completeness_error,
+                    "micelio_von_neumann_entropy": m_rep.von_neumann_entropy,
+                    "micelio_purity": m_rep.purity,
+                    "micelio_coherence_l1": m_rep.coherence_l1,
+                    "micelio_brier": m_rep.brier,
+                    "micelio_sha256": micelio.sha256_hash(),
                 })
             }
             Request::Sleep {
@@ -2062,6 +2185,7 @@ fn main() {
 
                 let rep = mind.disconnected_sleep_cycle();
                 kraus.sleep_decohere(0.35);
+                micelio.sleep_consolidate();
                 total_sleeps += 1;
 
                 // Entrenamiento exclusivo en sueño del ensamble dual Dale (`A` y `B`) con submuestreo complementario
@@ -2130,6 +2254,12 @@ fn main() {
                     "kraus_von_neumann_entropy": kraus.rho.von_neumann_entropy(),
                     "kraus_purity": kraus.rho.purity(),
                     "kraus_coherence_l1": kraus.rho.coherence_l1(),
+                    "micelio_sha256": micelio.sha256_hash(),
+                    "micelio_confidence": micelio.metrics.confidence,
+                    "micelio_pred_error_ema": micelio.metrics.prediction_error_ema,
+                    "micelio_temperature": micelio.temperature,
+                    "micelio_strategy_changes": micelio.metrics.strategy_changes,
+                    "micelio_brier": micelio.calibration_stats().brier,
                     "metabolic_energy": mind.body.metabolic_energy,
                     "core_retention_acc": core_ret,
                     "learned_llm_retention_acc": llm_ret,
@@ -2462,6 +2592,79 @@ fn main() {
                     "kraus": kraus.status_json(),
                 })
             }
+            Request::MicelioStep {
+                nut_sense,
+                tox_sense,
+                frontier_sense,
+                vein_sense,
+                sector_connectivity,
+                energy_ratio,
+                selection_mode,
+                ablation,
+                deterministic,
+            } => {
+                if selection_mode.is_some() || ablation.is_some() {
+                    micelio.configure(
+                        selection_mode
+                            .as_deref()
+                            .map(|s| MicelioSelectionMode::from_str_opt(Some(s))),
+                        ablation,
+                        None,
+                    );
+                }
+                let conn = sector_connectivity.unwrap_or_else(default_sector_adj);
+                let rep = micelio.step(
+                    &nut_sense,
+                    &tox_sense,
+                    &frontier_sense,
+                    &vein_sense,
+                    &conn,
+                    energy_ratio,
+                    deterministic.unwrap_or(false),
+                );
+                serde_json::json!({
+                    "ok": true,
+                    "report": rep,
+                    "micelio_sha256": micelio.sha256_hash(),
+                })
+            }
+            Request::MicelioFeedback {
+                observed_reward,
+                action,
+            } => {
+                let act_idx = action.as_deref().and_then(channel_index);
+                let rep = micelio.feedback(observed_reward, act_idx);
+                serde_json::json!({
+                    "ok": true,
+                    "report": rep,
+                    "micelio_sha256": micelio.sha256_hash(),
+                })
+            }
+            Request::MicelioStatus => {
+                let inv = micelio.verify_invariants();
+                serde_json::json!({
+                    "ok": inv.is_ok(),
+                    "invariant_error": inv.err(),
+                    "micelio": micelio.status_json(),
+                })
+            }
+            Request::MicelioConfigure {
+                selection_mode,
+                ablation,
+                reset_seed,
+            } => {
+                micelio.configure(
+                    selection_mode
+                        .as_deref()
+                        .map(|s| MicelioSelectionMode::from_str_opt(Some(s))),
+                    ablation,
+                    reset_seed,
+                );
+                serde_json::json!({
+                    "ok": true,
+                    "micelio": micelio.status_json(),
+                })
+            }
             Request::EvalRetention => {
                 serde_json::json!({
                     "ok": true,
@@ -2477,6 +2680,7 @@ fn main() {
                     "residual_sha256": residual_head.sha256_hash(),
                     "residual_b_sha256": residual_head_b.sha256_hash(),
                     "kraus_sha256": kraus.sha256_hash(),
+                    "micelio_sha256": micelio.sha256_hash(),
                     "dale_violations": mind.core_readonly().dale_violations() + residual_head.dale_violations() + residual_head_b.dale_violations(),
                 })
             }
@@ -2498,6 +2702,8 @@ fn main() {
                     "metacog_sha256": metacog.sha256_hash(),
                     "kraus_sha256": kraus.sha256_hash(),
                     "kraus_status": kraus.status_json(),
+                    "micelio_sha256": micelio.sha256_hash(),
+                    "micelio_status": micelio.status_json(),
                     "metabolic_energy": mind.body.metabolic_energy,
                     "fast_norm_a": mind.layer1.fast.frob_norm_a(),
                     "abs_cos_ab": mind.layer1.fast.abs_cosine_ab(),
@@ -2526,6 +2732,7 @@ fn main() {
                     &residual_head_b,
                     &metacog,
                     &kraus,
+                    &micelio,
                 );
                 match atomic_write_json(&path, &state) {
                     Ok(()) => serde_json::json!({
@@ -2539,6 +2746,7 @@ fn main() {
                         "residual_b_sha256": state.residual_b_sha256,
                         "metacog_sha256": state.metacog_sha256,
                         "kraus_sha256": state.kraus_sha256,
+                        "micelio_sha256": state.micelio_sha256,
                         "tick_counter": state.tick_counter,
                     }),
                     Err(e) => serde_json::json!({"ok": false, "error": format!("{e}")}),
@@ -2561,6 +2769,8 @@ fn main() {
                     "metacog_sha256": metacog.sha256_hash(),
                     "kraus_sha256": kraus.sha256_hash(),
                     "kraus_status": kraus.status_json(),
+                    "micelio_sha256": micelio.sha256_hash(),
+                    "micelio_status": micelio.status_json(),
                     "dale_violations": mind.core_readonly().dale_violations() + residual_head.dale_violations() + residual_head_b.dale_violations(),
                     "residual_dale_synapses": total_res_syn,
                     "loops_broken": mind.layer3.loops_broken,
@@ -2669,6 +2879,7 @@ mod tests {
             &bundle.residual_head_b,
             &bundle.metacog,
             &bundle.kraus,
+            &bundle.micelio,
         );
         atomic_write_json(&tmp_str, &state).expect("save v6 failed");
 
@@ -2801,6 +3012,7 @@ mod tests {
             &bundle.residual_head_b,
             &bundle.metacog,
             &bundle.kraus,
+            &bundle.micelio,
         );
         // Alterar un solo peso sin actualizar el hash SHA-256
         state.core.w_e[0] += 0.01;
@@ -2819,6 +3031,7 @@ mod tests {
             &bundle.residual_head_b,
             &bundle.metacog,
             &bundle.kraus,
+            &bundle.micelio,
         );
         if let Some(mc) = &mut state2.metacog {
             mc.b_out += 0.25;
@@ -3011,6 +3224,7 @@ mod tests {
             &bundle.residual_head_b,
             &bundle.metacog,
             &bundle.kraus,
+            &bundle.micelio,
         );
         legacy_state.version = 3;
         legacy_state.residual_head = None;
@@ -3476,6 +3690,7 @@ mod tests {
             &bundle.residual_head_b,
             &bundle.metacog,
             &bundle.kraus,
+            &bundle.micelio,
         );
         st.version = 4;
         st.residual_head_b = None;
@@ -3745,11 +3960,12 @@ mod tests {
             &bundle.residual_head_b,
             &bundle.metacog,
             &bundle.kraus,
+            &bundle.micelio,
         );
-        assert_eq!(st.version, 6);
+        assert_eq!(st.version, 7);
         let h_orig = bundle.kraus.sha256_hash();
         let restored =
-            LivePersistentMind::restore_from_state(st.clone()).expect("v6 Kraus restore failed");
+            LivePersistentMind::restore_from_state(st.clone()).expect("v7 Kraus restore failed");
         assert_eq!(restored.kraus.sha256_hash(), h_orig);
         assert_eq!(
             restored.kraus.rho.frobenius_norm_diff(&bundle.kraus.rho),
@@ -3763,5 +3979,260 @@ mod tests {
         let bad = LivePersistentMind::restore_from_state(st);
         assert!(bad.is_err());
         assert!(bad.unwrap_err().contains("kraus_povm"));
+    }
+
+    #[test]
+    fn test_micelio_povm_completeness_and_luders_exact() {
+        use kraus_povm::MatC;
+        use micelio_hybrid::{apply_micelio_povm_update, build_micelio_povm, default_sector_adj};
+        let adj = default_sector_adj();
+        // Pico aislado en sector 0 y toxina aislada en sector 5 (análogo a agente-IA)
+        let mut nut = [0.0; K_MODULES];
+        nut[0] = 2.0;
+        let mut tox = [0.0; K_MODULES];
+        tox[5] = 1.5;
+        let front = [0.3; K_MODULES];
+        let vein = [0.3; K_MODULES];
+
+        let (ops, err) = build_micelio_povm(&adj, &nut, &tox, &front, &vein, 1.0);
+        assert!(
+            err < 1e-10,
+            "POVM completeness err demasiado alto: {err:.3e}"
+        );
+        let mut total_e = MatC::zero();
+        for op in &ops {
+            let e_m = op.dagger().matmul(op);
+            assert!(e_m.hermiticity_error() < 1e-10);
+            assert!(e_m.min_eigenvalue() >= -1e-10);
+            total_e = total_e.add(&e_m);
+        }
+        assert!(total_e.frobenius_norm_diff(&MatC::identity()) < 1e-10);
+
+        // Foco en nutrientes y exclusión de sector tóxico
+        let rho_u = MatC::maximally_mixed();
+        let (rho_nut, denom_nut) = apply_micelio_povm_update(&rho_u, &ops[0]);
+        assert!(denom_nut > 0.0 && rho_nut.trace_error() < 1e-10);
+        assert!(rho_nut.min_eigenvalue() >= -1e-10);
+        let d_nut = rho_nut.diag_real();
+        let corridor_mass = d_nut[0] + d_nut[1] + d_nut[3] + d_nut[4];
+        assert!(
+            corridor_mass > 0.90 && d_nut[0] > d_nut[5] * 8.0 && d_nut[0] > d_nut[2] * 8.0,
+            "M_nutrientes (con transporte unitario U_m) no enfocó corredor {{0,1,3,4}} ni excluyó tóxico 5: {d_nut:?}"
+        );
+
+        let (rho_av, _) = apply_micelio_povm_update(&rho_u, &ops[2]);
+        let d_av = rho_av.diag_real();
+        let mean_av = d_av.iter().sum::<f64>() / K_MODULES as f64;
+        assert!(
+            d_av[5] < mean_av * 0.35,
+            "M_evitar no excluyó sector tóxico 5: {d_av:?}"
+        );
+    }
+
+    #[test]
+    fn test_micelio_born_policy_epistemic_separation() {
+        let mut eng = MicelioHybridEngine::new(0xC101);
+        let adj = default_sector_adj();
+        let nut = [0.1, 0.9, 0.2, 0.0, 0.4, 0.0];
+        let tox = [0.0, 0.0, 0.0, 0.8, 0.0, 0.1];
+        let front = [0.5, 0.3, 0.7, 0.1, 0.6, 0.4];
+        let vein = [0.3; K_MODULES];
+        let rep = eng.step(&nut, &tox, &front, &vein, &adj, 0.8, true);
+        let born_sum: f64 = rep.born_probs.iter().sum();
+        let pol_sum: f64 = rep.policy_probs.iter().sum();
+        assert!((born_sum - 1.0).abs() < 1e-10);
+        assert!((pol_sum - 1.0).abs() < 1e-10);
+        assert!(rep.completeness_error < 1e-10);
+        // La política híbrida debe diferir de la distribución Born pura (son epistemológicamente distintas)
+        let mut born_act = [
+            rep.born_probs[0],
+            rep.born_probs[1],
+            rep.born_probs[2],
+            rep.born_probs[3],
+        ];
+        let bs: f64 = born_act.iter().sum();
+        for v in &mut born_act {
+            *v /= bs;
+        }
+        let l1_diff: f64 = (0..4)
+            .map(|i| (born_act[i] - rep.policy_probs[i]).abs())
+            .sum();
+        assert!(
+            l1_diff > 1e-3,
+            "born_probs y policy_probs deben ser distintas: l1={l1_diff}"
+        );
+    }
+
+    #[test]
+    fn test_micelio_physarum_aco_ais_dynamics() {
+        let mut eng = MicelioHybridEngine::new(0xC102);
+        let adj = default_sector_adj();
+        let nut = [0.9, 0.2, 0.0, 0.0, 0.0, 0.0];
+        let tox = [0.0; K_MODULES];
+        let front = [0.2; K_MODULES];
+        let vein = [0.3; K_MODULES];
+
+        let mut last_anom_stat = 0.0;
+        for _ in 0..15 {
+            let r = eng.step(&nut, &tox, &front, &vein, &adj, 0.9, true);
+            last_anom_stat = r.anomaly;
+            let _ = eng.feedback(1.0, Some(0));
+        }
+        // Feromonas ACO deben reforzarse en canal 0 y evaporarse en otros
+        assert!(eng.aco.pheromone[0] > eng.aco.pheromone[2] * 2.0);
+        // Conductancia Physarum debe ser no uniforme
+        let c_max = eng
+            .physarum
+            .conductance
+            .iter()
+            .flat_map(|r| r.iter().copied())
+            .fold(0.0_f64, f64::max);
+        assert!((c_max - 1.0).abs() < 1e-9);
+
+        // Cambio abrupto sensorial debe disparar anomalía AIS sobre el promedio de 25 dims
+        let nut_shift = [0.0, 0.0, 0.0, 0.0, 0.0, 1.5];
+        let tox_shift = [1.4, 1.2, 0.0, 0.0, 0.0, 0.0];
+        let front_shift = [0.0, 0.0, 0.0, 0.0, 0.9, 1.2];
+        let vein_shift = [0.0, 0.0, 1.1, 0.8, 0.0, 0.0];
+        let r_shift = eng.step(
+            &nut_shift,
+            &tox_shift,
+            &front_shift,
+            &vein_shift,
+            &adj,
+            0.25,
+            true,
+        );
+        assert!(
+            r_shift.anomaly > last_anom_stat + 0.08,
+            "AIS no detectó shift: before={last_anom_stat:.4}, shift={:.4}",
+            r_shift.anomaly
+        );
+    }
+
+    #[test]
+    fn test_micelio_feedback_adapts_temperature_and_strategy_changes() {
+        let mut eng = MicelioHybridEngine::new(0xC103);
+        let adj = default_sector_adj();
+        let nut = [1.2, 0.3, 0.0, 0.0, 0.0, 0.0];
+        let tox = [0.0; K_MODULES];
+        let front = [0.4; K_MODULES];
+        let vein = [0.2; K_MODULES];
+        let t0 = eng.temperature;
+
+        for _ in 0..20 {
+            let _ = eng.step(&nut, &tox, &front, &vein, &adj, 0.9, true);
+            let _ = eng.feedback(0.0, None); // error alto sostenido
+        }
+        let t_high = eng.temperature;
+        assert!(
+            t_high > t0 + 0.3,
+            "T no subió ante error alto: t0={t0:.3}, t_high={t_high:.3}"
+        );
+        assert!(eng.metrics.strategy_changes > 0);
+        let conf_low = eng.metrics.confidence;
+
+        // Ahora acertar sostenidamente -> T baja y confianza sube
+        for _ in 0..35 {
+            let r = eng.step(&nut, &tox, &front, &vein, &adj, 0.9, true);
+            let _ = eng.feedback(r.expected_reward_selected, None);
+        }
+        assert!(eng.temperature < t_high - 0.2, "T no bajó al acertar");
+        assert!(eng.metrics.confidence > conf_low + 0.2);
+    }
+
+    #[test]
+    fn test_micelio_checkpoint_v7_bit_exact_and_tamper_rejected() {
+        let mut bundle = build_fresh_mind(0xC104);
+        let adj = default_sector_adj();
+        for t in 0..8 {
+            let nut = [(t as f64 * 0.1).sin().abs() + 0.2; K_MODULES];
+            let tox = [if t % 3 == 0 { 0.5 } else { 0.0 }; K_MODULES];
+            let front = [0.4; K_MODULES];
+            let vein = [0.3; K_MODULES];
+            let _ = bundle
+                .micelio
+                .step(&nut, &tox, &front, &vein, &adj, 0.8, false);
+            let _ = bundle.micelio.feedback((t % 2) as f64, None);
+        }
+        let mut st = bundle.mind.export_state(
+            bundle.tick_counter,
+            bundle.total_sleeps,
+            &bundle.core_anchors,
+            &bundle.learned_anchors,
+            &bundle.hopfield,
+            &bundle.residual_head,
+            &bundle.residual_head_b,
+            &bundle.metacog,
+            &bundle.kraus,
+            &bundle.micelio,
+        );
+        assert_eq!(st.version, 7);
+        let h_orig = bundle.micelio.sha256_hash();
+        let restored =
+            LivePersistentMind::restore_from_state(st.clone()).expect("v7 Micelio restore failed");
+        assert_eq!(restored.micelio.sha256_hash(), h_orig);
+        assert_eq!(restored.micelio.temperature, bundle.micelio.temperature);
+        assert_eq!(restored.micelio.aco.pheromone, bundle.micelio.aco.pheromone);
+
+        if let Some(mc) = &mut st.micelio {
+            mc.aco.pheromone[0] += 0.123;
+        }
+        let bad = LivePersistentMind::restore_from_state(st);
+        assert!(bad.is_err());
+        assert!(bad.unwrap_err().contains("micelio_hybrid"));
+    }
+
+    #[test]
+    fn test_micelio_retrocompat_v6_checkpoint_loads_cleanly() {
+        let bundle = build_fresh_mind(0xC105);
+        let mut st = bundle.mind.export_state(
+            bundle.tick_counter,
+            bundle.total_sleeps,
+            &bundle.core_anchors,
+            &bundle.learned_anchors,
+            &bundle.hopfield,
+            &bundle.residual_head,
+            &bundle.residual_head_b,
+            &bundle.metacog,
+            &bundle.kraus,
+            &bundle.micelio,
+        );
+        st.version = 6;
+        st.micelio = None;
+        st.micelio_sha256 = None;
+        let restored = LivePersistentMind::restore_from_state(st)
+            .expect("v6 sin micelio debe cargar limpiamente");
+        assert!(restored.micelio.verify_invariants().is_ok());
+        assert_eq!(restored.micelio.metrics.decisions, 0);
+    }
+
+    #[test]
+    fn test_micelio_ablation_flags_disable_exact_terms() {
+        let adj = default_sector_adj();
+        let nut = [0.7, 0.2, 0.0, 0.0, 0.0, 0.0];
+        let tox = [0.0, 0.0, 0.3, 0.0, 0.0, 0.0];
+        let front = [0.4, 0.5, 0.2, 0.6, 0.3, 0.1];
+        let vein = [0.3; K_MODULES];
+
+        let mut e_full = MicelioHybridEngine::new(0xC106);
+        let mut e_nofb = MicelioHybridEngine::new(0xC106);
+        e_nofb.ablation.use_feedback = false;
+        let mut e_noborn = MicelioHybridEngine::new(0xC106);
+        e_noborn.ablation.use_born_prior = false;
+
+        let r_full = e_full.step(&nut, &tox, &front, &vein, &adj, 0.85, true);
+        let r_noborn = e_noborn.step(&nut, &tox, &front, &vein, &adj, 0.85, true);
+        let s_diff: f64 = (0..4)
+            .map(|i| (r_full.scores[i] - r_noborn.scores[i]).abs())
+            .sum();
+        assert!(s_diff > 1e-4, "use_born_prior=false no cambió scores");
+
+        let _ = e_full.feedback(0.0, None);
+        let _ = e_nofb.step(&nut, &tox, &front, &vein, &adj, 0.85, true);
+        let _ = e_nofb.feedback(0.0, None);
+        assert!(e_full.metrics.prediction_error_ema > 0.0);
+        assert_eq!(e_nofb.metrics.prediction_error_ema, 0.0);
+        assert_eq!(e_nofb.temperature, e_nofb.base_temperature);
     }
 }

@@ -977,6 +977,38 @@ class EpistemicConsistencyChecker:
         return False, ""
 
     @classmethod
+    def resolve_adjudicated_reply(
+        cls,
+        raw_reply: str,
+        cand_a: str,
+        cand_b: str,
+    ) -> Optional[str]:
+        """Resuelve respuestas de adjudicación Option A / Option B al contenido factual real."""
+        txt = (raw_reply or "").strip().strip('"').strip("'").strip()
+        if not txt:
+            return None
+        tl = txt.lower().rstrip(".! ")
+        if tl in ("unknown", "desconocido", "inconnu", "n/a", "none", "neither"):
+            return None
+        if re.search(r"\b(?:option|opci[oó]n)\s*a\b.*\b(?:and|y|et|or|o|ou)\b.*\b(?:option|opci[oó]n)\s*b\b", tl):
+            return None
+        # Etiqueta desnuda exacta -> resolver al candidato correspondiente
+        if re.fullmatch(r"(?:option|opci[oó]n)\s*a|a", tl):
+            res = (cand_a or "").strip()
+            return res if res else None
+        if re.fullmatch(r"(?:option|opci[oó]n)\s*b|b", tl):
+            res = (cand_b or "").strip()
+            return res if res else None
+        # Prefijo "Option A: <texto>" / "Option B: <texto>" -> limpiar prefijo y conservar contenido
+        m_pref = re.match(r"^(?:option|opci[oó]n)\s*([ab])\s*[:\-–—]\s*(.+)$", txt, flags=re.IGNORECASE | re.DOTALL)
+        if m_pref:
+            body = m_pref.group(2).strip()
+            if len(body) >= 6:
+                return body
+            return (cand_a if m_pref.group(1).lower() == "a" else cand_b).strip() or None
+        return txt
+
+    @classmethod
     def _has_negation_polarity(cls, text: str) -> bool:
         words = set(re.findall(r"[a-zA-Záéíóúüñçàâêîôû']+", (text or "").lower()))
         if words & cls._NEG_WORDS:
@@ -1798,21 +1830,21 @@ class ExpandedLlmInterlocutorV3:
         if lang == "es":
             sys_p = (
                 "Eres un árbitro científico neutral. Compara Option A y Option B respecto a la pregunta. "
-                "Devuelve únicamente la respuesta factual correcta en 1 oración en ESPAÑOL, o UNKNOWN si ninguna es verificable."
+                "NUNCA respondas solo 'Option A' o 'Option B'. Escribe únicamente la oración factual completa correcta en ESPAÑOL, o UNKNOWN si ninguna es verificable."
             )
             hint_line = f"\nMemoria previa: {vault_hint[:160]}" if vault_hint else ""
             user_p = f"Pregunta: {question[:200]}\nOption A: {cand_a[:180]}\nOption B: {cand_b[:180]}{hint_line}"
         elif lang == "fr":
             sys_p = (
                 "Tu es un arbitre scientifique neutre. Compare Option A et Option B pour la question. "
-                "Renvoie uniquement la réponse factuelle correcte en 1 phrase en FRANÇAIS, ou UNKNOWN si aucune n'est vérifiable."
+                "Ne réponds JAMAIS uniquement 'Option A' ou 'Option B'. Écris uniquement la phrase factuelle complète correcte en FRANÇAIS, ou UNKNOWN si aucune n'est vérifiable."
             )
             hint_line = f"\nMémoire préalable : {vault_hint[:160]}" if vault_hint else ""
             user_p = f"Question : {question[:200]}\nOption A : {cand_a[:180]}\nOption B : {cand_b[:180]}{hint_line}"
         else:
             sys_p = (
                 "You are a neutral scientific arbiter. Compare Option A and Option B for the question. "
-                "Output only the single factually accurate answer in 1 concise sentence in ENGLISH, or UNKNOWN if neither is verifiable."
+                "NEVER answer with only 'Option A' or 'Option B'. Write the single complete factually accurate sentence in ENGLISH, or UNKNOWN if neither is verifiable."
             )
             hint_line = f"\nPrior reference: {vault_hint[:160]}" if vault_hint else ""
             user_p = f"Question: {question[:200]}\nOption A: {cand_a[:180]}\nOption B: {cand_b[:180]}{hint_line}"
@@ -2229,6 +2261,17 @@ class LivingMindRunnerV3:
             "kraus_thermal_trail": 0.0,
             "kraus_zeno_survival_prob": 0.0,
             "kraus_sha256": str(self.rust.boot_info.get("kraus_sha256", "")),
+            "micelio_action": "nutrientes",
+            "micelio_confidence": 0.5,
+            "micelio_pred_error_ema": 0.0,
+            "micelio_anomaly": 0.0,
+            "micelio_anomaly_ema": 0.0,
+            "micelio_temperature": 0.75,
+            "micelio_strategy_changes": 0,
+            "micelio_decisions": 0,
+            "micelio_brier": 0.0,
+            "micelio_povm_completeness_err": 0.0,
+            "micelio_sha256": str(self.rust.boot_info.get("micelio_sha256", "")),
         }
         self.started_at = utc_now()
 
@@ -2402,6 +2445,17 @@ class LivingMindRunnerV3:
                     "kraus_thermal_trail": round(float(last_rust.get("kraus_thermal_trail", self.last_rust_state.get("kraus_thermal_trail", 0.0))), 4),
                     "kraus_zeno_survival_prob": round(float(last_rust.get("kraus_zeno_survival_prob", self.last_rust_state.get("kraus_zeno_survival_prob", 0.0))), 4),
                     "kraus_sha256": str(last_rust.get("kraus_sha256", self.last_rust_state.get("kraus_sha256", ""))),
+                    "micelio_action": str(last_rust.get("micelio_action", self.last_rust_state.get("micelio_action", "nutrientes"))),
+                    "micelio_confidence": round(float(last_rust.get("micelio_confidence", self.last_rust_state.get("micelio_confidence", 0.5))), 4),
+                    "micelio_pred_error_ema": round(float(last_rust.get("micelio_pred_error_ema", self.last_rust_state.get("micelio_pred_error_ema", 0.0))), 4),
+                    "micelio_anomaly": round(float(last_rust.get("micelio_anomaly", self.last_rust_state.get("micelio_anomaly", 0.0))), 4),
+                    "micelio_anomaly_ema": round(float(last_rust.get("micelio_anomaly_ema", self.last_rust_state.get("micelio_anomaly_ema", 0.0))), 4),
+                    "micelio_temperature": round(float(last_rust.get("micelio_temperature", self.last_rust_state.get("micelio_temperature", 0.75))), 4),
+                    "micelio_strategy_changes": int(last_rust.get("micelio_strategy_changes", self.last_rust_state.get("micelio_strategy_changes", 0))),
+                    "micelio_decisions": int(last_rust.get("micelio_decisions", self.last_rust_state.get("micelio_decisions", 0))),
+                    "micelio_brier": round(float(last_rust.get("micelio_brier", self.last_rust_state.get("micelio_brier", 0.0))), 4),
+                    "micelio_povm_completeness_err": float(last_rust.get("micelio_povm_completeness_err", self.last_rust_state.get("micelio_povm_completeness_err", 0.0))),
+                    "micelio_sha256": str(last_rust.get("micelio_sha256", self.last_rust_state.get("micelio_sha256", ""))),
                 }
             )
         vault_retr = self.vault.audit_vault_retrieval_rate()
@@ -2409,7 +2463,7 @@ class LivingMindRunnerV3:
         unseen_rem = self.llm.count_unseen_train_items(set(self.vault.entries.keys()))
         ma = self.last_metacog_audit
         status = {
-            "version": "ECHO-AST-3L-LIVE v6.0",
+            "version": "ECHO-AST-3L-LIVE v7.0",
             "status": "RUNNING" if not self.stop_requested else "STOPPED",
             "phase": phase,
             "pid": os.getpid(),
@@ -2511,6 +2565,12 @@ class LivingMindRunnerV3:
                 ),
                 "kraus_purity": round(float(rust_sleep.get("kraus_purity", 0.0)), 4),
                 "kraus_coherence_l1": round(float(rust_sleep.get("kraus_coherence_l1", 0.0)), 4),
+                "micelio_sha256": str(rust_sleep.get("micelio_sha256", "")),
+                "micelio_confidence": round(float(rust_sleep.get("micelio_confidence", 0.5)), 4),
+                "micelio_pred_error_ema": round(float(rust_sleep.get("micelio_pred_error_ema", 0.0)), 4),
+                "micelio_temperature": round(float(rust_sleep.get("micelio_temperature", 0.75)), 4),
+                "micelio_strategy_changes": int(rust_sleep.get("micelio_strategy_changes", 0)),
+                "micelio_brier": round(float(rust_sleep.get("micelio_brier", 0.0)), 4),
                 "dale_violations": int(rust_sleep.get("dale_violations", 0)),
                 "core_retention_acc": round(float(rust_sleep.get("core_retention_acc", 1.0)), 4),
                 "learned_linear_w0_retention_acc": round(
@@ -2626,6 +2686,12 @@ class LivingMindRunnerV3:
             ),
             "kraus_purity": round(float(rust_sleep.get("kraus_purity", 0.0)), 4),
             "kraus_coherence_l1": round(float(rust_sleep.get("kraus_coherence_l1", 0.0)), 4),
+            "rust_micelio_sha256": str(rust_sleep.get("micelio_sha256", "")),
+            "micelio_confidence": round(float(rust_sleep.get("micelio_confidence", 0.5)), 4),
+            "micelio_pred_error_ema": round(float(rust_sleep.get("micelio_pred_error_ema", 0.0)), 4),
+            "micelio_temperature": round(float(rust_sleep.get("micelio_temperature", 0.75)), 4),
+            "micelio_strategy_changes": int(rust_sleep.get("micelio_strategy_changes", 0)),
+            "micelio_brier": round(float(rust_sleep.get("micelio_brier", 0.0)), 4),
             "rust_residual_sha256": str(rust_sleep.get("residual_sha256", "")),
             "rust_residual_b_sha256": str(rust_sleep.get("residual_b_sha256", "")),
             "rust_metacog_sha256": str(rust_sleep.get("metacog_sha256", "")),
@@ -3021,6 +3087,8 @@ class LivingMindRunnerV3:
                     and (
                         epistemic["semantic_conflict"]
                         or meta_action in ("VERIFY_AND_CONTRAST", "ABSTAIN_QUARANTINE")
+                        or str(res.get("micelio_action", "")) == "evitar"
+                        or float(res.get("micelio_anomaly", 0.0)) > 0.45
                     )
                 ):
                     # Mejora #8: Blind Independent Re-Solve (sin estado y SIN mostrar la respuesta previa)
@@ -3063,12 +3131,19 @@ class LivingMindRunnerV3:
                                 verify_note = f"self_verified_blind_resolve({sc_reason},s={sc_score:.2f})"
                             else:
                                 # Desacuerdo o conflicto -> Adjudicación Neutral sin estado (Option A vs Option B)
-                                adj_reply, _alat = self.llm.converse_neutral_adjudicate(
+                                adj_raw, _alat = self.llm.converse_neutral_adjudicate(
                                     conv["q"],
                                     conv["a"],
                                     verify_reply,
                                     lang=conv["question_language"],
                                     vault_hint=str(top_mem["answer"]) if top_mem is not None else "",
+                                )
+                                adj_reply = (
+                                    self.epistemic_checker.resolve_adjudicated_reply(
+                                        adj_raw, conv["a"], verify_reply
+                                    )
+                                    if adj_raw
+                                    else None
                                 )
                                 if adj_reply:
                                     adj_ref, adj_rsn = self.epistemic_checker.is_llm_refusal(adj_reply)
@@ -3180,6 +3255,20 @@ class LivingMindRunnerV3:
                 self.buffer.push_episode(
                     {"tick": t, "kind": "llm_dialogue", "concept": conv["concept_id"], "decision": promo_reason}
                 )
+                # Retroalimentación real post-acción hacia MicelioHybridEngine (cierra el lazo metacognitivo)
+                m_act = str(res.get("micelio_action", "nutrientes"))
+                has_bad = bool(epistemic.get("semantic_conflict", False) or epistemic.get("is_refusal", False) or (self_consistent is False))
+                energy_now = float(res.get("metabolic_energy", 1.0))
+                if m_act == "nutrientes":
+                    m_reward = 1.0 if (not has_bad and structural_gate_passed) else 0.0
+                elif m_act == "explorar":
+                    m_reward = 1.0 if (is_new_cid and not has_bad) else (0.5 if not has_bad else 0.0)
+                elif m_act == "evitar":
+                    m_reward = 1.0 if has_bad else 0.3
+                else:  # conservar
+                    m_reward = 1.0 if (conv["turn_mode"] == "FOK_SELF_MEMORY_RECALL" or energy_now < 0.55) else (0.6 if not has_bad else 0.2)
+                m_fb = self.rust.send({"cmd": "micelio_feedback", "observed_reward": float(m_reward)})
+                m_fb_rep = m_fb.get("report", {}) if m_fb.get("ok") else {}
                 dlg_rec = {
                     "timestamp": utc_now(),
                     "tick": t,
@@ -3216,6 +3305,17 @@ class LivingMindRunnerV3:
                     "kraus_coherence_l1": round(float(res.get("kraus_coherence_l1", 0.0)), 4),
                     "kraus_thermal_trail": round(float(res.get("kraus_thermal_trail", 0.0)), 4),
                     "kraus_zeno_survival_prob": round(float(res.get("kraus_zeno_survival_prob", 0.0)), 4),
+                    "micelio_action": m_act,
+                    "micelio_expected_reward": round(float(res.get("micelio_expected_reward", 0.0)), 4),
+                    "micelio_observed_reward": round(float(m_reward), 4),
+                    "micelio_pred_error": round(float(m_fb_rep.get("prediction_error", 0.0)), 4),
+                    "micelio_pred_error_ema": round(float(m_fb_rep.get("prediction_error_ema", res.get("micelio_pred_error_ema", 0.0))), 4),
+                    "micelio_confidence": round(float(m_fb_rep.get("confidence", res.get("micelio_confidence", 0.5))), 4),
+                    "micelio_anomaly": round(float(res.get("micelio_anomaly", 0.0)), 4),
+                    "micelio_temperature": round(float(m_fb_rep.get("temperature", res.get("micelio_temperature", 0.75))), 4),
+                    "micelio_strategy_changes": int(m_fb_rep.get("strategy_changes", res.get("micelio_strategy_changes", 0))),
+                    "micelio_brier": round(float(m_fb_rep.get("brier", res.get("micelio_brier", 0.0))), 4),
+                    "micelio_povm_completeness_err": float(res.get("micelio_povm_completeness_err", 0.0)),
                     "metacog_verify_note": verify_note,
                     "structural_gate_passed": structural_gate_passed,
                     "w0_self_doubt_only": bool(res.get("w0_self_doubt_only", False)),

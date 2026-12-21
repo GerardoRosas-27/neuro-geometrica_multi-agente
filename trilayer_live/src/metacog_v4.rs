@@ -172,7 +172,7 @@ impl AciRiskController {
             self.accepted_outcomes.push(actual_correct);
             let err_t = if actual_correct { 0.0 } else { 1.0 };
             self.alpha_t =
-                (self.alpha_t + self.gamma * (self.alpha_target - err_t)).clamp(0.0, 0.14);
+                (self.alpha_t + self.gamma * (self.alpha_target - err_t)).clamp(0.03, 0.45);
         }
     }
 }

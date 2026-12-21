@@ -374,6 +374,56 @@ impl MatC {
         u
     }
 
+    /// Aplica una función escalar real `f` a una matriz Hermitiana `A = Q Λ Q^T` usando
+    /// el embedding real simétrico `12×12` de Jacobi (inmune a eigenvalores degenerados).
+    pub fn hermitian_func<F: Fn(f64) -> f64>(&self, f: F) -> Self {
+        let (eig2, q) = self.jacobi_real_embedding();
+        let mut f_vals = [0.0_f64; DIM2];
+        for k in 0..DIM2 {
+            f_vals[k] = f(eig2[k]);
+        }
+        let mut out = Self::zero();
+        for r in 0..K_MODULES {
+            for c in 0..K_MODULES {
+                let mut re = 0.0;
+                let mut im = 0.0;
+                for k in 0..DIM2 {
+                    let qc = q[c][k];
+                    let fk = f_vals[k];
+                    re += q[r][k] * fk * qc;
+                    im += q[r + K_MODULES][k] * fk * qc;
+                }
+                out.data[r][c] = C64::new(re, im);
+            }
+        }
+        out.hermitize();
+        out
+    }
+
+    /// Raíz cuadrada Hermitiana semidefinida positiva `A^{1/2}`.
+    pub fn hermitian_sqrt(&self) -> Self {
+        self.hermitian_func(|l| l.max(0.0).sqrt())
+    }
+
+    /// Raíz cuadrada inversa Hermitiana `A^{-1/2}` (con piso `1e-9` como `micelio_povm.py`).
+    pub fn hermitian_inv_sqrt(&self) -> Self {
+        self.hermitian_func(|l| 1.0 / l.max(1e-9).sqrt())
+    }
+
+    /// Proyecta a una matriz de densidad válida (Hermitiana, PSD, `Tr(rho) == 1`).
+    pub fn sanitize_density_matrix(&self) -> Self {
+        let mut h = self.clone();
+        h.hermitize();
+        let mut psd = h.hermitian_func(|l| l.max(0.0));
+        let tr = psd.trace().re;
+        if !tr.is_finite() || tr <= 1e-12 {
+            return Self::maximally_mixed();
+        }
+        psd = psd.scale(1.0 / tr);
+        psd.hermitize();
+        psd
+    }
+
     pub fn min_eigenvalue(&self) -> f64 {
         self.hermitian_eigenvalues()
             .into_iter()
