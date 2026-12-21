@@ -153,7 +153,7 @@ jobs:
         run: cargo test --release
 
   trilayer_consciousness_live:
-    name: ECHO-AST-3L + ECHO-AST-3L-LIVE v5.0 (trilayer + auditoría SHA-256)
+    name: ECHO-AST-3L + ECHO-AST-3L-LIVE v6.0 (trilayer + Kraus/POVM + auditoría SHA-256)
     runs-on: ubuntu-latest
     needs: smoke
     env:
@@ -195,11 +195,11 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Auditoría criptográfica FROZEN.json (8/8) y sintaxis scripts v5.0
+      - name: Auditoría criptográfica FROZEN.json (8/8) y sintaxis scripts v6.0
         env:
           PYTHONUTF8: "1"
         run: |
           python3 scripts/trilayer_freeze_and_plot.py audit --ci
-          python3 -m py_compile scripts/live_mind_infinite_loop.py scripts/validate_live_mind_v3.py scripts/validate_metacognition_v4.py scripts/validate_metacognition_v5.py scripts/validate_live_llm_metacog_v5.py scripts/trilayer_freeze_and_plot.py
+          python3 -m py_compile scripts/live_mind_infinite_loop.py scripts/validate_live_mind_v3.py scripts/validate_metacognition_v4.py scripts/validate_metacognition_v5.py scripts/validate_live_llm_metacog_v5.py scripts/validate_kraus_povm_zeno.py scripts/trilayer_freeze_and_plot.py
 
 

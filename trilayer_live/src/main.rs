@@ -14,8 +14,10 @@
 //!   - Pre-calibración LOO sin cold-start (`warmup_metacog`) y desacoplamiento de integridad estructural vs duda benigna de `W_0`.
 //!   - Retrocompatibilidad completa con checkpoints v3 y v4 (`#[serde(default)]`).
 
+mod kraus_povm;
 mod metacog_v4;
 
+use kraus_povm::{KrausPovmEngine, KrausStepInput, KrausStepReport};
 use marcus_neurosymbolic::free_energy::{
     MetacognitiveController, PrecisionProfile, StructuredSurprise, VariationalBelief,
     VariationalFreeEnergyResult,
@@ -759,6 +761,7 @@ impl LivePersistentMind {
         residual_head: &CorticalResidualHead128,
         residual_head_b: &CorticalResidualHead128,
         metacog: &SecondOrderMetacogCalibrator,
+        kraus: &KrausPovmEngine,
     ) -> PersistedLiveStateV3 {
         let w0_sha256 = self.core.sha256_hash();
         let ewc_anchor_sha256 = sha256_f64_slice(&self.consolidator.ewc_anchor_w);
@@ -766,8 +769,9 @@ impl LivePersistentMind {
         let residual_sha256 = residual_head.sha256_hash();
         let residual_b_sha256 = residual_head_b.sha256_hash();
         let metacog_sha256 = metacog.sha256_hash();
+        let kraus_sha256 = kraus.sha256_hash();
         PersistedLiveStateV3 {
-            version: 5,
+            version: 6,
             seed: self.seed,
             tick_counter,
             ticks_elapsed: self.ticks_elapsed,
@@ -808,14 +812,16 @@ impl LivePersistentMind {
             residual_b_sha256: Some(residual_b_sha256),
             metacog: Some(metacog.clone()),
             metacog_sha256: Some(metacog_sha256),
+            kraus: Some(kraus.clone()),
+            kraus_sha256: Some(kraus_sha256),
         }
     }
 
-    /// Restaura BIT-A-BIT TODO el estado persistido (soportando v3, v4 y v5) verificando integridad
+    /// Restaura BIT-A-BIT TODO el estado persistido (soportando v3, v4, v5 y v6) verificando integridad
     /// criptográfica SHA-256 completa (64 hex) de `W_0`, `ewc_anchor_w`, `fisher_omega`,
-    /// `residual_head`, `residual_head_b`, `SecondOrderMetacogCalibrator` y Ley de Dale == 0.
+    /// `residual_head`, `residual_head_b`, `SecondOrderMetacogCalibrator`, `KrausPovmEngine` y Ley de Dale == 0.
     fn restore_from_state(mut saved: PersistedLiveStateV3) -> Result<BuiltMindBundle, String> {
-        if saved.version != 3 && saved.version != 4 && saved.version != 5 {
+        if saved.version != 3 && saved.version != 4 && saved.version != 5 && saved.version != 6 {
             return Err(format!(
                 "Versión de checkpoint no soportada: {}",
                 saved.version
@@ -916,7 +922,24 @@ impl LivePersistentMind {
         };
         metacog.ensure_v5_dims();
 
-        // Retrocompatibilidad v3.0/v3.1/v3.2/v4 -> v5: normalizar prototipos a 128D sin tocar W_0
+        let kraus = if let Some(kp) = saved.kraus.take() {
+            if saved.version >= 6 {
+                let exp_k = saved.kraus_sha256.as_deref().unwrap_or("");
+                let act_k = kp.sha256_hash();
+                if act_k != exp_k {
+                    return Err(format!(
+                        "Integridad SHA-256 de kraus_povm fallida: esperado={exp_k} actual={act_k}"
+                    ));
+                }
+            }
+            kp.verify_invariants()
+                .map_err(|e| format!("Checkpoint rechazado por invariante Kraus/POVM: {e}"))?;
+            kp
+        } else {
+            KrausPovmEngine::new()
+        };
+
+        // Retrocompatibilidad v3.0/v3.1/v3.2/v4/v5 -> v6: normalizar prototipos a 128D sin tocar W_0
         for p in &mut saved.hopfield.prototypes {
             if p.vec.len() != HOPFIELD_DIM {
                 p.vec = normalize_128(&p.vec);
@@ -977,6 +1000,7 @@ impl LivePersistentMind {
             residual_head,
             residual_head_b,
             metacog,
+            kraus,
             tick_counter: saved.tick_counter,
             total_sleeps: saved.total_sleeps,
             restored_from_checkpoint: true,
@@ -1023,6 +1047,10 @@ struct PersistedLiveStateV3 {
     metacog: Option<SecondOrderMetacogCalibrator>,
     #[serde(default)]
     metacog_sha256: Option<String>,
+    #[serde(default)]
+    kraus: Option<KrausPovmEngine>,
+    #[serde(default)]
+    kraus_sha256: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -1060,6 +1088,14 @@ enum Request {
         is_ood_probe: Option<bool>,
         #[serde(default)]
         record_for_calib: Option<bool>,
+        #[serde(default)]
+        lamp_strength_override: Option<f64>,
+        #[serde(default)]
+        zeno_dt_override: Option<f64>,
+        #[serde(default)]
+        shadow_kick_module: Option<usize>,
+        #[serde(default)]
+        shadow_kick_amp: Option<f64>,
     },
     Sleep {
         new_anchors: Option<Vec<AnchorRecord>>,
@@ -1118,6 +1154,7 @@ enum Request {
         entries: Vec<HopfieldInput>,
     },
     MetacogAudit,
+    KrausStatus,
     EvalRetention,
     ExportDiagnostics,
     Save {
@@ -1554,6 +1591,7 @@ struct BuiltMindBundle {
     residual_head: CorticalResidualHead128,
     residual_head_b: CorticalResidualHead128,
     metacog: SecondOrderMetacogCalibrator,
+    kraus: KrausPovmEngine,
     tick_counter: usize,
     total_sleeps: usize,
     restored_from_checkpoint: bool,
@@ -1567,7 +1605,7 @@ fn build_mind(seed: u64, resume_path: Option<&str>) -> BuiltMindBundle {
                 .map_err(|e| format!("io error: {e}"))
                 .and_then(|raw| {
                     serde_json::from_str::<PersistedLiveStateV3>(&raw)
-                        .map_err(|e| format!("parse v3/v4/v5 error: {e}"))
+                        .map_err(|e| format!("parse v3/v4/v5/v6 error: {e}"))
                 })
                 .and_then(LivePersistentMind::restore_from_state)
             {
@@ -1612,6 +1650,7 @@ fn build_fresh_mind(seed: u64) -> BuiltMindBundle {
         residual_head: CorticalResidualHead128::init(seed),
         residual_head_b: CorticalResidualHead128::init(seed ^ 0xD1A1_5EED),
         metacog: SecondOrderMetacogCalibrator::init(seed),
+        kraus: KrausPovmEngine::new(),
         tick_counter: 0,
         total_sleeps: 0,
         restored_from_checkpoint: false,
@@ -1639,6 +1678,7 @@ fn main() {
         mut residual_head,
         mut residual_head_b,
         mut metacog,
+        mut kraus,
         mut tick_counter,
         mut total_sleeps,
         restored_from_checkpoint,
@@ -1651,7 +1691,8 @@ fn main() {
     let total_res_syn = residual_head.total_dale_synapses() + residual_head_b.total_dale_synapses();
     let total_res_dv = residual_head.dale_violations() + residual_head_b.dale_violations();
     let boot_msg = serde_json::json!({
-        "event": "ready_v5",
+        "event": "ready_v6",
+        "kraus_povm_v6": true,
         "seed": seed,
         "restored_from_checkpoint": restored_from_checkpoint,
         "restore_error": restore_error,
@@ -1664,6 +1705,8 @@ fn main() {
         "residual_sha256": residual_head.sha256_hash(),
         "residual_b_sha256": residual_head_b.sha256_hash(),
         "metacog_sha256": metacog.sha256_hash(),
+        "kraus_sha256": kraus.sha256_hash(),
+        "kraus_status": kraus.status_json(),
         "dale_violations": mind.core_readonly().dale_violations() + total_res_dv,
         "residual_dale_synapses": total_res_syn,
         "residual_trained_epochs": residual_head.trained_epochs,
@@ -1726,6 +1769,10 @@ fn main() {
                 cortical_epistemic_js,
                 is_ood_probe,
                 record_for_calib,
+                lamp_strength_override,
+                zeno_dt_override,
+                shadow_kick_module,
+                shadow_kick_amp,
             } => {
                 let src = parse_source(source.as_deref());
                 let input = SensoryTickInput {
@@ -1806,6 +1853,40 @@ fn main() {
                     tri.res_hidden_l2_norm,
                 );
                 let meta_pred: MetaPrediction = metacog.predict(&meta_feats);
+
+                // Formalismo Kraus / POVM + Medición Débil Retrospectiva + Arbitraje Zenón / Anti-Zenón (v6.0)
+                let mut ior_penalties = [0.0; K_MODULES];
+                for (k, slot) in ior_penalties.iter_mut().enumerate() {
+                    *slot = mind.ior.penalty(k);
+                }
+                let kraus_inp = KrausStepInput {
+                    tick: tr.tick,
+                    observed_module: tr.broadcast.winner_module,
+                    epistemic_uncertainty: mind.layer1.epistemic_uncertainty,
+                    ior_penalties,
+                    top_down_reorient: mind.layer3.last_control.module_reorient_bias,
+                    top_down_inhibition: mind.layer3.last_control.module_inhibition,
+                    kuramoto_coherence: tr.broadcast.kuramoto_coherence,
+                    meta_p_correct: meta_pred.meta_p_correct,
+                    meta_epistemic_uncertainty: meta_pred.epistemic_uncertainty,
+                    dual_head_js: tri.dual_head_js,
+                    contradiction: ext_conflict,
+                    loop_detected: tr.meta_report.loop_detected_module.is_some(),
+                    lamp_strength_override,
+                    zeno_dt_override,
+                    shadow_kick_module: shadow_kick_module
+                        .map(|km| (km % K_MODULES, shadow_kick_amp.unwrap_or(1.35))),
+                };
+                let kraus_rep: KrausStepReport = kraus.step(&kraus_inp);
+                if kraus_rep.recommended_ior_boost > 0.0
+                    && mind.config.enable_ior_curiosity
+                    && lamp_strength_override.is_none()
+                {
+                    mind.ior.inject_metacog_inhibition(
+                        tr.broadcast.winner_module,
+                        kraus_rep.recommended_ior_boost,
+                    );
+                }
 
                 let pathways_ready =
                     residual_head.trained_epochs > 0 || hopfield.prototypes.len() >= 4;
@@ -1908,6 +1989,35 @@ fn main() {
                     "hopfield_energy": hop_energy,
                     "hopfield_novelty": hop_novelty,
                     "hopfield_prototypes": hopfield.prototypes.len(),
+                    "kraus_eta": kraus_rep.eta,
+                    "kraus_dt": kraus_rep.dt,
+                    "kraus_regime": kraus_rep.regime.as_str(),
+                    "kraus_alpha_zeno": kraus_rep.alpha_zeno,
+                    "kraus_beta_weak": kraus_rep.beta_weak,
+                    "kraus_gamma_ior": kraus_rep.gamma_ior,
+                    "kraus_prob_m": kraus_rep.prob_m,
+                    "kraus_surprise": kraus_rep.kraus_surprise,
+                    "kraus_von_neumann_entropy": kraus_rep.von_neumann_entropy,
+                    "kraus_purity": kraus_rep.purity,
+                    "kraus_coherence_l1": kraus_rep.coherence_l1,
+                    "kraus_coherence_preservation": kraus_rep.coherence_preservation,
+                    "kraus_shadow_mass": kraus_rep.shadow_mass,
+                    "kraus_trace_excluded_flux": kraus_rep.trace_excluded_flux,
+                    "kraus_backaction_trace_dist": kraus_rep.backaction_trace_dist,
+                    "kraus_zeno_survival_prob": kraus_rep.zeno_survival_prob,
+                    "kraus_thermal_trail": kraus_rep.thermal_trail,
+                    "kraus_retro_valid": kraus_rep.retro_valid,
+                    "kraus_retro_shadow_shift": kraus_rep.retro_shadow_shift,
+                    "kraus_retro_imag_norm": kraus_rep.retro_imag_norm,
+                    "kraus_retro_weak_values_re": kraus_rep.retro_weak_values_re,
+                    "kraus_retro_weak_values_im": kraus_rep.retro_weak_values_im,
+                    "kraus_anomalous_weak_value": kraus_rep.anomalous_weak_value,
+                    "kraus_povm_completeness_err": kraus_rep.povm_completeness_err,
+                    "kraus_rho_diag": kraus_rep.rho_diag,
+                    "kraus_recommended_ior_boost": kraus_rep.recommended_ior_boost,
+                    "kraus_recommended_focus_module": kraus_rep.recommended_focus_module,
+                    "kraus_dwell_ticks": kraus_rep.dwell_ticks,
+                    "kraus_sha256": kraus.sha256_hash(),
                 })
             }
             Request::Sleep {
@@ -1951,6 +2061,7 @@ fn main() {
                     rebuild_balanced_swr_replay(&core_anchors, &learned_anchors);
 
                 let rep = mind.disconnected_sleep_cycle();
+                kraus.sleep_decohere(0.35);
                 total_sleeps += 1;
 
                 // Entrenamiento exclusivo en sueño del ensamble dual Dale (`A` y `B`) con submuestreo complementario
@@ -2015,6 +2126,10 @@ fn main() {
                     "residual_sha256": residual_head.sha256_hash(),
                     "residual_b_sha256": residual_head_b.sha256_hash(),
                     "metacog_sha256": metacog.sha256_hash(),
+                    "kraus_sha256": kraus.sha256_hash(),
+                    "kraus_von_neumann_entropy": kraus.rho.von_neumann_entropy(),
+                    "kraus_purity": kraus.rho.purity(),
+                    "kraus_coherence_l1": kraus.rho.coherence_l1(),
                     "metabolic_energy": mind.body.metabolic_energy,
                     "core_retention_acc": core_ret,
                     "learned_llm_retention_acc": llm_ret,
@@ -2339,6 +2454,14 @@ fn main() {
                     "residual_b_sha256": residual_head_b.sha256_hash(),
                 })
             }
+            Request::KrausStatus => {
+                let inv = kraus.verify_invariants();
+                serde_json::json!({
+                    "ok": inv.is_ok(),
+                    "invariant_error": inv.err(),
+                    "kraus": kraus.status_json(),
+                })
+            }
             Request::EvalRetention => {
                 serde_json::json!({
                     "ok": true,
@@ -2353,6 +2476,7 @@ fn main() {
                     "w0_sha256": mind.core_readonly().sha256_hash(),
                     "residual_sha256": residual_head.sha256_hash(),
                     "residual_b_sha256": residual_head_b.sha256_hash(),
+                    "kraus_sha256": kraus.sha256_hash(),
                     "dale_violations": mind.core_readonly().dale_violations() + residual_head.dale_violations() + residual_head_b.dale_violations(),
                 })
             }
@@ -2372,6 +2496,8 @@ fn main() {
                     "residual_sha256": residual_head.sha256_hash(),
                     "residual_b_sha256": residual_head_b.sha256_hash(),
                     "metacog_sha256": metacog.sha256_hash(),
+                    "kraus_sha256": kraus.sha256_hash(),
+                    "kraus_status": kraus.status_json(),
                     "metabolic_energy": mind.body.metabolic_energy,
                     "fast_norm_a": mind.layer1.fast.frob_norm_a(),
                     "abs_cos_ab": mind.layer1.fast.abs_cosine_ab(),
@@ -2399,6 +2525,7 @@ fn main() {
                     &residual_head,
                     &residual_head_b,
                     &metacog,
+                    &kraus,
                 );
                 match atomic_write_json(&path, &state) {
                     Ok(()) => serde_json::json!({
@@ -2411,6 +2538,7 @@ fn main() {
                         "residual_sha256": state.residual_sha256,
                         "residual_b_sha256": state.residual_b_sha256,
                         "metacog_sha256": state.metacog_sha256,
+                        "kraus_sha256": state.kraus_sha256,
                         "tick_counter": state.tick_counter,
                     }),
                     Err(e) => serde_json::json!({"ok": false, "error": format!("{e}")}),
@@ -2431,6 +2559,8 @@ fn main() {
                     "residual_sha256": residual_head.sha256_hash(),
                     "residual_b_sha256": residual_head_b.sha256_hash(),
                     "metacog_sha256": metacog.sha256_hash(),
+                    "kraus_sha256": kraus.sha256_hash(),
+                    "kraus_status": kraus.status_json(),
                     "dale_violations": mind.core_readonly().dale_violations() + residual_head.dale_violations() + residual_head_b.dale_violations(),
                     "residual_dale_synapses": total_res_syn,
                     "loops_broken": mind.layer3.loops_broken,
@@ -2538,8 +2668,9 @@ mod tests {
             &bundle.residual_head,
             &bundle.residual_head_b,
             &bundle.metacog,
+            &bundle.kraus,
         );
-        atomic_write_json(&tmp_str, &state).expect("save v4 failed");
+        atomic_write_json(&tmp_str, &state).expect("save v6 failed");
 
         // Cargar una mente completamente nueva desde disco
         let mut restored = build_mind(0xB701, Some(&tmp_str));
@@ -2563,6 +2694,11 @@ mod tests {
             bundle.residual_head.sha256_hash()
         );
         assert_eq!(restored.metacog.sha256_hash(), bundle.metacog.sha256_hash());
+        assert_eq!(restored.kraus.sha256_hash(), bundle.kraus.sha256_hash());
+        assert_eq!(
+            restored.kraus.rho.frobenius_norm_diff(&bundle.kraus.rho),
+            0.0
+        );
         assert_eq!(restored.mind.core_readonly().sha256_hash().len(), 64);
         assert_eq!(
             restored.mind.core_readonly().w_e,
@@ -2664,6 +2800,7 @@ mod tests {
             &bundle.residual_head,
             &bundle.residual_head_b,
             &bundle.metacog,
+            &bundle.kraus,
         );
         // Alterar un solo peso sin actualizar el hash SHA-256
         state.core.w_e[0] += 0.01;
@@ -2681,6 +2818,7 @@ mod tests {
             &bundle.residual_head,
             &bundle.residual_head_b,
             &bundle.metacog,
+            &bundle.kraus,
         );
         if let Some(mc) = &mut state2.metacog {
             mc.b_out += 0.25;
@@ -2872,6 +3010,7 @@ mod tests {
             &bundle.residual_head,
             &bundle.residual_head_b,
             &bundle.metacog,
+            &bundle.kraus,
         );
         legacy_state.version = 3;
         legacy_state.residual_head = None;
@@ -2880,6 +3019,8 @@ mod tests {
         legacy_state.residual_b_sha256 = None;
         legacy_state.metacog = None;
         legacy_state.metacog_sha256 = None;
+        legacy_state.kraus = None;
+        legacy_state.kraus_sha256 = None;
         for p in &mut legacy_state.hopfield.prototypes {
             p.vec.truncate(64);
             p.target_class = None;
@@ -3334,10 +3475,13 @@ mod tests {
             &bundle.residual_head,
             &bundle.residual_head_b,
             &bundle.metacog,
+            &bundle.kraus,
         );
         st.version = 4;
         st.residual_head_b = None;
         st.residual_b_sha256 = None;
+        st.kraus = None;
+        st.kraus_sha256 = None;
         let mut mc_v4 = bundle.metacog.clone();
         mc_v4.w_lin.truncate(12);
         for row in &mut mc_v4.w_hid {
@@ -3348,10 +3492,11 @@ mod tests {
         let w0_orig = st.w0_sha256.clone();
 
         let restored = LivePersistentMind::restore_from_state(st)
-            .expect("v4 (12D) -> v5 (16D) migration failed");
+            .expect("v4 (12D) -> v6 (16D + Kraus) migration failed");
         assert_eq!(restored.mind.core_readonly().sha256_hash(), w0_orig);
         assert_eq!(restored.metacog.w_lin.len(), META_FEAT_DIM);
         assert_eq!(restored.residual_head_b.dale_violations(), 0);
+        assert!(restored.kraus.verify_invariants().is_ok());
         // Perturbación pura de segundo orden no cambia predicción ni peso de primer orden
         let f = build_meta_features_v5(
             0.88, 0.70, 0.16, 0.05, 0.85, 0.15, 0.10, 0.05, 0.84, 1.8, 0.84, 0.0, 0.06, 0.70, 0.88,
@@ -3362,5 +3507,261 @@ mod tests {
             .metacog
             .predict_with_perturbation(&f, Some("invert"), 42);
         assert!(((p_clean.meta_p_correct + p_inv.meta_p_correct) - 1.0).abs() < 1e-9);
+    }
+
+    fn base_kraus_input(tick: usize, observed_module: usize) -> KrausStepInput {
+        KrausStepInput {
+            tick,
+            observed_module,
+            epistemic_uncertainty: [0.30, 0.45, 0.25, 0.60, 0.35, 0.40],
+            ior_penalties: [0.0; K_MODULES],
+            top_down_reorient: [0.0; K_MODULES],
+            top_down_inhibition: [0.0; K_MODULES],
+            kuramoto_coherence: 0.72,
+            meta_p_correct: 0.55,
+            meta_epistemic_uncertainty: 0.28,
+            dual_head_js: 0.14,
+            contradiction: 0.0,
+            loop_detected: false,
+            lamp_strength_override: None,
+            zeno_dt_override: None,
+            shadow_kick_module: None,
+        }
+    }
+
+    #[test]
+    fn test_kraus_povm_exact_formula_completeness_and_psd() {
+        use kraus_povm::{
+            build_povm_kraus, kraus_luders_update, povm_completeness_error, MatC, C64,
+        };
+        let phases = [0.1, -0.3, 0.4, 0.2, -0.2, 0.5];
+        for &eta in &[0.10, 0.25, 0.50, 0.75, 0.96] {
+            let err = povm_completeness_error(eta, &phases);
+            assert!(err < 1e-13, "POVM completeness err={err:.3e} for eta={eta}");
+        }
+
+        // Verificar unitariedad exacta exp(-i H dt) incluso con eigenvalores degenerados
+        let mut h = MatC::zero();
+        for (i, row) in h.data.iter_mut().enumerate() {
+            row[i] = C64::new(0.5, 0.0); // degeneración total en la diagonal
+        }
+        for j in 0..K_MODULES {
+            for k in (j + 1)..K_MODULES {
+                let e = C64::exp_i(0.37 * (k - j) as f64).scale(0.4 / (K_MODULES as f64).sqrt());
+                h.data[j][k] = e;
+                h.data[k][j] = e.conj();
+            }
+        }
+        let u = MatC::unitary_exp_minus_i_dt(&h, 0.73);
+        let u_err = u.dagger().matmul(&u).frobenius_norm_diff(&MatC::identity());
+        assert!(u_err < 1e-12, "Unitarity err={u_err:.3e}");
+
+        // Verificar fórmula exacta rho' = M_m rho M_m^dagger / Tr(M_m^dagger M_m rho) y invariantes
+        let mut rho = MatC::zero();
+        let inv_k = 1.0 / K_MODULES as f64;
+        for (i, row) in rho.data.iter_mut().enumerate() {
+            for (j, cell) in row.iter_mut().enumerate() {
+                *cell = C64::exp_i(0.25 * (i as f64 - j as f64)).scale(inv_k);
+            }
+        }
+        let m_op = build_povm_kraus(2, 0.62, &phases);
+        let (rho_p, prob_m, surp) = kraus_luders_update(&rho, &m_op);
+        let expected_den = m_op.dagger().matmul(&m_op).matmul(&rho).trace().re;
+        let expected_rho = m_op
+            .matmul(&rho)
+            .matmul(&m_op.dagger())
+            .scale(1.0 / expected_den);
+        assert!((prob_m - expected_den).abs() < 1e-13);
+        assert!((surp + prob_m.ln()).abs() < 1e-13);
+        assert!(rho_p.frobenius_norm_diff(&expected_rho) < 1e-13);
+        assert!(rho_p.hermiticity_error() < 1e-13);
+        assert!(rho_p.trace_error() < 1e-13);
+        assert!(rho_p.min_eigenvalue() >= -1e-12);
+    }
+
+    #[test]
+    fn test_weak_measurement_preserves_coherence_vs_strong_collapse() {
+        let mut eng_w = KrausPovmEngine::new();
+        let mut eng_s = KrausPovmEngine::new();
+        let mut coh_pres_w = 0.0;
+        let mut coh_pres_s = 0.0;
+        let mut dist_w = 0.0;
+        let mut dist_s = 0.0;
+        let steps = 16usize;
+
+        for t in 0..steps {
+            let mut iw = base_kraus_input(t, 2);
+            iw.lamp_strength_override = Some(0.22);
+            iw.zeno_dt_override = Some(0.45);
+            let rw = eng_w.step(&iw);
+
+            let mut is = base_kraus_input(t, 2);
+            is.lamp_strength_override = Some(0.96);
+            is.zeno_dt_override = Some(0.45);
+            let rs = eng_s.step(&is);
+
+            assert!(eng_w.verify_invariants().is_ok());
+            assert!(eng_s.verify_invariants().is_ok());
+            if t >= 2 {
+                coh_pres_w += rw.coherence_preservation;
+                coh_pres_s += rs.coherence_preservation;
+                dist_w += rw.backaction_trace_dist;
+                dist_s += rs.backaction_trace_dist;
+            }
+        }
+        assert!(
+            coh_pres_w > coh_pres_s,
+            "weak coh_pres={coh_pres_w:.4} should beat strong={coh_pres_s:.4}"
+        );
+        assert!(
+            dist_w < dist_s,
+            "weak backaction={dist_w:.4} should be < strong={dist_s:.4}"
+        );
+    }
+
+    #[test]
+    fn test_retrospective_weak_value_thermal_trail_detects_shadow_perturbation() {
+        let run_case = |eta: f64, kick: Option<(usize, f64)>| -> (f64, f64, f64) {
+            let mut eng = KrausPovmEngine::new();
+            let mut aw4_re = 0.0;
+            let mut aw4_im = 0.0;
+            let mut shadow_shift = 0.0;
+            for t in 0..6 {
+                let mut inp = base_kraus_input(t, 1);
+                inp.lamp_strength_override = Some(eta);
+                inp.zeno_dt_override = Some(0.48);
+                if t == 3 {
+                    inp.shadow_kick_module = kick;
+                }
+                let rep = eng.step(&inp);
+                if t == 4 && rep.retro_valid {
+                    aw4_re = rep.retro_weak_values_re[4];
+                    aw4_im = rep.retro_weak_values_im[4];
+                    shadow_shift = rep.retro_shadow_shift;
+                }
+            }
+            (aw4_re, aw4_im, shadow_shift)
+        };
+
+        let (wq_re, wq_im, wq_sh) = run_case(0.22, None);
+        let (wk_re, wk_im, _) = run_case(0.22, Some((4, 1.8)));
+        let (sq_re, sq_im, sq_sh) = run_case(0.96, None);
+        let (sk_re, sk_im, _) = run_case(0.96, Some((4, 1.8)));
+
+        let weak_shadow_delta = ((wk_re - wq_re).powi(2) + (wk_im - wq_im).powi(2)).sqrt();
+        let strong_shadow_delta = ((sk_re - sq_re).powi(2) + (sk_im - sq_im).powi(2)).sqrt();
+        assert!(
+            weak_shadow_delta > 0.015,
+            "weak retrospective shadow delta on module 4 too small: {weak_shadow_delta:.4}"
+        );
+        assert!(
+            weak_shadow_delta > strong_shadow_delta * 2.5,
+            "weak shadow delta ({weak_shadow_delta:.4}) should exceed 2.5x strong collapse ({strong_shadow_delta:.4}); wq_sh={wq_sh:.4} sq_sh={sq_sh:.4}"
+        );
+    }
+
+    #[test]
+    fn test_quantum_zeno_hold_vs_anti_zeno_escape_dynamics() {
+        let prepare_focus = || {
+            let mut eng = KrausPovmEngine::new();
+            for t in 0..5 {
+                let mut prep = base_kraus_input(t, 0);
+                prep.lamp_strength_override = Some(0.95);
+                prep.zeno_dt_override = Some(0.08);
+                let _ = eng.step(&prep);
+            }
+            eng
+        };
+
+        // Experimento canónico a tiempo total fijo T = 1.20:
+        // Brazo Zenón: 12 mediciones rápidas y fuertes (dt = 0.10, eta = 0.96)
+        let mut eng_z = prepare_focus();
+        let mut zeno_final = 0.0;
+        for t in 5..17 {
+            let mut inp = base_kraus_input(t, 0);
+            inp.lamp_strength_override = Some(0.96);
+            inp.zeno_dt_override = Some(0.10);
+            let rep = eng_z.step(&inp);
+            zeno_final = rep.rho_diag[0];
+        }
+
+        // Brazo Anti-Zenón: 1 intervalo largo y débil (dt = 1.20, eta = 0.15)
+        let mut eng_a = prepare_focus();
+        let mut inp_a = base_kraus_input(5, 0);
+        inp_a.lamp_strength_override = Some(0.15);
+        inp_a.zeno_dt_override = Some(1.20);
+        let rep_a = eng_a.step(&inp_a);
+        let anti_zeno_surv = rep_a.zeno_survival_prob;
+
+        assert!(
+            zeno_final > 0.90 && anti_zeno_surv < zeno_final - 0.30,
+            "expected Zeno hold ({zeno_final:.3}) >> Anti-Zeno ({anti_zeno_surv:.3})"
+        );
+    }
+
+    #[test]
+    fn test_abg_arbitrator_switches_zeno_and_anti_zeno() {
+        use kraus_povm::ZenoRegime;
+        let mut eng = KrausPovmEngine::new();
+
+        // Alta certeza, sin contradicción ni bucle -> régimen Zenón
+        let mut hold_inp = base_kraus_input(0, 0);
+        hold_inp.meta_p_correct = 0.97;
+        hold_inp.meta_epistemic_uncertainty = 0.02;
+        hold_inp.dual_head_js = 0.01;
+        hold_inp.contradiction = 0.0;
+        let r_hold = eng.step(&hold_inp);
+        assert_eq!(r_hold.regime, ZenoRegime::ZenoHold);
+        assert!(r_hold.eta >= 0.65);
+
+        // Bucle detectado + contradicción + dwell alto -> régimen Anti-Zenón con boost IOR
+        let mut esc_inp = base_kraus_input(1, 0);
+        esc_inp.meta_p_correct = 0.20;
+        esc_inp.meta_epistemic_uncertainty = 0.72;
+        esc_inp.dual_head_js = 0.60;
+        esc_inp.contradiction = 0.85;
+        esc_inp.loop_detected = true;
+        esc_inp.ior_penalties[0] = 1.4;
+        let r_esc = eng.step(&esc_inp);
+        assert_eq!(r_esc.regime, ZenoRegime::AntiZenoExplore);
+        assert!(r_esc.recommended_ior_boost > 0.5);
+        assert!(r_esc.dt > r_hold.dt);
+    }
+
+    #[test]
+    fn test_kraus_checkpoint_v6_bit_exact_and_tamper_rejected() {
+        let mut bundle = build_fresh_mind(0xBA01);
+        for t in 0..10 {
+            let inp = base_kraus_input(t, t % K_MODULES);
+            let _ = bundle.kraus.step(&inp);
+        }
+        let mut st = bundle.mind.export_state(
+            bundle.tick_counter,
+            bundle.total_sleeps,
+            &bundle.core_anchors,
+            &bundle.learned_anchors,
+            &bundle.hopfield,
+            &bundle.residual_head,
+            &bundle.residual_head_b,
+            &bundle.metacog,
+            &bundle.kraus,
+        );
+        assert_eq!(st.version, 6);
+        let h_orig = bundle.kraus.sha256_hash();
+        let restored =
+            LivePersistentMind::restore_from_state(st.clone()).expect("v6 Kraus restore failed");
+        assert_eq!(restored.kraus.sha256_hash(), h_orig);
+        assert_eq!(
+            restored.kraus.rho.frobenius_norm_diff(&bundle.kraus.rho),
+            0.0
+        );
+
+        // Alterar una sola entrada de rho sin actualizar kraus_sha256 debe ser rechazado
+        if let Some(kp) = &mut st.kraus {
+            kp.rho.data[0][0].re += 0.01;
+        }
+        let bad = LivePersistentMind::restore_from_state(st);
+        assert!(bad.is_err());
+        assert!(bad.unwrap_err().contains("kraus_povm"));
     }
 }

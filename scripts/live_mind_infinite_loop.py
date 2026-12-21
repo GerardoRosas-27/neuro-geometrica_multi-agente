@@ -2216,6 +2216,19 @@ class LivingMindRunnerV3:
             "last_meta_p_correct": 0.5,
             "last_meta_action": "FAST_COMMIT",
             "last_js_disagreement_3way": 0.0,
+            "kraus_eta": 0.45,
+            "kraus_regime": "WEAK_SUPERPOSITION",
+            "kraus_alpha_zeno": 0.3333,
+            "kraus_beta_weak": 0.3333,
+            "kraus_gamma_ior": 0.3333,
+            "kraus_von_neumann_entropy": round(math.log(6.0), 4),
+            "kraus_purity": round(1.0 / 6.0, 4),
+            "kraus_coherence_l1": 0.0,
+            "kraus_surprise": 0.0,
+            "kraus_shadow_mass": 0.0,
+            "kraus_thermal_trail": 0.0,
+            "kraus_zeno_survival_prob": 0.0,
+            "kraus_sha256": str(self.rust.boot_info.get("kraus_sha256", "")),
         }
         self.started_at = utc_now()
 
@@ -2376,6 +2389,19 @@ class LivingMindRunnerV3:
                     "last_dual_head_js": round(float(last_rust.get("dual_head_js", 0.0)), 4),
                     "last_hop_purity": round(float(last_rust.get("hop_purity", 0.0)), 4),
                     "aci_alpha_t": round(float(last_rust.get("aci_alpha_t", 0.10)), 4),
+                    "kraus_eta": round(float(last_rust.get("kraus_eta", self.last_rust_state.get("kraus_eta", 0.45))), 4),
+                    "kraus_regime": str(last_rust.get("kraus_regime", self.last_rust_state.get("kraus_regime", "WEAK_SUPERPOSITION"))),
+                    "kraus_alpha_zeno": round(float(last_rust.get("kraus_alpha_zeno", self.last_rust_state.get("kraus_alpha_zeno", 0.3333))), 4),
+                    "kraus_beta_weak": round(float(last_rust.get("kraus_beta_weak", self.last_rust_state.get("kraus_beta_weak", 0.3333))), 4),
+                    "kraus_gamma_ior": round(float(last_rust.get("kraus_gamma_ior", self.last_rust_state.get("kraus_gamma_ior", 0.3333))), 4),
+                    "kraus_von_neumann_entropy": round(float(last_rust.get("kraus_von_neumann_entropy", self.last_rust_state.get("kraus_von_neumann_entropy", 0.0))), 4),
+                    "kraus_purity": round(float(last_rust.get("kraus_purity", self.last_rust_state.get("kraus_purity", 0.0))), 4),
+                    "kraus_coherence_l1": round(float(last_rust.get("kraus_coherence_l1", self.last_rust_state.get("kraus_coherence_l1", 0.0))), 4),
+                    "kraus_surprise": round(float(last_rust.get("kraus_surprise", self.last_rust_state.get("kraus_surprise", 0.0))), 4),
+                    "kraus_shadow_mass": round(float(last_rust.get("kraus_shadow_mass", self.last_rust_state.get("kraus_shadow_mass", 0.0))), 4),
+                    "kraus_thermal_trail": round(float(last_rust.get("kraus_thermal_trail", self.last_rust_state.get("kraus_thermal_trail", 0.0))), 4),
+                    "kraus_zeno_survival_prob": round(float(last_rust.get("kraus_zeno_survival_prob", self.last_rust_state.get("kraus_zeno_survival_prob", 0.0))), 4),
+                    "kraus_sha256": str(last_rust.get("kraus_sha256", self.last_rust_state.get("kraus_sha256", ""))),
                 }
             )
         vault_retr = self.vault.audit_vault_retrieval_rate()
@@ -2383,7 +2409,7 @@ class LivingMindRunnerV3:
         unseen_rem = self.llm.count_unseen_train_items(set(self.vault.entries.keys()))
         ma = self.last_metacog_audit
         status = {
-            "version": "ECHO-AST-3L-LIVE v5.0",
+            "version": "ECHO-AST-3L-LIVE v6.0",
             "status": "RUNNING" if not self.stop_requested else "STOPPED",
             "phase": phase,
             "pid": os.getpid(),
@@ -2479,6 +2505,12 @@ class LivingMindRunnerV3:
                 "fisher_omega_sha256": str(rust_sleep.get("fisher_omega_sha256", "")),
                 "residual_sha256": str(rust_sleep.get("residual_sha256", "")),
                 "metacog_sha256": str(rust_sleep.get("metacog_sha256", "")),
+                "kraus_sha256": str(rust_sleep.get("kraus_sha256", "")),
+                "kraus_von_neumann_entropy": round(
+                    float(rust_sleep.get("kraus_von_neumann_entropy", 0.0)), 4
+                ),
+                "kraus_purity": round(float(rust_sleep.get("kraus_purity", 0.0)), 4),
+                "kraus_coherence_l1": round(float(rust_sleep.get("kraus_coherence_l1", 0.0)), 4),
                 "dale_violations": int(rust_sleep.get("dale_violations", 0)),
                 "core_retention_acc": round(float(rust_sleep.get("core_retention_acc", 1.0)), 4),
                 "learned_linear_w0_retention_acc": round(
@@ -2556,7 +2588,7 @@ class LivingMindRunnerV3:
         unseen_rem = self.llm.count_unseen_train_items(set(self.vault.entries.keys()))
         ma = self.last_metacog_audit
         sleep_summary = {
-            "version": "v5.0",
+            "version": "v6.0",
             "sleep_id": sleep_id,
             "timestamp": utc_now(),
             "reason": reason,
@@ -2588,6 +2620,12 @@ class LivingMindRunnerV3:
             "rust_w0_sha256_after": str(rust_sleep.get("w0_sha256_after", "")),
             "rust_ewc_anchor_sha256": str(rust_sleep.get("ewc_anchor_sha256", "")),
             "rust_fisher_omega_sha256": str(rust_sleep.get("fisher_omega_sha256", "")),
+            "rust_kraus_sha256": str(rust_sleep.get("kraus_sha256", "")),
+            "kraus_von_neumann_entropy": round(
+                float(rust_sleep.get("kraus_von_neumann_entropy", 0.0)), 4
+            ),
+            "kraus_purity": round(float(rust_sleep.get("kraus_purity", 0.0)), 4),
+            "kraus_coherence_l1": round(float(rust_sleep.get("kraus_coherence_l1", 0.0)), 4),
             "rust_residual_sha256": str(rust_sleep.get("residual_sha256", "")),
             "rust_residual_b_sha256": str(rust_sleep.get("residual_b_sha256", "")),
             "rust_metacog_sha256": str(rust_sleep.get("metacog_sha256", "")),
@@ -3171,6 +3209,13 @@ class LivingMindRunnerV3:
                     "meta_p_correct": round(meta_p_correct, 4),
                     "meta_action": meta_action,
                     "aci_alpha_t": round(float(res.get("aci_alpha_t", 0.10)), 4),
+                    "kraus_eta": round(float(res.get("kraus_eta", 0.45)), 4),
+                    "kraus_regime": str(res.get("kraus_regime", "WEAK_SUPERPOSITION")),
+                    "kraus_von_neumann_entropy": round(float(res.get("kraus_von_neumann_entropy", 0.0)), 4),
+                    "kraus_purity": round(float(res.get("kraus_purity", 0.0)), 4),
+                    "kraus_coherence_l1": round(float(res.get("kraus_coherence_l1", 0.0)), 4),
+                    "kraus_thermal_trail": round(float(res.get("kraus_thermal_trail", 0.0)), 4),
+                    "kraus_zeno_survival_prob": round(float(res.get("kraus_zeno_survival_prob", 0.0)), 4),
                     "metacog_verify_note": verify_note,
                     "structural_gate_passed": structural_gate_passed,
                     "w0_self_doubt_only": bool(res.get("w0_self_doubt_only", False)),
@@ -3191,6 +3236,15 @@ class LivingMindRunnerV3:
             self.total_loops_broken = int(res.get("loops_broken_total", self.total_loops_broken))
             most_uncertain = int(res.get("most_uncertain_module", 0))
             unc_vec = res.get("epistemic_uncertainty", unc_vec)
+            # Cierre del lazo Anti-Zenón / rastro térmico en Python:
+            # cuando el árbitro Kraus pide exploración, dirigir el foco hacia el módulo en sombra con menor masa en rho.
+            if (
+                str(res.get("kraus_regime", "")) == "ANTI_ZENO_EXPLORE"
+                or float(res.get("kraus_thermal_trail", 0.0)) > 0.35
+            ):
+                rho_diag = res.get("kraus_rho_diag")
+                if isinstance(rho_diag, list) and len(rho_diag) == 6:
+                    most_uncertain = int(min(range(6), key=lambda k: float(rho_diag[k])))
 
             if self.total_ticks % 4 == 0 or self.llm.live_http_enabled:
                 audit_r = self.rust.send({"cmd": "metacog_audit"})

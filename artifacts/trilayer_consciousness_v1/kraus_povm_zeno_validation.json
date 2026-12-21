@@ -1,0 +1,279 @@
+{
+  "version": "ECHO-AST-3L-LIVE v6.0 (Kraus/POVM + Weak Measurement + Zeno/Anti-Zeno)",
+  "timestamp_utc": "2026-12-21T06:46:49Z",
+  "seeds": [
+    "0xba00",
+    "0xba01",
+    "0xba02",
+    "0xba03",
+    "0xba04",
+    "0xba05",
+    "0xba06",
+    "0xba07"
+  ],
+  "test_1_axioms_and_persistence": {
+    "passed": true,
+    "py_ref_max_err": 3.850363260181595e-16,
+    "rust_hermiticity_error": 0.0,
+    "rust_trace_error": 2.220446049250313e-16,
+    "rust_povm_completeness_error": 4.002966042486721e-16,
+    "rust_min_eigenvalue": 0.04100203316934739,
+    "restore_max_diag_diff": 0.0,
+    "tamper_rejected": true
+  },
+  "test_2_weak_vs_strong": {
+    "passed": true,
+    "weak_coherence_preservation": {
+      "mean": 0.9516222581709215,
+      "ci95": [
+        0.9507442708357331,
+        0.9532046970263943
+      ]
+    },
+    "strong_coherence_preservation": {
+      "mean": 0.6260931699237715,
+      "ci95": [
+        0.615827076551089,
+        0.6427734254826701
+      ]
+    },
+    "coherence_wins": 8,
+    "coherence_p_one_sided": 0.00390625,
+    "weak_backaction_trace_dist": {
+      "mean": 0.1698669757168923,
+      "ci95": [
+        0.16911836163729443,
+        0.17109117844116392
+      ]
+    },
+    "strong_backaction_trace_dist": {
+      "mean": 0.7843124676567739,
+      "ci95": [
+        0.7822733003890816,
+        0.7873299699381652
+      ]
+    },
+    "backaction_wins": 8,
+    "backaction_p_one_sided": 0.00390625,
+    "weak_bayesian_focus_gain": {
+      "mean": 0.6943018138114022,
+      "ci95": [
+        0.6700656962504201,
+        0.7071607621647331
+      ]
+    }
+  },
+  "test_3_retrospective_shadow": {
+    "passed": true,
+    "weak_auroc": {
+      "mean": 1.0,
+      "ci95": [
+        1.0,
+        1.0
+      ]
+    },
+    "strong_auroc": {
+      "mean": 1.0,
+      "ci95": [
+        1.0,
+        1.0
+      ]
+    },
+    "weak_shadow_delta": {
+      "mean": 0.01748489571085879,
+      "ci95": [
+        0.014888024515209769,
+        0.02035812000290132
+      ]
+    },
+    "strong_shadow_delta": {
+      "mean": 0.007328428198379557,
+      "ci95": [
+        0.006031506583597652,
+        0.008790179536276966
+      ]
+    },
+    "delta_wins": 8,
+    "delta_p_one_sided": 0.00390625
+  },
+  "test_4_zeno_sweep": {
+    "passed": true,
+    "protocol": "2-tick focus prep + single dark-interval probe (multi-step fixed T=1.20 verified in Rust test)",
+    "zeno_survival_mean": 0.9891435535845257,
+    "anti_zeno_survival_mean": 0.36163037903092543,
+    "spearman_rho": {
+      "mean": 1.0,
+      "ci95": [
+        1.0,
+        1.0
+      ]
+    },
+    "curve": [
+      {
+        "label": "Zeno (dt=0.10, \u03b7=0.96)",
+        "dt": 0.1,
+        "eta": 0.96,
+        "survival_mean": 0.9891435535845257,
+        "ci95": [
+          0.9890725404478814,
+          0.9892179014200126
+        ]
+      },
+      {
+        "label": "Near-Zeno (dt=0.20, \u03b7=0.78)",
+        "dt": 0.2,
+        "eta": 0.78,
+        "survival_mean": 0.9603842801489224,
+        "ci95": [
+          0.9601280930144396,
+          0.960658307826009
+        ]
+      },
+      {
+        "label": "Mid (dt=0.35, \u03b7=0.55)",
+        "dt": 0.35,
+        "eta": 0.55,
+        "survival_mean": 0.8869881112318605,
+        "ci95": [
+          0.8862868547918452,
+          0.8877381159909465
+        ]
+      },
+      {
+        "label": "Weak (dt=0.65, \u03b7=0.30)",
+        "dt": 0.65,
+        "eta": 0.3,
+        "survival_mean": 0.6699556978898558,
+        "ci95": [
+          0.6682659599996507,
+          0.6717674303978926
+        ]
+      },
+      {
+        "label": "Anti-Zeno (dt=1.15, \u03b7=0.12)",
+        "dt": 1.15,
+        "eta": 0.12,
+        "survival_mean": 0.36163037903092543,
+        "ci95": [
+          0.36075902486046574,
+          0.36256969772980785
+        ]
+      }
+    ]
+  },
+  "test_5_abg_arbitrator": {
+    "passed": true,
+    "arms": {
+      "ARBITRATED_ABG": {
+        "goal_hold": {
+          "mean": 0.41941701588798724,
+          "ci95": [
+            0.41070549424387437,
+            0.42692102706882634
+          ]
+        },
+        "trap_escape": {
+          "mean": 0.8315160258145767,
+          "ci95": [
+            0.8104544001429501,
+            0.8501939859898705
+          ]
+        },
+        "composite": {
+          "mean": 0.625466520851282,
+          "ci95": [
+            0.6133534601247254,
+            0.6365320002680213
+          ]
+        },
+        "anti_zeno_frac": {
+          "mean": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "ALWAYS_ZENO": {
+        "goal_hold": {
+          "mean": 0.5349908385518464,
+          "ci95": [
+            0.5313993094928001,
+            0.5378570226766398
+          ]
+        },
+        "trap_escape": {
+          "mean": 0.31243400258074894,
+          "ci95": [
+            0.29982509188117035,
+            0.3225937297128244
+          ]
+        },
+        "composite": {
+          "mean": 0.42371242056629765,
+          "ci95": [
+            0.41846583201635623,
+            0.4286342330218832
+          ]
+        },
+        "anti_zeno_frac": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "ALWAYS_ANTIZENO": {
+        "goal_hold": {
+          "mean": 0.2647752773909219,
+          "ci95": [
+            0.26069049159619345,
+            0.2678378613902333
+          ]
+        },
+        "trap_escape": {
+          "mean": 0.8080463216591632,
+          "ci95": [
+            0.7950908627948099,
+            0.8204182524311142
+          ]
+        },
+        "composite": {
+          "mean": 0.5364107995250426,
+          "ci95": [
+            0.5286755553875764,
+            0.5437436842192855
+          ]
+        },
+        "anti_zeno_frac": {
+          "mean": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    "wins_vs_always_zeno": 8,
+    "p_vs_always_zeno_one_sided": 0.00390625,
+    "wins_vs_always_antizeno": 8,
+    "p_vs_always_antizeno_one_sided": 0.00390625
+  },
+  "test_6_live_end_to_end": {
+    "passed": true,
+    "sleeps_completed": 2,
+    "dialogues_logged": 17,
+    "dale_violations": 0,
+    "w0_immutable_verified": true,
+    "core_retention_acc": 1.0,
+    "kraus_sha256_present": true,
+    "kraus_sleep_fields_ok": true,
+    "kraus_dialogue_fields_ok": true,
+    "final_kraus_von_neumann_entropy": 1.7496,
+    "final_kraus_purity": 0.1813
+  },
+  "passed_count": 6,
+  "passed_all": true,
+  "elapsed_s": 21.38
+}
