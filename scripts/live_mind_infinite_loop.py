@@ -2262,6 +2262,7 @@ class LivingMindRunnerV3:
             "kraus_zeno_survival_prob": 0.0,
             "kraus_sha256": str(self.rust.boot_info.get("kraus_sha256", "")),
             "micelio_action": "nutrientes",
+            "micelio_selection_mode": str(getattr(args, "micelio_mode", "meta_champion") or "meta_champion"),
             "micelio_confidence": 0.5,
             "micelio_pred_error_ema": 0.0,
             "micelio_anomaly": 0.0,
@@ -2273,6 +2274,12 @@ class LivingMindRunnerV3:
             "micelio_povm_completeness_err": 0.0,
             "micelio_sha256": str(self.rust.boot_info.get("micelio_sha256", "")),
         }
+        m_mode = self.last_rust_state["micelio_selection_mode"]
+        cfg_r = self.rust.send({"cmd": "micelio_configure", "selection_mode": m_mode})
+        if cfg_r.get("ok"):
+            ms = cfg_r.get("micelio", {})
+            self.last_rust_state["micelio_selection_mode"] = str(ms.get("selection_mode", m_mode))
+            self.last_rust_state["micelio_sha256"] = str(ms.get("sha256", self.last_rust_state["micelio_sha256"]))
         self.started_at = utc_now()
 
         integrity = self.vault.audit_exact_content_integrity()
@@ -3423,6 +3430,7 @@ def main() -> None:
     ap.add_argument("--llm-api-key", type=str, default="", help="API key opcional del LLM externo")
     ap.add_argument("--llm-model", type=str, default="", help="Nombre del modelo LLM externo")
     ap.add_argument("--llm-max-tokens", type=int, default=120, help="Límite de tokens por turno en modo LIVE_LLM_HTTP")
+    ap.add_argument("--micelio-mode", type=str, default="meta_champion", help="Modo exclusivo del motor Micelio (default: meta_champion)")
     ap.add_argument("--status", action="store_true", help="Mostrar el estado vivo actual y salir")
     args = ap.parse_args()
 
