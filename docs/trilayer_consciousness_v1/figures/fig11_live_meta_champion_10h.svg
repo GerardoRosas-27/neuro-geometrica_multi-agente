@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="700" viewBox="0 0 1140 700">
+<rect width="100%" height="100%" fill="#0f172a"/>
+<text x="570" y="34" fill="#f8fafc" font-family="sans-serif" font-size="19" font-weight="bold" text-anchor="middle">ECHO-AST-3L-LIVE v7.1 (meta_champion) — Metacognición en Tiempo Real</text>
+<text x="570" y="55" fill="#94a3b8" font-family="sans-serif" font-size="12" text-anchor="middle">Turnos meta_champion: 38 | Sueños nuevos: 2 | HTTP OK: 77 (fallbacks=0) | 2026-12-22T15:19:23Z</text>
+<rect x="50" y="85" width="500" height="260" rx="8" fill="#1e293b" stroke="#334155"/>
+<text x="64" y="107" fill="#e2e8f0" font-family="sans-serif" font-size="13" font-weight="bold">A. Dinámica Metacognitiva en Vivo (meta_champion)</text>
+<polyline fill="none" stroke="#10b981" stroke-width="2" points="85.0,133.3 97.0,136.6 109.1,137.0 121.1,145.1 133.1,148.5 145.1,151.5 157.2,153.4 169.2,153.4 181.2,156.2 193.2,164.5 205.3,171.5 217.3,173.5 229.3,181.6 241.4,179.3 253.4,177.9 265.4,178.7 277.4,177.2 289.5,175.4 301.5,182.9 313.5,181.1 325.5,179.6 337.6,174.0 349.6,173.2 361.6,172.5 373.6,179.9 385.7,178.7 397.7,177.0 409.7,184.9 421.8,181.7 433.8,184.0 445.8,183.9 457.8,189.9 469.9,185.6 481.9,181.1 493.9,181.4 505.9,184.7 518.0,188.7 530.0,187.3"/>
+<polyline fill="none" stroke="#c084fc" stroke-width="2" points="85.0,249.2 97.0,256.3 109.1,261.8 121.1,264.7 133.1,266.3 145.1,267.1 157.2,267.4 169.2,267.6 181.2,267.2 193.2,265.4 205.3,262.9 217.3,260.6 229.3,257.4 241.4,255.3 253.4,253.8 265.4,252.6 277.4,251.9 289.5,251.6 301.5,250.1 313.5,249.3 325.5,248.8 337.6,249.4 349.6,250.0 361.6,250.6 373.6,249.8 385.7,249.3 397.7,249.3 409.7,247.9 421.8,247.3 433.8,246.6 445.8,246.0 457.8,244.5 469.9,244.0 481.9,244.4 493.9,244.7 505.9,244.3 518.0,243.4 530.0,242.9"/>
+<polyline fill="none" stroke="#f59e0b" stroke-width="2" points="85.0,301.7 97.0,298.4 109.1,298.0 121.1,289.9 133.1,286.5 145.1,283.5 157.2,281.6 169.2,281.6 181.2,278.8 193.2,270.5 205.3,263.5 217.3,261.5 229.3,253.4 241.4,255.7 253.4,257.1 265.4,256.4 277.4,257.8 289.5,259.6 301.5,252.1 313.5,253.9 325.5,255.4 337.6,261.0 349.6,261.8 361.6,262.5 373.6,255.1 385.7,256.3 397.7,258.0 409.7,250.1 421.8,253.3 433.8,251.0 445.8,251.1 457.8,245.1 469.9,249.4 481.9,253.9 493.9,253.6 505.9,250.3 518.0,246.3 530.0,247.7"/>
+<polyline fill="none" stroke="#38bdf8" stroke-width="2" points="85.0,305.0 97.0,304.2 109.1,296.9 121.1,296.1 133.1,299.6 145.1,299.3 157.2,302.0 169.2,294.3 181.2,291.8 193.2,292.4 205.3,292.0 217.3,291.0 229.3,290.4 241.4,296.5 253.4,291.7 265.4,288.3 277.4,296.9 289.5,296.2 301.5,290.4 313.5,289.8 325.5,296.9 337.6,291.4 349.6,295.4 361.6,289.9 373.6,289.8 385.7,295.9 397.7,288.6 409.7,291.3 421.8,289.9 433.8,291.1 445.8,288.9 457.8,290.0 469.9,291.2 481.9,290.6 493.9,296.1 505.9,289.9 518.0,288.6 530.0,294.3"/>
+<rect x="85" y="323" width="10" height="4" fill="#10b981"/>
+<text x="99" y="329" fill="#cbd5e1" font-family="sans-serif" font-size="10">Confianza</text>
+<rect x="199" y="323" width="10" height="4" fill="#c084fc"/>
+<text x="213" y="329" fill="#cbd5e1" font-family="sans-serif" font-size="10">Temp / 2.0</text>
+<rect x="313" y="323" width="10" height="4" fill="#f59e0b"/>
+<text x="327" y="329" fill="#cbd5e1" font-family="sans-serif" font-size="10">Error EMA</text>
+<rect x="427" y="323" width="10" height="4" fill="#38bdf8"/>
+<text x="441" y="329" fill="#cbd5e1" font-family="sans-serif" font-size="10">Anomalía AIS</text>
+<rect x="590" y="85" width="500" height="260" rx="8" fill="#1e293b" stroke="#334155"/>
+<text x="604" y="107" fill="#e2e8f0" font-family="sans-serif" font-size="13" font-weight="bold">B. Distribución de Acciones (meta_champion)</text>
+<rect x="640" y="253.3" width="64" height="36.7" rx="4" fill="#10b981"/>
+<text x="672" y="247.3" fill="#f8fafc" font-family="monospace" font-size="10" text-anchor="middle">9 (24%)</text>
+<text x="672" y="311" fill="#cbd5e1" font-family="sans-serif" font-size="11" text-anchor="middle">nutrientes</text>
+<rect x="745" y="285.9" width="64" height="4.1" rx="4" fill="#38bdf8"/>
+<text x="777" y="279.9" fill="#f8fafc" font-family="monospace" font-size="10" text-anchor="middle">1 (3%)</text>
+<text x="777" y="311" fill="#cbd5e1" font-family="sans-serif" font-size="11" text-anchor="middle">explorar</text>
+<rect x="850" y="188.0" width="64" height="102.0" rx="4" fill="#f43f5e"/>
+<text x="882" y="182.0" fill="#f8fafc" font-family="monospace" font-size="10" text-anchor="middle">25 (66%)</text>
+<text x="882" y="311" fill="#cbd5e1" font-family="sans-serif" font-size="11" text-anchor="middle">evitar</text>
+<rect x="955" y="277.8" width="64" height="12.2" rx="4" fill="#f59e0b"/>
+<text x="987" y="271.8" fill="#f8fafc" font-family="monospace" font-size="10" text-anchor="middle">3 (8%)</text>
+<text x="987" y="311" fill="#cbd5e1" font-family="sans-serif" font-size="11" text-anchor="middle">conservar</text>
+<rect x="50" y="380" width="500" height="280" rx="8" fill="#1e293b" stroke="#334155"/>
+<text x="64" y="402" fill="#e2e8f0" font-family="sans-serif" font-size="13" font-weight="bold">C. Consolidación por Sueño (AUROC2_ID, RetCore, Res128)</text>
+<polyline fill="none" stroke="#38bdf8" stroke-width="2" points="85.0,460.6 530.0,460.6"/>
+<polyline fill="none" stroke="#10b981" stroke-width="2" points="85.0,425.0 530.0,425.0"/>
+<polyline fill="none" stroke="#f59e0b" stroke-width="2" points="85.0,432.2 530.0,430.0"/>
+<rect x="90" y="634" width="10" height="4" fill="#38bdf8"/>
+<text x="104" y="640" fill="#cbd5e1" font-family="sans-serif" font-size="10">AUROC2_ID</text>
+<rect x="235" y="634" width="10" height="4" fill="#10b981"/>
+<text x="249" y="640" fill="#cbd5e1" font-family="sans-serif" font-size="10">RetCore</text>
+<rect x="380" y="634" width="10" height="4" fill="#f59e0b"/>
+<text x="394" y="640" fill="#cbd5e1" font-family="sans-serif" font-size="10">Res128</text>
+<rect x="590" y="380" width="500" height="280" rx="8" fill="#1e293b" stroke="#334155"/>
+<text x="604" y="402" fill="#e2e8f0" font-family="sans-serif" font-size="13" font-weight="bold">D. Indicadores de Metacognición Real en Vivo</text>
+<text x="608" y="436" fill="#e2e8f0" font-family="monospace" font-size="11">Modo exclusivo: meta_champion | Versión: ECHO-AST-3L-LIVE v7.1</text>
+<text x="608" y="463" fill="#e2e8f0" font-family="monospace" font-size="11">AUROC2 pre-acción (turnos vivo): 0.8542 | r=+0.544</text>
+<text x="608" y="490" fill="#e2e8f0" font-family="monospace" font-size="11">Brier en vivo: 0.1200 vs baseline constante 0.1528</text>
+<text x="608" y="517" fill="#e2e8f0" font-family="monospace" font-size="11">Núcleo 2º orden: AUROC2=0.8533 | ID=0.8125 | M-ratio=1.507</text>
+<text x="608" y="544" fill="#e2e8f0" font-family="monospace" font-size="11">ECE=0.1429 | ACI alpha_t=0.1000 | Verif=78 (fix=9, catch=33)</text>
+<text x="608" y="571" fill="#e2e8f0" font-family="monospace" font-size="11">Cambios estrategia: 14 | Temp actual: 0.7096 | Conf: 0.6723</text>
+<text x="608" y="598" fill="#e2e8f0" font-family="monospace" font-size="11">Bóveda: 1023 | HeldOut: 1.3817 BPB | RetCore: 100.0%</text>
+<text x="608" y="625" fill="#e2e8f0" font-family="monospace" font-size="11">Seguridad: Dale viol=0 | Bare Option A/B=0 | POVM err=9.12e-15</text>
+</svg>
