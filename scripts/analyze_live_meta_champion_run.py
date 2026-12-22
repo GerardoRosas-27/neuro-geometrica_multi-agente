@@ -75,7 +75,7 @@ def render_svg(data: Dict[str, Any]) -> None:
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">',
         '<rect width="100%" height="100%" fill="#0f172a"/>',
         '<text x="570" y="34" fill="#f8fafc" font-family="sans-serif" font-size="19" font-weight="bold" text-anchor="middle">ECHO-AST-3L-LIVE v7.1 (meta_champion) — Metacognición en Tiempo Real</text>',
-        f'<text x="570" y="55" fill="#94a3b8" font-family="sans-serif" font-size="12" text-anchor="middle">Turnos meta_champion: {data["session_turns"]} | Sueños nuevos: {data["new_sleeps"]} | HTTP OK: {data["llm_http_calls_ok"]} (fallbacks={data["llm_http_fallbacks"]}) | {data["generated_at"]}</text>',
+        f'<text x="570" y="55" fill="#94a3b8" font-family="sans-serif" font-size="12" text-anchor="middle">Activo real: {data["active_minutes"]:.1f} min (pared: {data["elapsed_hours"]:.2f} h) | Turnos meta_champion: {data["session_turns"]} | Sueños nuevos: {data["new_sleeps"]} | HTTP OK: {data["llm_http_calls_ok"]} (fb={data["llm_http_fallbacks"]})</text>',
     ]
 
     def poly(vals: List[float], sx0: float, sx1: float, sy0: float, sy1: float, vmax: float, col: str) -> str:
@@ -135,7 +135,7 @@ def render_svg(data: Dict[str, Any]) -> None:
     lines.append(f'<text x="{px+14}" y="{py+22}" fill="#e2e8f0" font-family="sans-serif" font-size="13" font-weight="bold">D. Indicadores de Metacognición Real en Vivo</text>')
     summary_lines = [
         f'Modo exclusivo: {data["micelio_selection_mode"]} | Versión: {data["version"]}',
-        f'AUROC2 pre-acción (turnos vivo): {data["live_pre_action_auroc"]:.4f} | r={data["live_expected_observed_corr"]:+.3f}',
+        f'AUROC2 pre-verif (turnos vivo): {data["live_pre_action_auroc"]:.4f} | r={data["live_expected_observed_corr"]:+.3f}',
         f'Brier en vivo: {data["live_brier"]:.4f} vs baseline constante {data["live_constant_brier"]:.4f}',
         f'Núcleo 2º orden: AUROC2={data["auroc2_meta"]:.4f} | ID={data["auroc2_id_meta"]:.4f} | M-ratio={data["m_ratio_id"]:.3f}',
         f'ECE={data["ece_meta"]:.4f} | ACI alpha_t={data["aci_alpha_t"]:.4f} | Verif={data["verify_turns"]} (fix={data["self_corrections"]}, catch={data["inconsistencies_caught"]})',
@@ -155,7 +155,7 @@ def render_report(data: Dict[str, Any]) -> None:
     emerged = data["metacognition_signals"]
     md = f"""# ECHO-AST-3L-LIVE v7.1 (`meta_champion` exclusivo) — Resultados de Ejecución en Vivo
 
-> Generado: `{data['generated_at']}` · Estado: `{data['status']}` · Duración acumulada de sesión: `{data['elapsed_minutes']:.1f} min` (`{data['elapsed_hours']:.2f} h`) · Modo exclusivo: **`{data['micelio_selection_mode']}`**
+> Generado: `{data['generated_at']}` · Estado: `{data['status']}` · **Tiempo de cómputo activo real: `{data['active_minutes']:.2f} min` (`{data['active_seconds']:.1f} s`)** · Reloj de pared (incl. hibernación VM remota): `{data['elapsed_hours']:.2f} h` · Modo exclusivo: **`{data['micelio_selection_mode']}`**
 
 ![Metacognición en Tiempo Real — meta_champion](figures/fig11_live_meta_champion_10h.svg)
 
@@ -165,14 +165,15 @@ def render_report(data: Dict[str, Any]) -> None:
 | :--- | :---: |
 | Versión / Modo Micelio | `{data['version']}` / **`{data['micelio_selection_mode']}`** |
 | Interlocutor LLM | `{data['llm_backend']}` (`{data['interlocutor_mode']}`) |
+| Tiempo activo real / Reloj de pared | **`{data['active_minutes']:.2f} min`** (`{data['active_seconds']:.1f} s`) / `{data['elapsed_hours']:.2f} h` |
 | Llamadas HTTP LLM OK / Fallbacks | `{data['llm_http_calls_ok']}` / **`{data['llm_http_fallbacks']}`** |
 | Ticks totales / Turnos con `meta_champion` | `{data['total_ticks']}` / `{data['session_turns']}` |
 | Ciclos de sueño totales / Nuevos en sesión | `{data['total_sleeps']}` / `+{data['new_sleeps']}` |
-| `AUROC2` pre-acción en vivo (`expected` vs `observed`) | **`{data['live_pre_action_auroc']:.4f}`** (`r = {data['live_expected_observed_corr']:+.3f}`) |
+| `AUROC2` pre-verificación en vivo (`expected` vs `observed`) | **`{data['live_pre_action_auroc']:.4f}`** (`r = {data['live_expected_observed_corr']:+.3f}`) |
 | `Brier` en vivo vs baseline constante | **`{data['live_brier']:.4f}`** vs `{data['live_constant_brier']:.4f}` |
 | Monitor 2º orden (`AUROC2_meta` / `AUROC2_ID` / `M-ratio`) | `{data['auroc2_meta']:.4f}` / **`{data['auroc2_id_meta']:.4f}`** / **`{data['m_ratio_id']:.3f}`** |
 | `ECE` / `ACI alpha_t` | `{data['ece_meta']:.4f}` / `{data['aci_alpha_t']:.4f}` |
-| Verificación ciega / Autocorrecciones / Inconsistencias bloqueadas | `{data['verify_turns']}` / `{data['self_corrections']}` / `{data['inconsistencies_caught']}` |
+| Verificación ciega acumulada (`ok` / `fix` / `catch`) | `{data['verify_turns']}` (`ok={data['verify_confirmed']}`, `fix={data['self_corrections']}`, `catch={data['inconsistencies_caught']}`) |
 | Respuestas desnudas `"Option A"`/`"Option B"` | **`{data['bare_option_ab_replies']}`** |
 | `micelio_confidence` / `micelio_temperature` / `strategy_changes` | `{data['micelio_confidence']:.4f}` / `{data['micelio_temperature']:.4f}` / `{data['micelio_strategy_changes']}` |
 | `RetCore` / `Res128` / `RetTri128D` | `{data['core_retention_acc']*100:.1f}%` / `{data['residual128_retention_acc']*100:.1f}%` / `{data['dual_pathway_text_retention_acc']*100:.1f}%` |
@@ -184,19 +185,22 @@ def render_report(data: Dict[str, Any]) -> None:
 | Señal de metacognición funcional | Estado | Evidencia observada |
 | :--- | :---: | :--- |
 | 1. Discriminación confianza-acierto (Tipo-2 `AUROC2_ID > 0.70`, `M-ratio > 1.0`) | {'✅ SÍ' if emerged['sdt_type2_ok'] else '⚠️ EN PROGRESO'} | `AUROC2_ID = {data['auroc2_id_meta']:.4f}`, `M-ratio = {data['m_ratio_id']:.3f}` |
-| 2. Calibración pre-acción en vivo (`Brier < baseline`) | {'✅ SÍ' if emerged['live_brier_ok'] else '⚠️ PARCIAL'} | `Brier = {data['live_brier']:.4f}` vs baseline `{data['live_constant_brier']:.4f}` |
+| 2. Calibración pre-verificación en vivo (`Brier < baseline`) | {'✅ SÍ' if emerged['live_brier_ok'] else '⚠️ PARCIAL'} | `Brier = {data['live_brier']:.4f}` vs baseline `{data['live_constant_brier']:.4f}` |
 | 3. Adaptación dinámica de temperatura/estrategia en tiempo real | {'✅ SÍ' if emerged['strategy_adapted'] else '⚠️ SIN CAMBIOS'} | `strategy_changes = {data['micelio_strategy_changes']}`, `T = {data['micelio_temperature']:.4f}` |
 | 4. Autocorrección y bloqueo de inconsistencias con LLM real | {'✅ SÍ' if emerged['closed_loop_active'] else '⚠️ PENDIENTE'} | `verify={data['verify_turns']}`, `ok={data['verify_confirmed']}`, `fix={data['self_corrections']}`, `catch={data['inconsistencies_caught']}` |
 | 5. Invariantes de seguridad intactos (sin deriva ni olvido catastrófico) | {'✅ SÍ' if emerged['safety_intact'] else '❌ REVISAR'} | `RetCore = {data['core_retention_acc']*100:.1f}%`, `Dale = {data['dale_violations']}`, `Bare A/B = {data['bare_option_ab_replies']}` |
 
 ## 3. Distribución de Acciones de `meta_champion`
 
-- `nutrientes`: `{data['action_counts'].get('nutrientes', 0)}`
-- `explorar`: `{data['action_counts'].get('explorar', 0)}`
 - `evitar`: `{data['action_counts'].get('evitar', 0)}`
+- `nutrientes`: `{data['action_counts'].get('nutrientes', 0)}`
 - `conservar`: `{data['action_counts'].get('conservar', 0)}`
+- `explorar`: `{data['action_counts'].get('explorar', 0)}`
 
-> **Nota epistemológica:** Estos resultados documentan **metacognición funcional en tiempo real** (supervisión calibrada de incertidumbre, autocorrección ante inconsistencias y adaptación de exploración/explotación bajo control homeostático); no constituyen evidencia de conciencia fenomenológica (*qualia*).
+> **Notas metodológicas y epistemológicas:**
+> 1. **Tiempo activo vs reloj de pared:** En esta VM remota las sesiones inactivas hibernan tras ~12–15 min; el tiempo de cómputo real ejecutado fue de `{data['active_minutes']:.2f} min` (`{data['session_turns']}` turnos con `meta_champion` y `+{data['new_sleeps']}` ciclos de sueño).
+> 2. **Acoplamiento de entrada en `live_pre_action_auroc`:** En el lazo actual, `step` recibe `contradiction` de la evaluación epistémica sobre la primera respuesta del LLM antes de activar la verificación ciega (`Blind Re-Solve`), por lo que `AUROC2 = {data['live_pre_action_auroc']:.4f}` mide capacidad predictiva **pre-verificación / post-1ª respuesta**, no predicción ciega anterior a consultar al LLM.
+> 3. **Alcance científico:** Estos resultados documentan **metacognición funcional en tiempo real** (monitoreo Tipo-2 calibrado, regulación de temperatura ante error, verificación ciega y bloqueo de alucinaciones); no constituyen evidencia de conciencia fenomenológica (*qualia*).
 """
     OUT_MD.write_text(md, encoding="utf-8")
 
@@ -236,6 +240,17 @@ def analyze(live_dir: Path, start_epoch: float = 0.0, baseline_sleeps: int = 35)
     ma = status.get("metacog_audit", {})
     new_sleeps_list = [s for s in sleeps if int(s.get("sleep_id", 0)) > baseline_sleeps]
     elapsed_s = max(0.0, time.time() - start_epoch) if start_epoch > 0 else 0.0
+    active_s = elapsed_s
+    done_p = live_dir / "run_10h_meta_champion.done"
+    if done_p.exists():
+        try:
+            done_info = json.loads(done_p.read_text(encoding="utf-8"))
+            if "wall_elapsed_seconds" in done_info:
+                elapsed_s = float(done_info["wall_elapsed_seconds"])
+            if "active_seconds" in done_info:
+                active_s = float(done_info["active_seconds"])
+        except Exception:
+            pass
 
     # Submuestrear series a <= 120 puntos para SVG limpio
     def downsample(xs: List[float], cap: int = 120) -> List[float]:
@@ -257,6 +272,8 @@ def analyze(live_dir: Path, start_epoch: float = 0.0, baseline_sleeps: int = 35)
         "micelio_selection_mode": str(rs.get("micelio_selection_mode", "meta_champion")),
         "interlocutor_mode": str(status.get("interlocutor_mode", "")),
         "llm_backend": str(status.get("llm_backend", "")),
+        "active_seconds": round(active_s, 1),
+        "active_minutes": round(active_s / 60.0, 2),
         "elapsed_seconds": round(elapsed_s, 1),
         "elapsed_minutes": round(elapsed_s / 60.0, 2),
         "elapsed_hours": round(elapsed_s / 3600.0, 3),

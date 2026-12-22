@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1140" height="700" viewBox="0 0 1140 700">
 <rect width="100%" height="100%" fill="#0f172a"/>
 <text x="570" y="34" fill="#f8fafc" font-family="sans-serif" font-size="19" font-weight="bold" text-anchor="middle">ECHO-AST-3L-LIVE v7.1 (meta_champion) — Metacognición en Tiempo Real</text>
-<text x="570" y="55" fill="#94a3b8" font-family="sans-serif" font-size="12" text-anchor="middle">Turnos meta_champion: 38 | Sueños nuevos: 2 | HTTP OK: 77 (fallbacks=0) | 2026-12-22T15:19:23Z</text>
+<text x="570" y="55" fill="#94a3b8" font-family="sans-serif" font-size="12" text-anchor="middle">Activo real: 14.8 min (pared: 12.49 h) | Turnos meta_champion: 38 | Sueños nuevos: 2 | HTTP OK: 77 (fb=0)</text>
 <rect x="50" y="85" width="500" height="260" rx="8" fill="#1e293b" stroke="#334155"/>
 <text x="64" y="107" fill="#e2e8f0" font-family="sans-serif" font-size="13" font-weight="bold">A. Dinámica Metacognitiva en Vivo (meta_champion)</text>
 <polyline fill="none" stroke="#10b981" stroke-width="2" points="85.0,133.3 97.0,136.6 109.1,137.0 121.1,145.1 133.1,148.5 145.1,151.5 157.2,153.4 169.2,153.4 181.2,156.2 193.2,164.5 205.3,171.5 217.3,173.5 229.3,181.6 241.4,179.3 253.4,177.9 265.4,178.7 277.4,177.2 289.5,175.4 301.5,182.9 313.5,181.1 325.5,179.6 337.6,174.0 349.6,173.2 361.6,172.5 373.6,179.9 385.7,178.7 397.7,177.0 409.7,184.9 421.8,181.7 433.8,184.0 445.8,183.9 457.8,189.9 469.9,185.6 481.9,181.1 493.9,181.4 505.9,184.7 518.0,188.7 530.0,187.3"/>
@@ -44,7 +44,7 @@
 <rect x="590" y="380" width="500" height="280" rx="8" fill="#1e293b" stroke="#334155"/>
 <text x="604" y="402" fill="#e2e8f0" font-family="sans-serif" font-size="13" font-weight="bold">D. Indicadores de Metacognición Real en Vivo</text>
 <text x="608" y="436" fill="#e2e8f0" font-family="monospace" font-size="11">Modo exclusivo: meta_champion | Versión: ECHO-AST-3L-LIVE v7.1</text>
-<text x="608" y="463" fill="#e2e8f0" font-family="monospace" font-size="11">AUROC2 pre-acción (turnos vivo): 0.8542 | r=+0.544</text>
+<text x="608" y="463" fill="#e2e8f0" font-family="monospace" font-size="11">AUROC2 pre-verif (turnos vivo): 0.8542 | r=+0.544</text>
 <text x="608" y="490" fill="#e2e8f0" font-family="monospace" font-size="11">Brier en vivo: 0.1200 vs baseline constante 0.1528</text>
 <text x="608" y="517" fill="#e2e8f0" font-family="monospace" font-size="11">Núcleo 2º orden: AUROC2=0.8533 | ID=0.8125 | M-ratio=1.507</text>
 <text x="608" y="544" fill="#e2e8f0" font-family="monospace" font-size="11">ECE=0.1429 | ACI alpha_t=0.1000 | Verif=78 (fix=9, catch=33)</text>
