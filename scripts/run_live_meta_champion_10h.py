@@ -154,6 +154,11 @@ def start_llama(port: int, llama_f: object) -> subprocess.Popen[bytes]:
             str(port),
             "-c",
             "2048",
+            "-np",
+            "1",
+            "--cache-ram",
+            "128",
+            "--no-cache-idle-slots",
             "-t",
             str(max(os.cpu_count() or 4, 2)),
         ],
@@ -206,6 +211,8 @@ def main() -> None:
     ap.add_argument("--tick-sleep", type=float, default=0.25)
     ap.add_argument("--tag", type=str, default="10h")
     ap.add_argument("--baseline-turns", type=int, default=-1)
+    ap.add_argument("--resume-active-seconds", type=float, default=0.0)
+    ap.add_argument("--resume-baseline-sleeps", type=int, default=-1)
     ap.add_argument("--auto-commit", action="store_true")
     ap.add_argument("--branch", type=str, default="exp/trilayer-live-v7-micelio-hybrid-metacog")
     args = ap.parse_args()
@@ -219,10 +226,10 @@ def main() -> None:
     if done_path.exists():
         done_path.unlink()
 
-    baseline_sleeps = current_sleeps(live_dir)
+    baseline_sleeps = args.resume_baseline_sleeps if args.resume_baseline_sleeps >= 0 else current_sleeps(live_dir)
     baseline_turns = args.baseline_turns if args.baseline_turns >= 0 else current_last_turn(live_dir)
-    start_epoch = time.time()
-    active_seconds = 0.0
+    start_epoch = time.time() - args.resume_active_seconds
+    active_seconds = float(args.resume_active_seconds)
     watchdog_restarts = {"llama": 0, "live": 0}
     stop_flag = {"stop": False}
 
@@ -232,8 +239,9 @@ def main() -> None:
     signal.signal(signal.SIGTERM, _on_sig)
     signal.signal(signal.SIGINT, _on_sig)
 
-    llama_f = open(llama_log, "w", encoding="utf-8")
-    live_f = open(log_path, "w", encoding="utf-8")
+    open_mode = "a" if args.resume_active_seconds > 0 else "w"
+    llama_f = open(llama_log, open_mode, encoding="utf-8")
+    live_f = open(log_path, open_mode, encoding="utf-8")
     srv = start_llama(args.port, llama_f)
     live_proc: subprocess.Popen[str] | None = None
     try:
