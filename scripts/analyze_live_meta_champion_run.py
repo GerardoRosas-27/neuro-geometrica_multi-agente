@@ -153,11 +153,24 @@ def render_svg(data: Dict[str, Any]) -> None:
 def render_report(data: Dict[str, Any]) -> None:
     OUT_MD.parent.mkdir(parents=True, exist_ok=True)
     emerged = data["metacognition_signals"]
-    md = f"""# ECHO-AST-3L-LIVE v7.1 (`meta_champion` exclusivo) — Resultados de Ejecución en Vivo
+    q_md = ""
+    if data.get("quartiles"):
+        rows = [
+            f"| {q['quartile']} | {q['turns']} | `{q['auroc2_live']:.4f}` | `{q['brier']:.4f}` (base `{q['const_brier']:.4f}`) | `{q['mean_temp']:.4f}` | `{q['mean_conf']:.4f}` | `{q['fok_pct']:.1f}%` |"
+            for q in data["quartiles"]
+        ]
+        q_md = (
+            "\n## 4. Evolución Longitudinal por Cuartiles de la Sesión\n\n"
+            "| Cuartil | Turnos | `AUROC2_live` | `Brier` (vs const.) | `Temp` media | `Conf` media | `FOK` sin LLM |\n"
+            "| :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n"
+            + "\n".join(rows)
+            + "\n"
+        )
+    md = f"""# ECHO-AST-3L-LIVE v7.1 (`meta_champion` exclusivo · `{data.get('tag', '10h')}`) — Resultados de Ejecución en Vivo
 
-> Generado: `{data['generated_at']}` · Estado: `{data['status']}` · **Tiempo de cómputo activo real: `{data['active_minutes']:.2f} min` (`{data['active_seconds']:.1f} s`)** · Reloj de pared (incl. hibernación VM remota): `{data['elapsed_hours']:.2f} h` · Modo exclusivo: **`{data['micelio_selection_mode']}`**
+> Generado: `{data['generated_at']}` · Estado: `{data['status']}` · **Tiempo de cómputo activo real: `{data['active_hours']:.2f} h` (`{data['active_minutes']:.1f} min` / `{data['active_seconds']:.0f} s`)** · Reloj de pared: `{data['elapsed_hours']:.2f} h` · Modo exclusivo: **`{data['micelio_selection_mode']}`**
 
-![Metacognición en Tiempo Real — meta_champion](figures/fig11_live_meta_champion_10h.svg)
+![Metacognición en Tiempo Real — meta_champion](figures/{OUT_SVG.name})
 
 ## 1. Resumen Ejecutivo en Tiempo Real
 
@@ -165,9 +178,9 @@ def render_report(data: Dict[str, Any]) -> None:
 | :--- | :---: |
 | Versión / Modo Micelio | `{data['version']}` / **`{data['micelio_selection_mode']}`** |
 | Interlocutor LLM | `{data['llm_backend']}` (`{data['interlocutor_mode']}`) |
-| Tiempo activo real / Reloj de pared | **`{data['active_minutes']:.2f} min`** (`{data['active_seconds']:.1f} s`) / `{data['elapsed_hours']:.2f} h` |
+| Tiempo activo real / Reloj de pared | **`{data['active_hours']:.2f} h`** (`{data['active_minutes']:.1f} min`) / `{data['elapsed_hours']:.2f} h` |
 | Llamadas HTTP LLM OK / Fallbacks | `{data['llm_http_calls_ok']}` / **`{data['llm_http_fallbacks']}`** |
-| Ticks totales / Turnos con `meta_champion` | `{data['total_ticks']}` / `{data['session_turns']}` |
+| Ticks totales / Turnos `meta_champion` sesión (`LLM` + `FOK`) | `{data['total_ticks']}` / `{data['session_turns']}` (`{data.get('session_llm_turns', 0)}` + `{data.get('session_fok_turns', 0)}`) |
 | Ciclos de sueño totales / Nuevos en sesión | `{data['total_sleeps']}` / `+{data['new_sleeps']}` |
 | `AUROC2` pre-verificación en vivo (`expected` vs `observed`) | **`{data['live_pre_action_auroc']:.4f}`** (`r = {data['live_expected_observed_corr']:+.3f}`) |
 | `Brier` en vivo vs baseline constante | **`{data['live_brier']:.4f}`** vs `{data['live_constant_brier']:.4f}` |
@@ -196,16 +209,68 @@ def render_report(data: Dict[str, Any]) -> None:
 - `nutrientes`: `{data['action_counts'].get('nutrientes', 0)}`
 - `conservar`: `{data['action_counts'].get('conservar', 0)}`
 - `explorar`: `{data['action_counts'].get('explorar', 0)}`
-
+{q_md}
 > **Notas metodológicas y epistemológicas:**
-> 1. **Tiempo activo vs reloj de pared:** En esta VM remota las sesiones inactivas hibernan tras ~12–15 min; el tiempo de cómputo real ejecutado fue de `{data['active_minutes']:.2f} min` (`{data['session_turns']}` turnos con `meta_champion` y `+{data['new_sleeps']}` ciclos de sueño).
+> 1. **Tiempo activo vs reloj de pared:** El tiempo de cómputo real ejecutado fue de `{data['active_hours']:.2f} h` (`{data['active_minutes']:.1f} min`, `{data['session_turns']}` turnos con `meta_champion` y `+{data['new_sleeps']}` ciclos de sueño).
 > 2. **Acoplamiento de entrada en `live_pre_action_auroc`:** En el lazo actual, `step` recibe `contradiction` de la evaluación epistémica sobre la primera respuesta del LLM antes de activar la verificación ciega (`Blind Re-Solve`), por lo que `AUROC2 = {data['live_pre_action_auroc']:.4f}` mide capacidad predictiva **pre-verificación / post-1ª respuesta**, no predicción ciega anterior a consultar al LLM.
 > 3. **Alcance científico:** Estos resultados documentan **metacognición funcional en tiempo real** (monitoreo Tipo-2 calibrado, regulación de temperatura ante error, verificación ciega y bloqueo de alucinaciones); no constituyen evidencia de conciencia fenomenológica (*qualia*).
 """
     OUT_MD.write_text(md, encoding="utf-8")
 
 
-def analyze(live_dir: Path, start_epoch: float = 0.0, baseline_sleeps: int = 35) -> Dict[str, Any]:
+def _resolve_outputs(tag: str) -> tuple[Path, Path, Path]:
+    if tag == "19h":
+        return (
+            REPO_ROOT / "artifacts" / "trilayer_consciousness_v1" / "live_meta_champion_19h_results.json",
+            REPO_ROOT / "docs" / "trilayer_consciousness_v1" / "figures" / "fig12_live_meta_champion_19h.svg",
+            REPO_ROOT / "docs" / "trilayer_consciousness_v1" / "LIVE_META_CHAMPION_19H_REPORT.md",
+        )
+    return OUT_JSON, OUT_SVG, OUT_MD
+
+
+def _quartile_stats(turns: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    n = len(turns)
+    if n < 8:
+        return []
+    out: List[Dict[str, Any]] = []
+    for q in range(4):
+        lo = (q * n) // 4
+        hi = ((q + 1) * n) // 4
+        seg = turns[lo:hi]
+        if not seg:
+            continue
+        exps = [float(r.get("micelio_expected_reward", 0.0)) for r in seg]
+        obss = [float(r.get("micelio_observed_reward", 0.0)) for r in seg]
+        lbls = [1 if o >= 0.5 else 0 for o in obss]
+        mean_o = sum(obss) / len(obss)
+        brier = sum((e - o) ** 2 for e, o in zip(exps, obss)) / len(obss)
+        cbrier = sum((mean_o - o) ** 2 for o in obss) / len(obss)
+        fok_n = sum(1 for r in seg if r.get("turn_mode") == "FOK_SELF_MEMORY_RECALL")
+        out.append(
+            {
+                "quartile": f"Q{q+1}",
+                "turns": len(seg),
+                "auroc2_live": round(_auroc(exps, lbls), 4),
+                "brier": round(brier, 4),
+                "const_brier": round(cbrier, 4),
+                "mean_temp": round(sum(float(r.get("micelio_temperature", 0.75)) for r in seg) / len(seg), 4),
+                "mean_conf": round(sum(float(r.get("micelio_confidence", 0.5)) for r in seg) / len(seg), 4),
+                "fok_pct": round(100.0 * fok_n / len(seg), 1),
+            }
+        )
+    return out
+
+
+def analyze(
+    live_dir: Path,
+    start_epoch: float = 0.0,
+    baseline_sleeps: int = 35,
+    baseline_turns: int = 0,
+    active_seconds_arg: float = -1.0,
+    tag: str = "10h",
+) -> Dict[str, Any]:
+    global OUT_JSON, OUT_SVG, OUT_MD
+    OUT_JSON, OUT_SVG, OUT_MD = _resolve_outputs(tag)
     status_p = live_dir / "live_status.json"
     dlg_p = live_dir / "live_dialogue_transcript_v3.jsonl"
     sl_p = live_dir / "sleep_ledger_v3.jsonl"
@@ -213,9 +278,11 @@ def analyze(live_dir: Path, start_epoch: float = 0.0, baseline_sleeps: int = 35)
     dlgs = load_jsonl(dlg_p)
     sleeps = load_jsonl(sl_p)
 
-    # Turnos con telemetría Micelio (`meta_champion` v7.1)
-    m_dlgs = [r for r in dlgs if "micelio_action" in r]
+    # Turnos con telemetría Micelio (`meta_champion` v7.1) de esta sesión
+    m_dlgs = [r for r in dlgs if "micelio_action" in r and int(r.get("turn", 0)) > baseline_turns]
     act_counts = Counter(str(r.get("micelio_action", "")) for r in m_dlgs)
+    fok_session = sum(1 for r in m_dlgs if r.get("turn_mode") == "FOK_SELF_MEMORY_RECALL")
+    llm_session = sum(1 for r in m_dlgs if r.get("turn_mode") == "LIVE_LLM_HTTP")
     bare_opt = sum(
         1
         for r in m_dlgs
@@ -240,14 +307,15 @@ def analyze(live_dir: Path, start_epoch: float = 0.0, baseline_sleeps: int = 35)
     ma = status.get("metacog_audit", {})
     new_sleeps_list = [s for s in sleeps if int(s.get("sleep_id", 0)) > baseline_sleeps]
     elapsed_s = max(0.0, time.time() - start_epoch) if start_epoch > 0 else 0.0
-    active_s = elapsed_s
-    done_p = live_dir / "run_10h_meta_champion.done"
+    active_s = active_seconds_arg if active_seconds_arg >= 0.0 else elapsed_s
+    done_name = f"run_{tag}_meta_champion.done" if tag != "10h" else "run_10h_meta_champion.done"
+    done_p = live_dir / done_name
     if done_p.exists():
         try:
             done_info = json.loads(done_p.read_text(encoding="utf-8"))
             if "wall_elapsed_seconds" in done_info:
                 elapsed_s = float(done_info["wall_elapsed_seconds"])
-            if "active_seconds" in done_info:
+            if "active_seconds" in done_info and active_seconds_arg < 0.0:
                 active_s = float(done_info["active_seconds"])
         except Exception:
             pass
@@ -267,6 +335,7 @@ def analyze(live_dir: Path, start_epoch: float = 0.0, baseline_sleeps: int = 35)
 
     data = {
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "tag": tag,
         "status": str(status.get("status", "UNKNOWN")),
         "version": str(status.get("version", "")),
         "micelio_selection_mode": str(rs.get("micelio_selection_mode", "meta_champion")),
@@ -274,13 +343,18 @@ def analyze(live_dir: Path, start_epoch: float = 0.0, baseline_sleeps: int = 35)
         "llm_backend": str(status.get("llm_backend", "")),
         "active_seconds": round(active_s, 1),
         "active_minutes": round(active_s / 60.0, 2),
+        "active_hours": round(active_s / 3600.0, 3),
         "elapsed_seconds": round(elapsed_s, 1),
         "elapsed_minutes": round(elapsed_s / 60.0, 2),
         "elapsed_hours": round(elapsed_s / 3600.0, 3),
+        "baseline_sleeps": baseline_sleeps,
+        "baseline_turns": baseline_turns,
         "total_ticks": int(status.get("total_ticks", 0)),
         "total_sleeps": int(status.get("total_sleeps", 0)),
         "new_sleeps": max(0, int(status.get("total_sleeps", 0)) - baseline_sleeps),
         "session_turns": len(m_dlgs),
+        "session_llm_turns": llm_session,
+        "session_fok_turns": fok_session,
         "llm_http_calls_ok": int(status.get("llm_http_calls_ok", 0)),
         "llm_http_fallbacks": int(status.get("llm_http_fallbacks", 0)),
         "bare_option_ab_replies": bare_opt,
@@ -313,6 +387,7 @@ def analyze(live_dir: Path, start_epoch: float = 0.0, baseline_sleeps: int = 35)
         "heldout_bpb": float(status.get("llm_cortex_heldout_bpb_current", 0.0)),
         "canon_md_delta": float(status.get("aura_base_forgetting_delta_bpb", 0.0)),
         "dale_violations": dale_v,
+        "quartiles": _quartile_stats(m_dlgs),
         "metacognition_signals": {
             "sdt_type2_ok": auroc2_id >= 0.70 and m_ratio > 1.0,
             "live_brier_ok": len(obs_list) >= 5 and live_brier <= live_const_brier + 0.02,
@@ -331,6 +406,8 @@ def analyze(live_dir: Path, start_epoch: float = 0.0, baseline_sleeps: int = 35)
             "auroc2_id": [float(s.get("metacog_auroc2_id_meta", 0.5)) for s in new_sleeps_list],
             "core_ret": [float(s.get("rust_core_retention_acc", 1.0)) for s in new_sleeps_list],
             "res128_ret": [float(s.get("rust_residual128_retention_acc", 0.0)) for s in new_sleeps_list],
+            "ece": [float(s.get("metacog_ece_meta", 0.0)) for s in new_sleeps_list],
+            "m_ratio": [float(s.get("metacog_m_ratio_id", 0.0)) for s in new_sleeps_list],
         },
     }
     OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
@@ -345,11 +422,21 @@ def main() -> None:
     ap.add_argument("--live-dir", type=str, default=str(LIVE_DIR))
     ap.add_argument("--start-epoch", type=float, default=0.0)
     ap.add_argument("--baseline-sleeps", type=int, default=35)
+    ap.add_argument("--baseline-turns", type=int, default=0)
+    ap.add_argument("--active-seconds", type=float, default=-1.0)
+    ap.add_argument("--tag", type=str, default="10h")
     args = ap.parse_args()
-    data = analyze(Path(args.live_dir), start_epoch=args.start_epoch, baseline_sleeps=args.baseline_sleeps)
+    data = analyze(
+        Path(args.live_dir),
+        start_epoch=args.start_epoch,
+        baseline_sleeps=args.baseline_sleeps,
+        baseline_turns=args.baseline_turns,
+        active_seconds_arg=args.active_seconds,
+        tag=args.tag,
+    )
     print(
-        f"[ANALYZE v7.1] mode={data['micelio_selection_mode']} turns={data['session_turns']} "
-        f"sleeps=+{data['new_sleeps']} AUROC2_live={data['live_pre_action_auroc']:.4f} "
+        f"[ANALYZE v7.1:{data['tag']}] active={data['active_hours']:.2f}h mode={data['micelio_selection_mode']} "
+        f"turns={data['session_turns']} sleeps=+{data['new_sleeps']} AUROC2_live={data['live_pre_action_auroc']:.4f} "
         f"AUROC2_ID={data['auroc2_id_meta']:.4f} M={data['m_ratio_id']:.3f} "
         f"Brier={data['live_brier']:.4f} RetCore={data['core_retention_acc']*100:.1f}% Dale={data['dale_violations']}",
         flush=True,
