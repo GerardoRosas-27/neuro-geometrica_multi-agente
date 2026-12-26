@@ -2273,13 +2273,52 @@ class LivingMindRunnerV3:
             "micelio_brier": 0.0,
             "micelio_povm_completeness_err": 0.0,
             "micelio_sha256": str(self.rust.boot_info.get("micelio_sha256", "")),
+            "mpo_action": "nutrientes",
+            "mpo_expected_reward": 0.55,
+            "mpo_confidence": 0.72,
+            "mpo_temperature": 0.58,
+            "mpo_pred_error_ema": 0.20,
+            "mpo_lambda": 0.42,
+            "mpo_surprise": 0.0,
+            "mpo_entanglement_entropy": 0.0,
+            "mpo_coherence": 1.0,
+            "mpo_trace_err": 0.0,
+            "mpo_bond_dim": 1,
+            "mpo_n_sites": 6,
+            "mpo_regime": "CriticalEdge",
+            "mpo_retro_error": 0.0,
+            "mpo_alpha": 0.45,
+            "mpo_beta": 0.30,
+            "mpo_gamma": 0.25,
+            "mpo_boundary_event": "none",
+            "mpo_strategy_changes": 0,
+            "mpo_decisions": 0,
+            "mpo_brier": 0.0,
+            "mpo_povm_completeness_err": 0.0,
+            "mpo_sha256": str(self.rust.boot_info.get("mpo_sha256", "")),
         }
+        self.arch_mode = str(getattr(args, "arch_mode", "v7_meta_champion") or "v7_meta_champion")
         m_mode = self.last_rust_state["micelio_selection_mode"]
         cfg_r = self.rust.send({"cmd": "micelio_configure", "selection_mode": m_mode})
         if cfg_r.get("ok"):
             ms = cfg_r.get("micelio", {})
             self.last_rust_state["micelio_selection_mode"] = str(ms.get("selection_mode", m_mode))
             self.last_rust_state["micelio_sha256"] = str(ms.get("sha256", self.last_rust_state["micelio_sha256"]))
+        if self.arch_mode == "v8_mpo_povm":
+            mpo_cfg = self.rust.send(
+                {
+                    "cmd": "mpo_configure",
+                    "n_sites": 6,
+                    "max_bond_dim": 8,
+                    "alpha": 0.45,
+                    "beta": 0.30,
+                    "gamma": 0.25,
+                    "decay": 0.15,
+                }
+            )
+            if mpo_cfg.get("ok"):
+                mps = mpo_cfg.get("mpo", {})
+                self.last_rust_state["mpo_sha256"] = str(mps.get("sha256", self.last_rust_state["mpo_sha256"]))
         self.started_at = utc_now()
 
         integrity = self.vault.audit_exact_content_integrity()
@@ -2464,6 +2503,29 @@ class LivingMindRunnerV3:
                     "micelio_brier": round(float(last_rust.get("micelio_brier", self.last_rust_state.get("micelio_brier", 0.0))), 4),
                     "micelio_povm_completeness_err": float(last_rust.get("micelio_povm_completeness_err", self.last_rust_state.get("micelio_povm_completeness_err", 0.0))),
                     "micelio_sha256": str(last_rust.get("micelio_sha256", self.last_rust_state.get("micelio_sha256", ""))),
+                    "mpo_action": str(last_rust.get("mpo_action", self.last_rust_state.get("mpo_action", "nutrientes"))),
+                    "mpo_expected_reward": round(float(last_rust.get("mpo_expected_reward", self.last_rust_state.get("mpo_expected_reward", 0.55))), 4),
+                    "mpo_confidence": round(float(last_rust.get("mpo_confidence", self.last_rust_state.get("mpo_confidence", 0.72))), 4),
+                    "mpo_temperature": round(float(last_rust.get("mpo_temperature", self.last_rust_state.get("mpo_temperature", 0.58))), 4),
+                    "mpo_pred_error_ema": round(float(last_rust.get("mpo_pred_error_ema", self.last_rust_state.get("mpo_pred_error_ema", 0.20))), 4),
+                    "mpo_lambda": round(float(last_rust.get("mpo_lambda", self.last_rust_state.get("mpo_lambda", 0.42))), 4),
+                    "mpo_surprise": round(float(last_rust.get("mpo_surprise", self.last_rust_state.get("mpo_surprise", 0.0))), 4),
+                    "mpo_entanglement_entropy": round(float(last_rust.get("mpo_entanglement_entropy", self.last_rust_state.get("mpo_entanglement_entropy", 0.0))), 4),
+                    "mpo_coherence": round(float(last_rust.get("mpo_coherence", self.last_rust_state.get("mpo_coherence", 1.0))), 4),
+                    "mpo_trace_err": float(last_rust.get("mpo_trace_err", self.last_rust_state.get("mpo_trace_err", 0.0))),
+                    "mpo_bond_dim": int(last_rust.get("mpo_bond_dim", self.last_rust_state.get("mpo_bond_dim", 1))),
+                    "mpo_n_sites": int(last_rust.get("mpo_n_sites", self.last_rust_state.get("mpo_n_sites", 6))),
+                    "mpo_regime": str(last_rust.get("mpo_regime", self.last_rust_state.get("mpo_regime", "CriticalEdge"))),
+                    "mpo_retro_error": round(float(last_rust.get("mpo_retro_error", self.last_rust_state.get("mpo_retro_error", 0.0))), 4),
+                    "mpo_alpha": round(float(last_rust.get("mpo_alpha", self.last_rust_state.get("mpo_alpha", 0.45))), 4),
+                    "mpo_beta": round(float(last_rust.get("mpo_beta", self.last_rust_state.get("mpo_beta", 0.30))), 4),
+                    "mpo_gamma": round(float(last_rust.get("mpo_gamma", self.last_rust_state.get("mpo_gamma", 0.25))), 4),
+                    "mpo_boundary_event": str(last_rust.get("mpo_boundary_event", self.last_rust_state.get("mpo_boundary_event", "none"))),
+                    "mpo_strategy_changes": int(last_rust.get("mpo_strategy_changes", self.last_rust_state.get("mpo_strategy_changes", 0))),
+                    "mpo_decisions": int(last_rust.get("mpo_decisions", self.last_rust_state.get("mpo_decisions", 0))),
+                    "mpo_brier": round(float(last_rust.get("mpo_brier", self.last_rust_state.get("mpo_brier", 0.0))), 4),
+                    "mpo_povm_completeness_err": float(last_rust.get("mpo_povm_completeness_err", self.last_rust_state.get("mpo_povm_completeness_err", 0.0))),
+                    "mpo_sha256": str(last_rust.get("mpo_sha256", self.last_rust_state.get("mpo_sha256", ""))),
                 }
             )
         vault_retr = self.vault.audit_vault_retrieval_rate()
@@ -2471,7 +2533,12 @@ class LivingMindRunnerV3:
         unseen_rem = self.llm.count_unseen_train_items(set(self.vault.entries.keys()))
         ma = self.last_metacog_audit
         status = {
-            "version": "ECHO-AST-3L-LIVE v7.1",
+            "version": (
+                "QUANTUM-METACOG-LIVE v8.0 (MPO-POVM-Zeno)"
+                if self.arch_mode == "v8_mpo_povm"
+                else "ECHO-AST-3L-LIVE v7.1"
+            ),
+            "arch_mode": self.arch_mode,
             "status": "RUNNING" if not self.stop_requested else "STOPPED",
             "phase": phase,
             "pid": os.getpid(),
@@ -3063,6 +3130,7 @@ class LivingMindRunnerV3:
                         "cortical_surprise_bpb": float(surprise_bpb),
                         "cortical_epistemic_js": float(cort_js),
                         "is_ood_probe": bool(epistemic.get("semantic_conflict", False) or epistemic.get("is_refusal", False)),
+                        "is_fok_candidate": bool(conv["turn_mode"] == "FOK_SELF_MEMORY_RECALL"),
                     }
                 )
 
@@ -3095,8 +3163,20 @@ class LivingMindRunnerV3:
                     and (
                         epistemic["semantic_conflict"]
                         or meta_action in ("VERIFY_AND_CONTRAST", "ABSTAIN_QUARANTINE")
-                        or str(res.get("micelio_action", "")) == "evitar"
-                        or float(res.get("micelio_anomaly", 0.0)) > 0.45
+                        or (
+                            (
+                                (
+                                    str(res.get("mpo_action", "")) == "evitar"
+                                    and float(res.get("mpo_lambda", 0.5)) >= 0.55
+                                )
+                                or float(res.get("mpo_retro_error", 0.0)) > 0.25
+                            )
+                            if self.arch_mode == "v8_mpo_povm"
+                            else (
+                                str(res.get("micelio_action", "")) == "evitar"
+                                or float(res.get("micelio_anomaly", 0.0)) > 0.45
+                            )
+                        )
                     )
                 ):
                     # Mejora #8: Blind Independent Re-Solve (sin estado y SIN mostrar la respuesta previa)
@@ -3277,10 +3357,27 @@ class LivingMindRunnerV3:
                     m_reward = 1.0 if (conv["turn_mode"] == "FOK_SELF_MEMORY_RECALL" or energy_now < 0.55) else (0.6 if not has_bad else 0.2)
                 m_fb = self.rust.send({"cmd": "micelio_feedback", "observed_reward": float(m_reward)})
                 m_fb_rep = m_fb.get("report", {}) if m_fb.get("ok") else {}
+
+                # Retroalimentación causal para QuantumMetacogEngine (MPO-POVM-Zenón v8.0)
+                mpo_act = str(res.get("mpo_action", "nutrientes"))
+                if mpo_act == "nutrientes":
+                    mpo_reward = 1.0 if (not has_bad and structural_gate_passed) else 0.0
+                elif mpo_act == "explorar":
+                    mpo_reward = 1.0 if (is_new_cid and not has_bad) else (0.5 if not has_bad else 0.0)
+                elif mpo_act == "evitar":
+                    mpo_reward = 1.0 if has_bad else 0.3
+                else:  # conservar
+                    mpo_reward = 1.0 if (conv["turn_mode"] == "FOK_SELF_MEMORY_RECALL" or energy_now < 0.55) else (0.6 if not has_bad else 0.2)
+                mpo_fb_rep: Dict[str, Any] = {}
+                if self.arch_mode == "v8_mpo_povm":
+                    mpo_fb = self.rust.send({"cmd": "mpo_feedback", "observed_reward": float(mpo_reward)})
+                    mpo_fb_rep = mpo_fb.get("report", {}) if mpo_fb.get("ok") else {}
+
                 dlg_rec = {
                     "timestamp": utc_now(),
                     "tick": t,
                     "turn": self.total_llm_turns,
+                    "arch_mode": self.arch_mode,
                     "concept_id": conv["concept_id"],
                     "question_language": conv["question_language"],
                     "selection_mode": conv["selection_mode"],
@@ -3324,6 +3421,25 @@ class LivingMindRunnerV3:
                     "micelio_strategy_changes": int(m_fb_rep.get("strategy_changes", res.get("micelio_strategy_changes", 0))),
                     "micelio_brier": round(float(m_fb_rep.get("brier", res.get("micelio_brier", 0.0))), 4),
                     "micelio_povm_completeness_err": float(res.get("micelio_povm_completeness_err", 0.0)),
+                    "mpo_action": mpo_act,
+                    "mpo_expected_reward": round(float(res.get("mpo_expected_reward", 0.55)), 4),
+                    "mpo_observed_reward": round(float(mpo_reward), 4),
+                    "mpo_confidence": round(float(mpo_fb_rep.get("confidence", res.get("mpo_confidence", 0.72))), 4),
+                    "mpo_temperature": round(float(mpo_fb_rep.get("temperature", res.get("mpo_temperature", 0.58))), 4),
+                    "mpo_pred_error_ema": round(float(mpo_fb_rep.get("pred_error_ema", res.get("mpo_pred_error_ema", 0.20))), 4),
+                    "mpo_lambda": round(float(res.get("mpo_lambda", 0.42)), 4),
+                    "mpo_surprise": round(float(res.get("mpo_surprise", 0.0)), 4),
+                    "mpo_entanglement_entropy": round(float(res.get("mpo_entanglement_entropy", 0.0)), 4),
+                    "mpo_coherence": round(float(res.get("mpo_coherence", 1.0)), 4),
+                    "mpo_trace_err": float(res.get("mpo_trace_err", 0.0)),
+                    "mpo_bond_dim": int(res.get("mpo_bond_dim", 1)),
+                    "mpo_n_sites": int(res.get("mpo_n_sites", 6)),
+                    "mpo_regime": str(res.get("mpo_regime", "CriticalEdge")),
+                    "mpo_retro_error": round(float(res.get("mpo_retro_error", 0.0)), 4),
+                    "mpo_boundary_event": str(res.get("mpo_boundary_event", "none")),
+                    "mpo_strategy_changes": int(mpo_fb_rep.get("strategy_changes", res.get("mpo_strategy_changes", 0))),
+                    "mpo_brier": round(float(mpo_fb_rep.get("brier", res.get("mpo_brier", 0.0))), 4),
+                    "mpo_povm_completeness_err": float(res.get("mpo_povm_completeness_err", 0.0)),
                     "metacog_verify_note": verify_note,
                     "structural_gate_passed": structural_gate_passed,
                     "w0_self_doubt_only": bool(res.get("w0_self_doubt_only", False)),
@@ -3431,6 +3547,7 @@ def main() -> None:
     ap.add_argument("--llm-model", type=str, default="", help="Nombre del modelo LLM externo")
     ap.add_argument("--llm-max-tokens", type=int, default=120, help="Límite de tokens por turno en modo LIVE_LLM_HTTP")
     ap.add_argument("--micelio-mode", type=str, default="meta_champion", help="Modo exclusivo del motor Micelio (default: meta_champion)")
+    ap.add_argument("--arch-mode", type=str, choices=["v7_meta_champion", "v8_mpo_povm"], default="v7_meta_champion", help="Arquitectura de decisión/metacognición activa")
     ap.add_argument("--status", action="store_true", help="Mostrar el estado vivo actual y salir")
     args = ap.parse_args()
 

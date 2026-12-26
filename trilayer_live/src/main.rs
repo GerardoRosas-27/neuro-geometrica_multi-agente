@@ -17,6 +17,7 @@
 mod kraus_povm;
 mod metacog_v4;
 mod micelio_hybrid;
+mod mpo_live_bridge;
 
 use kraus_povm::{KrausPovmEngine, KrausStepInput, KrausStepReport};
 use marcus_neurosymbolic::free_energy::{
@@ -32,6 +33,7 @@ use micelio_hybrid::{
     channel_index, default_sector_adj, MicelioAblationConfig, MicelioHybridEngine,
     MicelioSelectionMode,
 };
+use mpo_live_bridge::MpoLiveBridge;
 use rand_xoshiro::Xoshiro256StarStar;
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
@@ -823,15 +825,50 @@ impl LivePersistentMind {
             kraus_sha256: Some(kraus_sha256),
             micelio: Some(micelio.clone()),
             micelio_sha256: Some(micelio_sha256),
+            mpo_bridge: None,
+            mpo_sha256: None,
         }
     }
 
-    /// Restaura BIT-A-BIT TODO el estado persistido (soportando v3..v8) verificando integridad
+    #[allow(clippy::too_many_arguments)]
+    fn export_state_v9(
+        &self,
+        tick_counter: usize,
+        total_sleeps: usize,
+        core_anchors: &[AnchorRecord],
+        learned_llm_anchors: &[AnchorRecord],
+        hopfield: &HopfieldCorticalBank,
+        residual_head: &CorticalResidualHead128,
+        residual_head_b: &CorticalResidualHead128,
+        metacog: &SecondOrderMetacogCalibrator,
+        kraus: &KrausPovmEngine,
+        micelio: &MicelioHybridEngine,
+        mpo_bridge: &MpoLiveBridge,
+    ) -> PersistedLiveStateV3 {
+        let mut st = self.export_state(
+            tick_counter,
+            total_sleeps,
+            core_anchors,
+            learned_llm_anchors,
+            hopfield,
+            residual_head,
+            residual_head_b,
+            metacog,
+            kraus,
+            micelio,
+        );
+        st.version = 9;
+        st.mpo_sha256 = Some(mpo_bridge.sha256_hash());
+        st.mpo_bridge = Some(mpo_bridge.clone());
+        st
+    }
+
+    /// Restaura BIT-A-BIT TODO el estado persistido (soportando v3..v9) verificando integridad
     /// criptográfica SHA-256 completa (64 hex) de `W_0`, `ewc_anchor_w`, `fisher_omega`,
     /// `residual_head`, `residual_head_b`, `SecondOrderMetacogCalibrator`, `KrausPovmEngine`,
-    /// `MicelioHybridEngine` y Ley de Dale == 0.
+    /// `MicelioHybridEngine`, `MpoLiveBridge` y Ley de Dale == 0.
     fn restore_from_state(mut saved: PersistedLiveStateV3) -> Result<BuiltMindBundle, String> {
-        if !(3..=8).contains(&saved.version) {
+        if !(3..=9).contains(&saved.version) {
             return Err(format!(
                 "Versión de checkpoint no soportada: {}",
                 saved.version
@@ -975,6 +1012,23 @@ impl LivePersistentMind {
             MicelioHybridEngine::new(saved.seed)
         };
 
+        let mpo_bridge = if let Some(mb) = saved.mpo_bridge.take() {
+            if saved.version >= 9 {
+                let exp_mp = saved.mpo_sha256.as_deref().unwrap_or("");
+                let act_mp = mb.sha256_hash();
+                if act_mp != exp_mp {
+                    return Err(format!(
+                        "Integridad SHA-256 de mpo_bridge fallida: esperado={exp_mp} actual={act_mp}"
+                    ));
+                }
+            }
+            mb.verify_invariants()
+                .map_err(|e| format!("Checkpoint rechazado por invariante MPO-POVM: {e}"))?;
+            mb
+        } else {
+            MpoLiveBridge::new(saved.seed)
+        };
+
         // Retrocompatibilidad v3..v6 -> v7: normalizar prototipos a 128D sin tocar W_0
         for p in &mut saved.hopfield.prototypes {
             if p.vec.len() != HOPFIELD_DIM {
@@ -1038,6 +1092,7 @@ impl LivePersistentMind {
             metacog,
             kraus,
             micelio,
+            mpo_bridge,
             tick_counter: saved.tick_counter,
             total_sleeps: saved.total_sleeps,
             restored_from_checkpoint: true,
@@ -1092,6 +1147,10 @@ struct PersistedLiveStateV3 {
     micelio: Option<MicelioHybridEngine>,
     #[serde(default)]
     micelio_sha256: Option<String>,
+    #[serde(default)]
+    mpo_bridge: Option<MpoLiveBridge>,
+    #[serde(default)]
+    mpo_sha256: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -1137,6 +1196,8 @@ enum Request {
         shadow_kick_module: Option<usize>,
         #[serde(default)]
         shadow_kick_amp: Option<f64>,
+        #[serde(default)]
+        is_fok_candidate: Option<bool>,
     },
     Sleep {
         new_anchors: Option<Vec<AnchorRecord>>,
@@ -1222,6 +1283,43 @@ enum Request {
         selection_mode: Option<String>,
         #[serde(default)]
         ablation: Option<MicelioAblationConfig>,
+        #[serde(default)]
+        reset_seed: Option<u64>,
+    },
+    MpoStep {
+        nut_sense: [f64; K_MODULES],
+        tox_sense: [f64; K_MODULES],
+        frontier_sense: [f64; K_MODULES],
+        vein_sense: [f64; K_MODULES],
+        energy_ratio: f64,
+        #[serde(default)]
+        deterministic: Option<bool>,
+    },
+    MpoFeedback {
+        observed_reward: f64,
+        #[serde(default)]
+        action: Option<String>,
+    },
+    MpoStatus,
+    MpoConfigure {
+        #[serde(default)]
+        n_sites: Option<usize>,
+        #[serde(default)]
+        max_bond_dim: Option<usize>,
+        #[serde(default)]
+        alpha: Option<f64>,
+        #[serde(default)]
+        beta: Option<f64>,
+        #[serde(default)]
+        gamma: Option<f64>,
+        #[serde(default)]
+        decay: Option<f64>,
+        #[serde(default)]
+        disable_retrodiction: Option<bool>,
+        #[serde(default)]
+        use_mpo_prior: Option<bool>,
+        #[serde(default)]
+        use_anti_zeno_diversity: Option<bool>,
         #[serde(default)]
         reset_seed: Option<u64>,
     },
@@ -1663,6 +1761,7 @@ struct BuiltMindBundle {
     metacog: SecondOrderMetacogCalibrator,
     kraus: KrausPovmEngine,
     micelio: MicelioHybridEngine,
+    mpo_bridge: MpoLiveBridge,
     tick_counter: usize,
     total_sleeps: usize,
     restored_from_checkpoint: bool,
@@ -1676,7 +1775,7 @@ fn build_mind(seed: u64, resume_path: Option<&str>) -> BuiltMindBundle {
                 .map_err(|e| format!("io error: {e}"))
                 .and_then(|raw| {
                     serde_json::from_str::<PersistedLiveStateV3>(&raw)
-                        .map_err(|e| format!("parse v3..v7 error: {e}"))
+                        .map_err(|e| format!("parse v3..v9 error: {e}"))
                 })
                 .and_then(LivePersistentMind::restore_from_state)
             {
@@ -1723,6 +1822,7 @@ fn build_fresh_mind(seed: u64) -> BuiltMindBundle {
         metacog: SecondOrderMetacogCalibrator::init(seed),
         kraus: KrausPovmEngine::new(),
         micelio: MicelioHybridEngine::new(seed),
+        mpo_bridge: MpoLiveBridge::new(seed),
         tick_counter: 0,
         total_sleeps: 0,
         restored_from_checkpoint: false,
@@ -1752,6 +1852,7 @@ fn main() {
         mut metacog,
         mut kraus,
         mut micelio,
+        mut mpo_bridge,
         mut tick_counter,
         mut total_sleeps,
         restored_from_checkpoint,
@@ -1767,6 +1868,7 @@ fn main() {
         "event": "ready_v7",
         "kraus_povm_v6": true,
         "micelio_hybrid_v7": true,
+        "quantum_metacog_v8": true,
         "seed": seed,
         "restored_from_checkpoint": restored_from_checkpoint,
         "restore_error": restore_error,
@@ -1783,6 +1885,8 @@ fn main() {
         "kraus_status": kraus.status_json(),
         "micelio_sha256": micelio.sha256_hash(),
         "micelio_status": micelio.status_json(),
+        "mpo_sha256": mpo_bridge.sha256_hash(),
+        "mpo_status": mpo_bridge.status_json(),
         "dale_violations": mind.core_readonly().dale_violations() + total_res_dv,
         "residual_dale_synapses": total_res_syn,
         "residual_trained_epochs": residual_head.trained_epochs,
@@ -1849,6 +1953,7 @@ fn main() {
                 zeno_dt_override,
                 shadow_kick_module,
                 shadow_kick_amp,
+                is_fok_candidate,
             } => {
                 let src = parse_source(source.as_deref());
                 let input = SensoryTickInput {
@@ -1994,6 +2099,18 @@ fn main() {
                     &m_adj,
                     mind.body.metabolic_energy.clamp(0.05, 2.0),
                     false,
+                );
+
+                // Motor de Metacognición Causal Cuántica MPO-POVM-Zenón (v8.0):
+                // NO recibe `ext_conflict` de la 1ª respuesta del LLM -> 100% libre de fuga pre-LLM.
+                let mpo_rep = mpo_bridge.step_live_cognitive(
+                    &mind.layer1.epistemic_uncertainty,
+                    hop_sim,
+                    hop_novelty,
+                    tri.dual_head_js,
+                    tr.ast_schema.ast_self_surprise,
+                    mind.body.metabolic_energy.clamp(0.05, 1.5),
+                    is_fok_candidate.unwrap_or(false),
                 );
 
                 let pathways_ready =
@@ -2149,6 +2266,33 @@ fn main() {
                     "micelio_coherence_l1": m_rep.coherence_l1,
                     "micelio_brier": m_rep.brier,
                     "micelio_sha256": micelio.sha256_hash(),
+                    "mpo_action": mpo_rep.action,
+                    "mpo_action_idx": mpo_rep.action_idx,
+                    "mpo_expected_reward": mpo_rep.expected_reward,
+                    "mpo_confidence": mpo_rep.confidence,
+                    "mpo_temperature": mpo_rep.temperature,
+                    "mpo_pred_error_ema": mpo_rep.pred_error_ema,
+                    "mpo_lambda": mpo_rep.lambda,
+                    "mpo_surprise": mpo_rep.surprise,
+                    "mpo_entanglement_entropy": mpo_rep.entanglement_entropy,
+                    "mpo_coherence": mpo_rep.coherence,
+                    "mpo_trace_err": mpo_rep.trace_err,
+                    "mpo_bond_dim": mpo_rep.bond_dim,
+                    "mpo_n_sites": mpo_rep.n_sites,
+                    "mpo_regime": mpo_rep.regime,
+                    "mpo_regime_metric": mpo_rep.regime_metric,
+                    "mpo_retro_triggered": mpo_rep.retro_triggered,
+                    "mpo_retro_error": mpo_rep.retro_error,
+                    "mpo_alpha": mpo_rep.alpha,
+                    "mpo_beta": mpo_rep.beta,
+                    "mpo_gamma": mpo_rep.gamma,
+                    "mpo_boundary_event": mpo_rep.boundary_event,
+                    "mpo_truncation_err": mpo_rep.truncation_err,
+                    "mpo_strategy_changes": mpo_rep.strategy_changes,
+                    "mpo_decisions": mpo_rep.decisions,
+                    "mpo_brier": mpo_rep.brier,
+                    "mpo_povm_completeness_err": mpo_rep.povm_completeness_err,
+                    "mpo_sha256": mpo_bridge.sha256_hash(),
                 })
             }
             Request::Sleep {
@@ -2673,6 +2817,77 @@ fn main() {
                     "micelio": micelio.status_json(),
                 })
             }
+            Request::MpoStep {
+                nut_sense,
+                tox_sense,
+                frontier_sense,
+                vein_sense,
+                energy_ratio,
+                deterministic,
+            } => {
+                let rep = mpo_bridge.step_arena(
+                    &nut_sense,
+                    &tox_sense,
+                    &frontier_sense,
+                    &vein_sense,
+                    energy_ratio,
+                    deterministic.unwrap_or(false),
+                );
+                serde_json::json!({
+                    "ok": true,
+                    "report": rep,
+                    "mpo_sha256": mpo_bridge.sha256_hash(),
+                })
+            }
+            Request::MpoFeedback {
+                observed_reward,
+                action,
+            } => {
+                let act_idx = action.as_deref().and_then(channel_index);
+                let rep = mpo_bridge.record_feedback(observed_reward, act_idx);
+                serde_json::json!({
+                    "ok": true,
+                    "report": rep,
+                    "mpo_sha256": mpo_bridge.sha256_hash(),
+                })
+            }
+            Request::MpoStatus => {
+                let inv = mpo_bridge.verify_invariants();
+                serde_json::json!({
+                    "ok": inv.is_ok(),
+                    "invariant_error": inv.err(),
+                    "mpo": mpo_bridge.status_json(),
+                })
+            }
+            Request::MpoConfigure {
+                n_sites,
+                max_bond_dim,
+                alpha,
+                beta,
+                gamma,
+                decay,
+                disable_retrodiction,
+                use_mpo_prior,
+                use_anti_zeno_diversity,
+                reset_seed,
+            } => {
+                mpo_bridge.configure(
+                    n_sites,
+                    max_bond_dim,
+                    alpha,
+                    beta,
+                    gamma,
+                    decay,
+                    disable_retrodiction,
+                    use_mpo_prior,
+                    use_anti_zeno_diversity,
+                    reset_seed,
+                );
+                serde_json::json!({
+                    "ok": true,
+                    "mpo": mpo_bridge.status_json(),
+                })
+            }
             Request::EvalRetention => {
                 serde_json::json!({
                     "ok": true,
@@ -2730,18 +2945,34 @@ fn main() {
                 })
             }
             Request::Save { path } => {
-                let state = mind.export_state(
-                    tick_counter,
-                    total_sleeps,
-                    &core_anchors,
-                    &learned_anchors,
-                    &hopfield,
-                    &residual_head,
-                    &residual_head_b,
-                    &metacog,
-                    &kraus,
-                    &micelio,
-                );
+                let state = if mpo_bridge.decisions > 0 {
+                    mind.export_state_v9(
+                        tick_counter,
+                        total_sleeps,
+                        &core_anchors,
+                        &learned_anchors,
+                        &hopfield,
+                        &residual_head,
+                        &residual_head_b,
+                        &metacog,
+                        &kraus,
+                        &micelio,
+                        &mpo_bridge,
+                    )
+                } else {
+                    mind.export_state(
+                        tick_counter,
+                        total_sleeps,
+                        &core_anchors,
+                        &learned_anchors,
+                        &hopfield,
+                        &residual_head,
+                        &residual_head_b,
+                        &metacog,
+                        &kraus,
+                        &micelio,
+                    )
+                };
                 match atomic_write_json(&path, &state) {
                     Ok(()) => serde_json::json!({
                         "ok": true,
@@ -2755,6 +2986,7 @@ fn main() {
                         "metacog_sha256": state.metacog_sha256,
                         "kraus_sha256": state.kraus_sha256,
                         "micelio_sha256": state.micelio_sha256,
+                        "mpo_sha256": state.mpo_sha256,
                         "tick_counter": state.tick_counter,
                     }),
                     Err(e) => serde_json::json!({"ok": false, "error": format!("{e}")}),
@@ -2779,6 +3011,8 @@ fn main() {
                     "kraus_status": kraus.status_json(),
                     "micelio_sha256": micelio.sha256_hash(),
                     "micelio_status": micelio.status_json(),
+                    "mpo_sha256": mpo_bridge.sha256_hash(),
+                    "mpo_status": mpo_bridge.status_json(),
                     "dale_violations": mind.core_readonly().dale_violations() + residual_head.dale_violations() + residual_head_b.dale_violations(),
                     "residual_dale_synapses": total_res_syn,
                     "loops_broken": mind.layer3.loops_broken,
@@ -4286,5 +4520,70 @@ mod tests {
             "MetaChampion debe calentar T ante shift: pre={t_pre:.3}, post={:.3}",
             champ.temperature
         );
+    }
+
+    #[test]
+    fn test_mpo_bridge_v9_checkpoint_roundtrip_and_tamper_rejection() {
+        let mut bundle = build_fresh_mind(0xB800);
+        let unc = [0.25, 0.30, 0.15, 0.20, 0.22, 0.18];
+        for _ in 0..10 {
+            let _ = bundle
+                .mpo_bridge
+                .step_live_cognitive(&unc, 0.65, 0.40, 0.12, 0.18, 0.85, false);
+            let _ = bundle.mpo_bridge.record_feedback(0.85, None);
+        }
+        let h_before = bundle.mpo_bridge.sha256_hash();
+        let st = bundle.mind.export_state_v9(
+            10,
+            1,
+            &bundle.core_anchors,
+            &bundle.learned_anchors,
+            &bundle.hopfield,
+            &bundle.residual_head,
+            &bundle.residual_head_b,
+            &bundle.metacog,
+            &bundle.kraus,
+            &bundle.micelio,
+            &bundle.mpo_bridge,
+        );
+        assert_eq!(st.version, 9);
+        assert_eq!(st.mpo_sha256.as_deref(), Some(h_before.as_str()));
+
+        let json = serde_json::to_string(&st).unwrap();
+        let parsed: PersistedLiveStateV3 = serde_json::from_str(&json).unwrap();
+        let restored =
+            LivePersistentMind::restore_from_state(parsed).expect("v9 MPO restore must pass");
+        assert_eq!(restored.mpo_bridge.sha256_hash(), h_before);
+        assert_eq!(restored.mpo_bridge.decisions, 10);
+        assert!(restored.mpo_bridge.verify_invariants().is_ok());
+
+        // Manipulación debe rechazarse por SHA-256
+        let mut tampered: PersistedLiveStateV3 = serde_json::from_str(&json).unwrap();
+        tampered.mpo_bridge.as_mut().unwrap().temperature += 0.25;
+        let err = LivePersistentMind::restore_from_state(tampered).unwrap_err();
+        assert!(err.contains("mpo_bridge"), "unexpected error: {err}");
+    }
+
+    #[test]
+    fn test_mpo_bridge_v8_to_v9_backward_compat() {
+        let bundle = build_fresh_mind(0xB801);
+        let st_v8 = bundle.mind.export_state(
+            0,
+            0,
+            &bundle.core_anchors,
+            &bundle.learned_anchors,
+            &bundle.hopfield,
+            &bundle.residual_head,
+            &bundle.residual_head_b,
+            &bundle.metacog,
+            &bundle.kraus,
+            &bundle.micelio,
+        );
+        assert_eq!(st_v8.version, 8);
+        assert!(st_v8.mpo_bridge.is_none());
+        let restored = LivePersistentMind::restore_from_state(st_v8)
+            .expect("v8 checkpoint sin mpo_bridge debe cargar limpiamente");
+        assert_eq!(restored.mpo_bridge.decisions, 0);
+        assert!(restored.mpo_bridge.verify_invariants().is_ok());
     }
 }

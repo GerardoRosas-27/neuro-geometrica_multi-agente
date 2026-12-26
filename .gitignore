@@ -42,6 +42,7 @@ data/stream_buffer/*.jsonl
 data/stream_buffer/*.jsonl.*
 data/stream_buffer/*.pid
 data/live_mind/
+data/live_mind_*/
 data/marcus_fep_multiagent_infinite.log
 data/marcus_fep_multiagent_infinite.log.*
 artifacts/marcus_neurosymbolic/infinite_buffer_*.json
