@@ -21,21 +21,21 @@
     "standard": {
       "summary": {
         "v8_mpo_povm": {
-          "mean_reward": 0.7731,
-          "std_reward": 0.0262,
-          "optimal_rate": 0.7133,
-          "tox_avoid_rate": 0.8027,
-          "auroc2_pre": 0.996,
-          "brier": 0.0382,
-          "ece": 0.1395,
-          "post_shift_recovery": 0.9496,
-          "action_entropy": 0.967,
-          "strategy_changes": 87.7,
-          "max_trace_err": 1.443298667210256e-15,
+          "mean_reward": 0.8703,
+          "std_reward": 0.0187,
+          "optimal_rate": 0.8345,
+          "tox_avoid_rate": 0.9227,
+          "auroc2_pre": 0.99,
+          "brier": 0.0356,
+          "ece": 0.1253,
+          "post_shift_recovery": 0.9483,
+          "action_entropy": 0.955,
+          "strategy_changes": 54.3,
+          "max_trace_err": 1.3323218318835496e-15,
           "max_povm_err": 3.1401849173675503e-16,
           "max_bond_dim": 8,
-          "boundary_events": 13.05,
-          "ms_per_tick": 4.873
+          "boundary_events": 15.35,
+          "ms_per_tick": 5.453
         },
         "v7_meta_champion": {
           "mean_reward": 0.7875,
@@ -52,7 +52,7 @@
           "max_povm_err": 2.2179538994960297e-14,
           "max_bond_dim": 1,
           "boundary_events": 0.0,
-          "ms_per_tick": 0.829
+          "ms_per_tick": 0.942
         },
         "v7_hybrid": {
           "mean_reward": 0.6606,
@@ -69,7 +69,7 @@
           "max_povm_err": 2.2179538994960297e-14,
           "max_bond_dim": 1,
           "boundary_events": 0.0,
-          "ms_per_tick": 0.797
+          "ms_per_tick": 0.992
         },
         "v7_born": {
           "mean_reward": 0.5144,
@@ -86,49 +86,49 @@
           "max_povm_err": 2.2179538994960297e-14,
           "max_bond_dim": 1,
           "boundary_events": 0.0,
-          "ms_per_tick": 0.797
+          "ms_per_tick": 0.901
         },
         "v8_mpo_no_retro": {
-          "mean_reward": 0.7842,
-          "std_reward": 0.0284,
-          "optimal_rate": 0.7268,
-          "tox_avoid_rate": 0.8267,
-          "auroc2_pre": 0.9961,
-          "brier": 0.0379,
-          "ece": 0.1386,
-          "post_shift_recovery": 0.9491,
-          "action_entropy": 0.9632,
-          "strategy_changes": 82.95,
-          "max_trace_err": 1.5543180201208412e-15,
+          "mean_reward": 0.8575,
+          "std_reward": 0.0203,
+          "optimal_rate": 0.8177,
+          "tox_avoid_rate": 0.9033,
+          "auroc2_pre": 0.9921,
+          "brier": 0.0359,
+          "ece": 0.1271,
+          "post_shift_recovery": 0.9355,
+          "action_entropy": 0.9584,
+          "strategy_changes": 58.6,
+          "max_trace_err": 1.3322794118897267e-15,
           "max_povm_err": 3.1401849173675503e-16,
           "max_bond_dim": 8,
-          "boundary_events": 7.2,
-          "ms_per_tick": 5.567
+          "boundary_events": 16.45,
+          "ms_per_tick": 4.775
         },
         "v8_mpo_no_gamma": {
-          "mean_reward": 0.7779,
-          "std_reward": 0.029,
-          "optimal_rate": 0.7192,
-          "tox_avoid_rate": 0.8173,
-          "auroc2_pre": 0.9964,
-          "brier": 0.0377,
-          "ece": 0.139,
-          "post_shift_recovery": 0.9417,
-          "action_entropy": 0.9644,
-          "strategy_changes": 85.0,
-          "max_trace_err": 1.3322754040695686e-15,
+          "mean_reward": 0.8681,
+          "std_reward": 0.0187,
+          "optimal_rate": 0.8325,
+          "tox_avoid_rate": 0.9307,
+          "auroc2_pre": 0.9882,
+          "brier": 0.0363,
+          "ece": 0.1257,
+          "post_shift_recovery": 0.9579,
+          "action_entropy": 0.9524,
+          "strategy_changes": 54.3,
+          "max_trace_err": 1.1103383798279752e-15,
           "max_povm_err": 3.1401849173675503e-16,
           "max_bond_dim": 8,
-          "boundary_events": 16.85,
-          "ms_per_tick": 3.01
+          "boundary_events": 17.2,
+          "ms_per_tick": 3.016
         }
       },
       "paired_vs_v7_meta_champion": {
         "v8_mpo_povm": {
-          "mean_diff": -0.01436,
-          "t_stat": -1.954,
-          "p_approx": 0.05069232,
-          "wins": 7
+          "mean_diff": 0.08278,
+          "t_stat": 12.303,
+          "p_approx": 0.0,
+          "wins": 20
         },
         "v7_hybrid": {
           "mean_diff": -0.1269,
@@ -143,37 +143,37 @@
           "wins": 0
         },
         "v8_mpo_no_retro": {
-          "mean_diff": -0.00325,
-          "t_stat": -0.421,
-          "p_approx": 0.67339154,
-          "wins": 9
+          "mean_diff": 0.06995,
+          "t_stat": 11.261,
+          "p_approx": 0.0,
+          "wins": 20
         },
         "v8_mpo_no_gamma": {
-          "mean_diff": -0.00956,
-          "t_stat": -1.293,
-          "p_approx": 0.19588026,
-          "wins": 7
+          "mean_diff": 0.08061,
+          "t_stat": 14.594,
+          "p_approx": 0.0,
+          "wins": 20
         }
       }
     },
     "unannounced_shift": {
       "summary": {
         "v8_mpo_povm": {
-          "mean_reward": 0.9179,
-          "std_reward": 0.0161,
-          "optimal_rate": 0.8898,
-          "tox_avoid_rate": 0.8917,
-          "auroc2_pre": 0.9989,
-          "brier": 0.0153,
-          "ece": 0.1013,
-          "post_shift_recovery": 1.017,
-          "action_entropy": 0.6858,
-          "strategy_changes": 40.0,
-          "max_trace_err": 1.3327181432254097e-15,
+          "mean_reward": 0.9918,
+          "std_reward": 0.0053,
+          "optimal_rate": 0.9888,
+          "tox_avoid_rate": 0.9863,
+          "auroc2_pre": 0.95,
+          "brier": 0.0081,
+          "ece": 0.0821,
+          "post_shift_recovery": 0.9977,
+          "action_entropy": 0.5194,
+          "strategy_changes": 5.45,
+          "max_trace_err": 1.3322676400787296e-15,
           "max_povm_err": 3.1401849173675503e-16,
           "max_bond_dim": 8,
-          "boundary_events": 14.35,
-          "ms_per_tick": 4.921
+          "boundary_events": 17.9,
+          "ms_per_tick": 4.894
         },
         "v7_meta_champion": {
           "mean_reward": 0.984,
@@ -190,7 +190,7 @@
           "max_povm_err": 2.1487772446671844e-14,
           "max_bond_dim": 1,
           "boundary_events": 0.0,
-          "ms_per_tick": 1.006
+          "ms_per_tick": 1.078
         },
         "v7_hybrid": {
           "mean_reward": 0.738,
@@ -207,7 +207,7 @@
           "max_povm_err": 2.1487772446671844e-14,
           "max_bond_dim": 1,
           "boundary_events": 0.0,
-          "ms_per_tick": 0.883
+          "ms_per_tick": 0.982
         },
         "v7_born": {
           "mean_reward": 0.5472,
@@ -224,49 +224,49 @@
           "max_povm_err": 2.1487772446671844e-14,
           "max_bond_dim": 1,
           "boundary_events": 0.0,
-          "ms_per_tick": 0.785
+          "ms_per_tick": 0.895
         },
         "v8_mpo_no_retro": {
-          "mean_reward": 0.9342,
-          "std_reward": 0.0151,
-          "optimal_rate": 0.912,
-          "tox_avoid_rate": 0.91,
-          "auroc2_pre": 0.9991,
-          "brier": 0.0148,
-          "ece": 0.1013,
-          "post_shift_recovery": 1.0053,
-          "action_entropy": 0.6532,
-          "strategy_changes": 32.85,
-          "max_trace_err": 1.3322676295501878e-15,
+          "mean_reward": 0.9916,
+          "std_reward": 0.0052,
+          "optimal_rate": 0.9883,
+          "tox_avoid_rate": 0.9846,
+          "auroc2_pre": 0.9499,
+          "brier": 0.0082,
+          "ece": 0.0821,
+          "post_shift_recovery": 0.9963,
+          "action_entropy": 0.5221,
+          "strategy_changes": 5.55,
+          "max_trace_err": 1.3322999623875364e-15,
           "max_povm_err": 3.1401849173675503e-16,
           "max_bond_dim": 8,
-          "boundary_events": 7.75,
-          "ms_per_tick": 5.121
+          "boundary_events": 18.65,
+          "ms_per_tick": 4.836
         },
         "v8_mpo_no_gamma": {
-          "mean_reward": 0.9297,
-          "std_reward": 0.0139,
-          "optimal_rate": 0.9068,
-          "tox_avoid_rate": 0.9079,
-          "auroc2_pre": 0.9991,
-          "brier": 0.0149,
-          "ece": 0.1003,
-          "post_shift_recovery": 1.0101,
-          "action_entropy": 0.6607,
-          "strategy_changes": 34.55,
-          "max_trace_err": 1.4437111388145725e-15,
+          "mean_reward": 0.9925,
+          "std_reward": 0.0047,
+          "optimal_rate": 0.9898,
+          "tox_avoid_rate": 0.9863,
+          "auroc2_pre": 0.95,
+          "brier": 0.0081,
+          "ece": 0.0817,
+          "post_shift_recovery": 0.9959,
+          "action_entropy": 0.5163,
+          "strategy_changes": 5.05,
+          "max_trace_err": 1.3323040090099228e-15,
           "max_povm_err": 3.1401849173675503e-16,
           "max_bond_dim": 8,
-          "boundary_events": 17.45,
-          "ms_per_tick": 4.179
+          "boundary_events": 17.5,
+          "ms_per_tick": 4.401
         }
       },
       "paired_vs_v7_meta_champion": {
         "v8_mpo_povm": {
-          "mean_diff": -0.06605,
-          "t_stat": -16.756,
-          "p_approx": 0.0,
-          "wins": 0
+          "mean_diff": 0.00781,
+          "t_stat": 4.602,
+          "p_approx": 4.19e-06,
+          "wins": 16
         },
         "v7_hybrid": {
           "mean_diff": -0.24596,
@@ -281,37 +281,37 @@
           "wins": 0
         },
         "v8_mpo_no_retro": {
-          "mean_diff": -0.04975,
-          "t_stat": -12.567,
-          "p_approx": 0.0,
-          "wins": 0
+          "mean_diff": 0.00765,
+          "t_stat": 4.524,
+          "p_approx": 6.06e-06,
+          "wins": 16
         },
         "v8_mpo_no_gamma": {
-          "mean_diff": -0.05429,
-          "t_stat": -14.498,
-          "p_approx": 0.0,
-          "wins": 0
+          "mean_diff": 0.00854,
+          "t_stat": 5.195,
+          "p_approx": 2e-07,
+          "wins": 16
         }
       }
     },
     "intermittent_poison_shift": {
       "summary": {
         "v8_mpo_povm": {
-          "mean_reward": 0.7824,
-          "std_reward": 0.0372,
-          "optimal_rate": 0.7355,
-          "tox_avoid_rate": 0.7919,
-          "auroc2_pre": 0.9981,
-          "brier": 0.0529,
-          "ece": 0.1743,
-          "post_shift_recovery": 0.9998,
-          "action_entropy": 0.7928,
-          "strategy_changes": 152.65,
-          "max_trace_err": 1.3322676623572028e-15,
+          "mean_reward": 0.926,
+          "std_reward": 0.0261,
+          "optimal_rate": 0.9135,
+          "tox_avoid_rate": 0.9569,
+          "auroc2_pre": 0.9928,
+          "brier": 0.0345,
+          "ece": 0.1211,
+          "post_shift_recovery": 0.9745,
+          "action_entropy": 0.5798,
+          "strategy_changes": 153.05,
+          "max_trace_err": 1.2214024330227543e-15,
           "max_povm_err": 3.1401849173675503e-16,
           "max_bond_dim": 8,
-          "boundary_events": 10.05,
-          "ms_per_tick": 4.981
+          "boundary_events": 14.4,
+          "ms_per_tick": 5.036
         },
         "v7_meta_champion": {
           "mean_reward": 0.9185,
@@ -328,7 +328,7 @@
           "max_povm_err": 2.484490478303485e-14,
           "max_bond_dim": 1,
           "boundary_events": 0.0,
-          "ms_per_tick": 0.993
+          "ms_per_tick": 1.009
         },
         "v7_hybrid": {
           "mean_reward": 0.6846,
@@ -345,7 +345,7 @@
           "max_povm_err": 2.484490478303485e-14,
           "max_bond_dim": 1,
           "boundary_events": 0.0,
-          "ms_per_tick": 0.839
+          "ms_per_tick": 0.928
         },
         "v7_born": {
           "mean_reward": 0.5451,
@@ -362,49 +362,49 @@
           "max_povm_err": 2.484490478303485e-14,
           "max_bond_dim": 1,
           "boundary_events": 0.0,
-          "ms_per_tick": 0.927
+          "ms_per_tick": 0.951
         },
         "v8_mpo_no_retro": {
-          "mean_reward": 0.8063,
-          "std_reward": 0.046,
-          "optimal_rate": 0.7662,
-          "tox_avoid_rate": 0.8181,
-          "auroc2_pre": 0.9982,
-          "brier": 0.0513,
-          "ece": 0.1702,
-          "post_shift_recovery": 1.0011,
-          "action_entropy": 0.7589,
-          "strategy_changes": 152.3,
-          "max_trace_err": 1.3323629666974333e-15,
+          "mean_reward": 0.9209,
+          "std_reward": 0.0251,
+          "optimal_rate": 0.9075,
+          "tox_avoid_rate": 0.9581,
+          "auroc2_pre": 0.9944,
+          "brier": 0.0368,
+          "ece": 0.1321,
+          "post_shift_recovery": 0.9886,
+          "action_entropy": 0.5836,
+          "strategy_changes": 152.5,
+          "max_trace_err": 1.2212952438301611e-15,
           "max_povm_err": 3.1401849173675503e-16,
           "max_bond_dim": 8,
-          "boundary_events": 6.85,
-          "ms_per_tick": 5.194
+          "boundary_events": 13.85,
+          "ms_per_tick": 4.98
         },
         "v8_mpo_no_gamma": {
-          "mean_reward": 0.7976,
-          "std_reward": 0.0385,
-          "optimal_rate": 0.7532,
-          "tox_avoid_rate": 0.7987,
-          "auroc2_pre": 0.998,
-          "brier": 0.0523,
-          "ece": 0.1713,
-          "post_shift_recovery": 1.0179,
-          "action_entropy": 0.779,
-          "strategy_changes": 152.55,
-          "max_trace_err": 1.3322676295501878e-15,
+          "mean_reward": 0.948,
+          "std_reward": 0.0196,
+          "optimal_rate": 0.9403,
+          "tox_avoid_rate": 0.9706,
+          "auroc2_pre": 0.9914,
+          "brier": 0.028,
+          "ece": 0.1066,
+          "post_shift_recovery": 0.9865,
+          "action_entropy": 0.5461,
+          "strategy_changes": 154.45,
+          "max_trace_err": 1.110684019016299e-15,
           "max_povm_err": 3.1401849173675503e-16,
           "max_bond_dim": 8,
-          "boundary_events": 17.0,
-          "ms_per_tick": 3.239
+          "boundary_events": 17.35,
+          "ms_per_tick": 3.422
         }
       },
       "paired_vs_v7_meta_champion": {
         "v8_mpo_povm": {
-          "mean_diff": -0.13609,
-          "t_stat": -11.681,
-          "p_approx": 0.0,
-          "wins": 0
+          "mean_diff": 0.00746,
+          "t_stat": 0.899,
+          "p_approx": 0.3687301,
+          "wins": 13
         },
         "v7_hybrid": {
           "mean_diff": -0.23391,
@@ -419,37 +419,37 @@
           "wins": 0
         },
         "v8_mpo_no_retro": {
-          "mean_diff": -0.11217,
-          "t_stat": -9.103,
-          "p_approx": 0.0,
-          "wins": 0
+          "mean_diff": 0.0024,
+          "t_stat": 0.306,
+          "p_approx": 0.75940531,
+          "wins": 10
         },
         "v8_mpo_no_gamma": {
-          "mean_diff": -0.1209,
-          "t_stat": -10.525,
-          "p_approx": 0.0,
-          "wins": 0
+          "mean_diff": 0.02951,
+          "t_stat": 4.077,
+          "p_approx": 4.57e-05,
+          "wins": 15
         }
       }
     },
     "oscillating_scarcity_ood": {
       "summary": {
         "v8_mpo_povm": {
-          "mean_reward": 0.6351,
-          "std_reward": 0.0267,
-          "optimal_rate": 0.5335,
+          "mean_reward": 0.6984,
+          "std_reward": 0.0294,
+          "optimal_rate": 0.6122,
           "tox_avoid_rate": 1.0,
-          "auroc2_pre": 0.9917,
-          "brier": 0.0664,
-          "ece": 0.1782,
-          "post_shift_recovery": 0.9747,
-          "action_entropy": 0.9223,
-          "strategy_changes": 126.65,
-          "max_trace_err": 1.3323383236339927e-15,
+          "auroc2_pre": 0.9716,
+          "brier": 0.0714,
+          "ece": 0.1463,
+          "post_shift_recovery": 0.9314,
+          "action_entropy": 0.8911,
+          "strategy_changes": 111.65,
+          "max_trace_err": 1.3322676295501878e-15,
           "max_povm_err": 3.1401849173675503e-16,
           "max_bond_dim": 8,
-          "boundary_events": 10.7,
-          "ms_per_tick": 4.754
+          "boundary_events": 10.75,
+          "ms_per_tick": 5.149
         },
         "v7_meta_champion": {
           "mean_reward": 0.6433,
@@ -466,7 +466,7 @@
           "max_povm_err": 2.233596986603626e-14,
           "max_bond_dim": 1,
           "boundary_events": 0.0,
-          "ms_per_tick": 0.832
+          "ms_per_tick": 1.013
         },
         "v7_hybrid": {
           "mean_reward": 0.6109,
@@ -483,7 +483,7 @@
           "max_povm_err": 2.233596986603626e-14,
           "max_bond_dim": 1,
           "boundary_events": 0.0,
-          "ms_per_tick": 0.862
+          "ms_per_tick": 1.031
         },
         "v7_born": {
           "mean_reward": 0.5003,
@@ -500,49 +500,49 @@
           "max_povm_err": 2.233596986603626e-14,
           "max_bond_dim": 1,
           "boundary_events": 0.0,
-          "ms_per_tick": 0.901
+          "ms_per_tick": 0.923
         },
         "v8_mpo_no_retro": {
-          "mean_reward": 0.6494,
-          "std_reward": 0.0313,
-          "optimal_rate": 0.5527,
+          "mean_reward": 0.686,
+          "std_reward": 0.0331,
+          "optimal_rate": 0.597,
           "tox_avoid_rate": 1.0,
-          "auroc2_pre": 0.9915,
-          "brier": 0.0669,
-          "ece": 0.1776,
-          "post_shift_recovery": 0.9874,
-          "action_entropy": 0.9107,
-          "strategy_changes": 124.25,
-          "max_trace_err": 1.3322678563981958e-15,
+          "auroc2_pre": 0.9732,
+          "brier": 0.0734,
+          "ece": 0.159,
+          "post_shift_recovery": 0.9479,
+          "action_entropy": 0.8829,
+          "strategy_changes": 115.15,
+          "max_trace_err": 1.3325157850800832e-15,
           "max_povm_err": 3.1401849173675503e-16,
           "max_bond_dim": 8,
-          "boundary_events": 7.3,
-          "ms_per_tick": 5.022
+          "boundary_events": 9.2,
+          "ms_per_tick": 5.292
         },
         "v8_mpo_no_gamma": {
-          "mean_reward": 0.6415,
-          "std_reward": 0.0308,
-          "optimal_rate": 0.5415,
+          "mean_reward": 0.7408,
+          "std_reward": 0.0297,
+          "optimal_rate": 0.6668,
           "tox_avoid_rate": 1.0,
-          "auroc2_pre": 0.9921,
-          "brier": 0.0666,
-          "ece": 0.1765,
-          "post_shift_recovery": 0.981,
-          "action_entropy": 0.9147,
-          "strategy_changes": 124.8,
-          "max_trace_err": 1.3322678009304934e-15,
+          "auroc2_pre": 0.9723,
+          "brier": 0.066,
+          "ece": 0.1383,
+          "post_shift_recovery": 0.9749,
+          "action_entropy": 0.879,
+          "strategy_changes": 103.45,
+          "max_trace_err": 1.110223924088696e-15,
           "max_povm_err": 3.1401849173675503e-16,
           "max_bond_dim": 8,
-          "boundary_events": 10.35,
-          "ms_per_tick": 2.525
+          "boundary_events": 10.05,
+          "ms_per_tick": 2.97
         }
       },
       "paired_vs_v7_meta_champion": {
         "v8_mpo_povm": {
-          "mean_diff": -0.0082,
-          "t_stat": -0.992,
-          "p_approx": 0.32120542,
-          "wins": 9
+          "mean_diff": 0.05514,
+          "t_stat": 6.12,
+          "p_approx": 0.0,
+          "wins": 19
         },
         "v7_hybrid": {
           "mean_diff": -0.03233,
@@ -557,16 +557,16 @@
           "wins": 0
         },
         "v8_mpo_no_retro": {
-          "mean_diff": 0.00617,
-          "t_stat": 0.769,
-          "p_approx": 0.4416295,
-          "wins": 13
+          "mean_diff": 0.04271,
+          "t_stat": 4.605,
+          "p_approx": 4.13e-06,
+          "wins": 16
         },
         "v8_mpo_no_gamma": {
-          "mean_diff": -0.0018,
-          "t_stat": -0.2,
-          "p_approx": 0.84124841,
-          "wins": 9
+          "mean_diff": 0.09752,
+          "t_stat": 11.628,
+          "p_approx": 0.0,
+          "wins": 20
         }
       }
     }

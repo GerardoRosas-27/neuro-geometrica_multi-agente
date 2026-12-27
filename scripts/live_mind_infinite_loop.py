@@ -2305,20 +2305,29 @@ class LivingMindRunnerV3:
             self.last_rust_state["micelio_selection_mode"] = str(ms.get("selection_mode", m_mode))
             self.last_rust_state["micelio_sha256"] = str(ms.get("sha256", self.last_rust_state["micelio_sha256"]))
         if self.arch_mode == "v8_mpo_povm":
-            mpo_cfg = self.rust.send(
-                {
-                    "cmd": "mpo_configure",
-                    "n_sites": 6,
-                    "max_bond_dim": 8,
-                    "alpha": 0.45,
-                    "beta": 0.30,
-                    "gamma": 0.25,
-                    "decay": 0.15,
-                }
-            )
-            if mpo_cfg.get("ok"):
-                mps = mpo_cfg.get("mpo", {})
-                self.last_rust_state["mpo_sha256"] = str(mps.get("sha256", self.last_rust_state["mpo_sha256"]))
+            mpo_st = self.rust.send({"cmd": "mpo_status"})
+            mpo_info = mpo_st.get("mpo", {}) if mpo_st.get("ok") else {}
+            if int(mpo_info.get("decisions", 0)) > 0:
+                self.last_rust_state["mpo_sha256"] = str(
+                    mpo_info.get("sha256", self.last_rust_state["mpo_sha256"])
+                )
+            else:
+                mpo_cfg = self.rust.send(
+                    {
+                        "cmd": "mpo_configure",
+                        "n_sites": 6,
+                        "max_bond_dim": 8,
+                        "alpha": 0.55,
+                        "beta": 0.38,
+                        "gamma": 0.16,
+                        "decay": 0.24,
+                    }
+                )
+                if mpo_cfg.get("ok"):
+                    mps = mpo_cfg.get("mpo", {})
+                    self.last_rust_state["mpo_sha256"] = str(
+                        mps.get("sha256", self.last_rust_state["mpo_sha256"])
+                    )
         self.started_at = utc_now()
 
         integrity = self.vault.audit_exact_content_integrity()
@@ -2832,9 +2841,11 @@ class LivingMindRunnerV3:
         )
 
     def run_forever(self) -> None:
+        session_start_sleeps = self.total_sleeps
         print(
             f"[LIVE v5.0] Red Viva iniciada (PID={os.getpid()}, modo={self.llm.interlocutor_mode}, "
-            f"Dale={self.total_dale_synapses:,}, max_sleeps={self.args.max_sleeps or 'INFINITO'})",
+            f"Dale={self.total_dale_synapses:,}, max_sleeps={self.args.max_sleeps or 'INFINITO'}, "
+            f"baseline_sleeps={session_start_sleeps})",
             flush=True,
         )
         self._write_status(phase="AWAKE_BOOT_V5")
@@ -3486,8 +3497,13 @@ class LivingMindRunnerV3:
                 self._run_disconnected_sleep(need_sleep_reason)
                 last_rust_res = None
                 self._write_status(phase="AWAKE_REFRESHED_V5")
-                if self.args.max_sleeps > 0 and self.total_sleeps >= self.args.max_sleeps:
-                    print(f"[DONE] Alcanzado límite de {self.args.max_sleeps} ciclos de sueño v5.", flush=True)
+                session_new_sleeps = self.total_sleeps - session_start_sleeps
+                if self.args.max_sleeps > 0 and session_new_sleeps >= self.args.max_sleeps:
+                    print(
+                        f"[DONE] Alcanzado límite de {self.args.max_sleeps} nuevos ciclos de sueño "
+                        f"(sesión={session_new_sleeps}, total={self.total_sleeps}).",
+                        flush=True,
+                    )
                     break
 
             if self.args.tick_sleep > 0.0 and not self.stop_requested:

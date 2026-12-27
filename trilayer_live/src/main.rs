@@ -2101,7 +2101,7 @@ fn main() {
                     false,
                 );
 
-                // Motor de Metacognición Causal Cuántica MPO-POVM-Zenón (v8.0):
+                // Motor de Metacognición Causal Cuántica MPO-POVM-Zenón (v8.1):
                 // NO recibe `ext_conflict` de la 1ª respuesta del LLM -> 100% libre de fuga pre-LLM.
                 let mpo_rep = mpo_bridge.step_live_cognitive(
                     &mind.layer1.epistemic_uncertainty,
@@ -2111,6 +2111,8 @@ fn main() {
                     tr.ast_schema.ast_self_surprise,
                     mind.body.metabolic_energy.clamp(0.05, 1.5),
                     is_fok_candidate.unwrap_or(false),
+                    tri.norm_entropy,
+                    tri.hop_purity,
                 );
 
                 let pathways_ready =
@@ -4529,7 +4531,7 @@ mod tests {
         for _ in 0..10 {
             let _ = bundle
                 .mpo_bridge
-                .step_live_cognitive(&unc, 0.65, 0.40, 0.12, 0.18, 0.85, false);
+                .step_live_cognitive(&unc, 0.65, 0.40, 0.12, 0.18, 0.85, false, 0.25, 0.85);
             let _ = bundle.mpo_bridge.record_feedback(0.85, None);
         }
         let h_before = bundle.mpo_bridge.sha256_hash();

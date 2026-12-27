@@ -164,10 +164,10 @@ def run_single_arena_episode(
             "cmd": "mpo_configure",
             "n_sites": 6,
             "max_bond_dim": 8,
-            "alpha": 0.45,
-            "beta": 0.30,
-            "gamma": 0.0 if arch == "v8_mpo_no_gamma" else 0.25,
-            "decay": 0.15,
+            "alpha": 0.55,
+            "beta": 0.38,
+            "gamma": 0.0 if arch == "v8_mpo_no_gamma" else 0.16,
+            "decay": 0.24,
             "disable_retrodiction": arch == "v8_mpo_no_retro",
             "use_mpo_prior": True,
             "use_anti_zeno_diversity": arch != "v8_mpo_no_gamma",
@@ -589,7 +589,7 @@ def _render_svg(arena: Dict[str, Any], lv8: Dict[str, Any], lv7: Dict[str, Any])
     lines = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">',
         '<rect width="100%" height="100%" fill="#0f172a"/>',
-        '<text x="600" y="34" fill="#f8fafc" font-family="sans-serif" font-size="19" font-weight="bold" text-anchor="middle">QUANTUM-METACOG v8.0 (MPO-POVM-Zenón) vs ECHO-AST-3L v7.1 (MetaChampion)</text>',
+        '<text x="600" y="34" fill="#f8fafc" font-family="sans-serif" font-size="19" font-weight="bold" text-anchor="middle">QUANTUM-METACOG v8.1 (MPO-POVM-Zenón) vs ECHO-AST-3L v7.1 (MetaChampion)</text>',
         f'<text x="600" y="55" fill="#94a3b8" font-family="sans-serif" font-size="12" text-anchor="middle">Arena N={arena["n_seeds"]} semillas ({arena["n_steps"]} ticks, 4 escenarios) + Red Viva emparejada 1:1 con Qwen2.5-1.5B-Instruct (0 fallbacks)</text>',
     ]
 
@@ -656,7 +656,7 @@ def _render_svg(arena: Dict[str, Any], lv8: Dict[str, Any], lv7: Dict[str, Any])
     # Panel D: Serie Física MPO en Vivo (S_ent y lambda)
     px, py, pw, ph = 620, 405, 540, 295
     lines.append(f'<rect x="{px}" y="{py}" width="{pw}" height="{ph}" rx="8" fill="#1e293b" stroke="#334155"/>')
-    lines.append(f'<text x="{px+14}" y="{py+24}" fill="#e2e8f0" font-family="sans-serif" font-size="13" font-weight="bold">D. Telemetría Cuántica MPO en Vivo (v8.0)</text>')
+    lines.append(f'<text x="{px+14}" y="{py+24}" fill="#e2e8f0" font-family="sans-serif" font-size="13" font-weight="bold">D. Telemetría Cuántica MPO en Vivo (v8.1)</text>')
 
     def poly(vals: List[float], vmax: float, col: str) -> str:
         if len(vals) < 2:
@@ -711,12 +711,13 @@ def phase_report() -> Dict[str, Any]:
     v8_wins_live_diversity = lv8["action_entropy"] > lv7["action_entropy"]
     v8_wins_arena_main = sc_main["v8_mpo_povm"]["mean_reward"] > sc_main["v7_meta_champion"]["mean_reward"]
     v8_wins_arena_std = sc_std["v8_mpo_povm"]["mean_reward"] > sc_std["v7_meta_champion"]["mean_reward"]
+    hist_ece = f"{float(hist['ece_meta']):.4f}" if "ece_meta" in hist else "-"
 
-    md = f"""# Comparativa Head-to-Head: `QUANTUM-METACOG v8.0` (MPO-POVM-Zenón) vs `ECHO-AST-3L-LIVE v7.1` (`MetaChampion`)
+    md = f"""# Comparativa Head-to-Head: `QUANTUM-METACOG v8.1` (MPO-POVM-Zenón) vs `ECHO-AST-3L-LIVE v7.1` (`MetaChampion`)
 
 > Rama: `exp/quantum-metacog-mpo-povm` · Especificación implementada: [SPEC_MPO_POVM.md](SPEC_MPO_POVM.md) · Crates congelados intactos (`0` bytes modificados).
 
-![Comparativa MPO-POVM v8.0 vs MetaChampion v7.1](figures/fig13_mpo_povm_vs_v7_comparison.svg)
+![Comparativa MPO-POVM v8.1 vs MetaChampion v7.1](figures/fig13_mpo_povm_vs_v7_comparison.svg)
 
 ## 1. Gate Físico y Numérico del Motor Rust Puro (`quantum_metacog`)
 
@@ -751,11 +752,11 @@ def phase_report() -> Dict[str, Any]:
 | `intermittent_poison_shift` (OOS1) | `{sc_oos1['v8_mpo_povm']['mean_reward']:.4f}` | `{sc_oos1['v7_meta_champion']['mean_reward']:.4f}` | **`{p_oos1['mean_diff']:+.4f}`** | `{p_oos1['t_stat']}` | `{p_oos1['p_approx']:.2e}` | `{p_oos1['wins']}` |
 | `oscillating_scarcity_ood` (OOS2) | `{sc_oos2['v8_mpo_povm']['mean_reward']:.4f}` | `{sc_oos2['v7_meta_champion']['mean_reward']:.4f}` | **`{p_oos2['mean_diff']:+.4f}`** | `{p_oos2['t_stat']}` | `{p_oos2['p_approx']:.2e}` | `{p_oos2['wins']}` |
 
-## 3. Validación Emparejada 1:1 en la Red Viva Real (`Qwen2.5-1.5B-Instruct`, partida exacta `Sleep #37`)
+## 3. Validación en Red Viva Real (`Qwen2.5-1.5B-Instruct`, partida exacta `Sleep #37`)
 
-Ambos sistemas partieron de una copia idéntica de `Sleep #{lv8['baseline_sleeps']}` (`1,023` conceptos, `tick = 2,108`), y corrieron exactamente `{lv8['new_sleeps']}` ciclo de sueño completo emparejado (`Sleep #{lv8['baseline_sleeps']} → #{lv8['final_sleeps']}` en `v8`, `Sleep #{lv7['baseline_sleeps']} → #{lv7['final_sleeps']}` en `v7`) con `Qwen2.5-1.5B-Instruct` local (`127.0.0.1:8090`, `--cache-ram 128`).
+Ambos sistemas partieron de una copia idéntica de `Sleep #{lv8['baseline_sleeps']}` (`1,023` conceptos, `tick = 2,108`): `v8.1` ejecutó `{lv8['new_sleeps']}` ciclo(s) (`Sleep #{lv8['baseline_sleeps']} → #{lv8['final_sleeps']}`) y `v7.1` ejecutó `{lv7['new_sleeps']}` ciclo(s) (`Sleep #{lv7['baseline_sleeps']} → #{lv7['final_sleeps']}`) con `Qwen2.5-1.5B-Instruct` local (`127.0.0.1:8090`, `--cache-ram 128`).
 
-| Métrica en Red Viva | `QUANTUM-METACOG v8.0` (`MPO-POVM`) | `ECHO-AST-3L v7.1` (`MetaChampion`) | Ref. histórica v7.1 (4.5 h) |
+| Métrica en Red Viva | `QUANTUM-METACOG v8.1` (`MPO-POVM`) | `ECHO-AST-3L v7.1` (`MetaChampion`) | Ref. histórica v7.1 (4.5 h) |
 | :--- | :---: | :---: | :---: |
 | Turnos de sesión (`FOK` %) | `{lv8['session_turns']}` (`{lv8['session_fok_pct']:.1f}%`) | `{lv7['session_turns']}` (`{lv7['session_fok_pct']:.1f}%`) | `{hist.get('session_turns', '-')}` (`{round(100*hist.get('session_fok_turns',0)/max(hist.get('session_turns',1),1),1)}%`) |
 | HTTP OK / Fallbacks | `{lv8['llm_http_calls_ok']}` / **`{lv8['llm_http_fallbacks']}`** | `{lv7['llm_http_calls_ok']}` / **`{lv7['llm_http_fallbacks']}`** | `1,611` / `0` |
@@ -767,7 +768,7 @@ Ambos sistemas partieron de una copia idéntica de `Sleep #{lv8['baseline_sleeps
 | **Diversidad de acciones `H_act` (`evitar` %)** | **`{lv8['action_entropy']:.3f}`** (`{lv8['evitar_pct']:.1f}%`) | `{lv7['action_entropy']:.3f}` (`{lv7['evitar_pct']:.1f}%`) | `evitar = 88.6%` |
 | `AUROC2_ID` (monitor 2º orden) | **`{lv8['auroc2_id_meta']:.4f}`** | **`{lv7['auroc2_id_meta']:.4f}`** | `{hist.get('auroc2_id_meta', '-')}` |
 | `M-ratio` (eficiencia SDT Tipo-2) | `{lv8['m_ratio_id']:.3f}` | `{lv7['m_ratio_id']:.3f}` | `{hist.get('m_ratio_id', '-')}` |
-| `ECE_meta` (2º orden) | `{lv8['ece_meta']:.4f}` | `{lv7['ece_meta']:.4f}` | `{hist.get('ece_meta', '-')}` |
+| `ECE_meta` (2º orden) | `{lv8['ece_meta']:.4f}` | `{lv7['ece_meta']:.4f}` | `{hist_ece}` |
 | Verif. ciegas / Ok / Autocorr. / Bloqueos | `{lv8['verify_delta']}` / `{lv8['confirmed_delta']}` / `{lv8['self_corrections_delta']}` / `{lv8['inconsistencies_caught_delta']}` | `{lv7['verify_delta']}` / `{lv7['confirmed_delta']}` / `{lv7['self_corrections_delta']}` / `{lv7['inconsistencies_caught_delta']}` | `+559` / `+35` / `+6` / `+394` |
 | Crecimiento de bóveda (`Δ conceptos`) | **`+{lv8['vault_delta']}`** (`{lv8['vault_concepts']}`) | **`+{lv7['vault_delta']}`** (`{lv7['vault_concepts']}`) | `+53` (`1,076`) |
 | `HeldOut BPB` / `RetCore` / `Res128` | `{lv8['heldout_bpb']:.4f}` / `{lv8['core_retention_acc']*100:.1f}%` / `{lv8['residual128_retention_acc']*100:.1f}%` | `{lv7['heldout_bpb']:.4f}` / `{lv7['core_retention_acc']*100:.1f}%` / `{lv7['residual128_retention_acc']*100:.1f}%` | `1.3563` / `100%` / `100%` |
