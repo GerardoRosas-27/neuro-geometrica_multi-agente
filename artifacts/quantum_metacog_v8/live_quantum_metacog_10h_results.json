@@ -1,0 +1,314 @@
+{
+  "generated_at": "2026-12-28T18:10:52Z",
+  "tag": "10h",
+  "arch_mode": "v8_mpo_povm",
+  "version": "QUANTUM-METACOG v8.1 (MPO-POVM-Zeno)",
+  "start_epoch": 1798356284.9916003,
+  "active_seconds": 850.1,
+  "active_hours": 0.236,
+  "wall_elapsed_seconds": 125167.2,
+  "baseline_sleeps": 37,
+  "final_sleeps": 38,
+  "new_sleeps": 1,
+  "baseline_turns": 1282,
+  "session_turns": 33,
+  "llm_http_calls_ok": 68,
+  "llm_http_fallbacks": 0,
+  "total_ticks": 2163,
+  "watchdog_restarts": {
+    "llama": 0,
+    "live": 0
+  },
+  "global_metrics": {
+    "n_turns": 33,
+    "mean_reward": 0.7727,
+    "live_auroc2": 0.412,
+    "live_brier": 0.2406,
+    "live_const_brier": 0.1438,
+    "live_ece": 0.2389,
+    "action_counts": {
+      "explorar": 3,
+      "nutrientes": 1,
+      "evitar": 23,
+      "conservar": 6
+    },
+    "action_entropy": 0.6388,
+    "evitar_pct": 69.7,
+    "fok_pct": 12.1,
+    "semantic_conflict_pct": 57.6,
+    "mean_ent": 0.2704,
+    "mean_lambda": 0.7987,
+    "mean_coherence": 0.4628,
+    "mean_retro_err": 0.0557,
+    "regimes": {
+      "CriticalEdge": 27,
+      "ZenoFrozen": 6
+    }
+  },
+  "quartiles": {
+    "Q1": {
+      "n_turns": 8,
+      "mean_reward": 0.4125,
+      "live_auroc2": 0.3333,
+      "live_brier": 0.2814,
+      "live_const_brier": 0.2161,
+      "live_ece": 0.4675,
+      "action_counts": {
+        "explorar": 3,
+        "nutrientes": 1,
+        "evitar": 3,
+        "conservar": 1
+      },
+      "action_entropy": 0.9056,
+      "evitar_pct": 37.5,
+      "fok_pct": 12.5,
+      "semantic_conflict_pct": 62.5,
+      "mean_ent": 0.251,
+      "mean_lambda": 0.7986,
+      "mean_coherence": 0.6473,
+      "mean_retro_err": 0.0852,
+      "regimes": {
+        "CriticalEdge": 6,
+        "ZenoFrozen": 2
+      }
+    },
+    "Q2": {
+      "n_turns": 8,
+      "mean_reward": 0.9125,
+      "live_auroc2": 0.4286,
+      "live_brier": 0.2753,
+      "live_const_brier": 0.0536,
+      "live_ece": 0.4128,
+      "action_counts": {
+        "evitar": 6,
+        "conservar": 2
+      },
+      "action_entropy": 0.4056,
+      "evitar_pct": 75.0,
+      "fok_pct": 25.0,
+      "semantic_conflict_pct": 62.5,
+      "mean_ent": 0.2827,
+      "mean_lambda": 0.8207,
+      "mean_coherence": 0.4286,
+      "mean_retro_err": 0.083,
+      "regimes": {
+        "ZenoFrozen": 3,
+        "CriticalEdge": 5
+      }
+    },
+    "Q3": {
+      "n_turns": 8,
+      "mean_reward": 1.0,
+      "live_auroc2": 0.5,
+      "live_brier": 0.2981,
+      "live_const_brier": 0.0,
+      "live_ece": 0.5391,
+      "action_counts": {
+        "evitar": 8
+      },
+      "action_entropy": 0.0,
+      "evitar_pct": 100.0,
+      "fok_pct": 0.0,
+      "semantic_conflict_pct": 62.5,
+      "mean_ent": 0.2523,
+      "mean_lambda": 0.798,
+      "mean_coherence": 0.4139,
+      "mean_retro_err": 0.0328,
+      "regimes": {
+        "CriticalEdge": 7,
+        "ZenoFrozen": 1
+      }
+    },
+    "Q4": {
+      "n_turns": 9,
+      "mean_reward": 0.7667,
+      "live_auroc2": 0.5556,
+      "live_brier": 0.1224,
+      "live_const_brier": 0.1089,
+      "live_ece": 0.1215,
+      "action_counts": {
+        "evitar": 6,
+        "conservar": 3
+      },
+      "action_entropy": 0.4591,
+      "evitar_pct": 66.7,
+      "fok_pct": 11.1,
+      "semantic_conflict_pct": 44.4,
+      "mean_ent": 0.2927,
+      "mean_lambda": 0.7799,
+      "mean_coherence": 0.3727,
+      "mean_retro_err": 0.0255,
+      "regimes": {
+        "CriticalEdge": 9
+      }
+    }
+  },
+  "auroc2_meta": 0.8678,
+  "auroc2_id_meta": 0.8232,
+  "m_ratio_id": 1.4799,
+  "ece_meta": 0.147,
+  "brier_meta": 0.1628,
+  "verify_delta": 24,
+  "confirmed_delta": 5,
+  "self_corrections_delta": 0,
+  "inconsistencies_caught_delta": 15,
+  "vault_concepts": 1029,
+  "vault_delta": 6,
+  "core_retention_acc": 1.0,
+  "residual128_retention_acc": 0.9745,
+  "dual_pathway_text_retention_acc": 1.0,
+  "heldout_bpb": 1.3812,
+  "canon_md_delta": -0.0096,
+  "dale_violations": 0,
+  "physics_telemetry": {
+    "max_trace_err": 4.441121120558648e-16,
+    "max_povm_err": 3.1401849173675503e-16,
+    "max_bond_dim": 8,
+    "boundary_events": 0,
+    "retro_triggers": 13,
+    "mean_entanglement_entropy": 0.2704,
+    "mean_lambda": 0.7987,
+    "mean_coherence": 0.4628,
+    "regimes": {
+      "CriticalEdge": 27,
+      "ZenoFrozen": 6
+    },
+    "alpha": 0.8766,
+    "beta": 0.2363,
+    "gamma": 0.42,
+    "mpo_sha256": "d87c3f1f0abf595b3ac94bdc058355410993ace1095416692533560c99c2ad51"
+  },
+  "sleep_series": {
+    "sleep_id": [
+      38
+    ],
+    "auroc2_meta": [
+      0.8678
+    ],
+    "auroc2_id": [
+      0.8232
+    ],
+    "ece_meta": [
+      0.147
+    ],
+    "heldout_bpb": [
+      0.0
+    ]
+  },
+  "turn_series": {
+    "ent": [
+      0.0166,
+      0.1011,
+      0.2003,
+      0.303,
+      0.3779,
+      0.3855,
+      0.3699,
+      0.2536,
+      0.2808,
+      0.2438,
+      0.2813,
+      0.2494,
+      0.336,
+      0.3966,
+      0.2788,
+      0.1952,
+      0.1714,
+      0.1198,
+      0.1758,
+      0.2365,
+      0.3696,
+      0.3429,
+      0.2864,
+      0.3164,
+      0.3356,
+      0.3204,
+      0.2928,
+      0.3298,
+      0.3026,
+      0.2762,
+      0.2258,
+      0.2827,
+      0.2685
+    ],
+    "lam": [
+      0.7528,
+      0.7717,
+      0.8051,
+      0.7041,
+      0.8881,
+      0.96,
+      0.7447,
+      0.7619,
+      0.96,
+      0.96,
+      0.96,
+      0.6844,
+      0.7399,
+      0.7274,
+      0.7549,
+      0.7788,
+      0.8376,
+      0.6782,
+      0.7448,
+      0.9093,
+      0.8722,
+      0.7065,
+      0.8191,
+      0.8166,
+      0.8029,
+      0.8567,
+      0.6755,
+      0.7677,
+      0.7405,
+      0.7976,
+      0.8806,
+      0.6972,
+      0.8004
+    ],
+    "conf": [
+      0.8338,
+      0.751,
+      0.7036,
+      0.6535,
+      0.5679,
+      0.6523,
+      0.5924,
+      0.6531,
+      0.6994,
+      0.6232,
+      0.5571,
+      0.5071,
+      0.5847,
+      0.6634,
+      0.6054,
+      0.5678,
+      0.5274,
+      0.4926,
+      0.4738,
+      0.4636,
+      0.4695,
+      0.4759,
+      0.4858,
+      0.5141,
+      0.5412,
+      0.5611,
+      0.645,
+      0.6451,
+      0.6197,
+      0.6346,
+      0.6548,
+      0.6375,
+      0.6348
+    ]
+  },
+  "references": {
+    "v7_19h_auroc2_meta": 0.9172600357470654,
+    "v7_19h_auroc2_id": 0.8472,
+    "v7_19h_ece_meta": 0.11680030472823288,
+    "v7_19h_m_ratio": 1.0908,
+    "v7_matched_reward": 0.8389,
+    "v7_matched_evitar_pct": 83.3,
+    "v7_matched_h_act": 0.4571
+  }
+}
