@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1220" height="760" viewBox="0 0 1220 760">
+<rect width="100%" height="100%" fill="#0f172a"/>
+<text x="610" y="34" fill="#f8fafc" font-family="sans-serif" font-size="19" font-weight="bold" text-anchor="middle">Arquitectura v9 (Fase 1): DMN, Ego Predictivo y Fricción Intersubjetiva Multi-Agente</text>
+<text x="610" y="55" fill="#94a3b8" font-family="sans-serif" font-size="12" text-anchor="middle">Backend: rust_mpo | N=12 semillas | 240 ticks/semilla (4 fases: Formación, Perturbación, Shift, Retorno) | Conciencia funcional (no qualia)</text>
+<rect x="40" y="78" width="550" height="305" rx="8" fill="#1e293b" stroke="#334155"/>
+<text x="54" y="102" fill="#e2e8f0" font-family="sans-serif" font-size="13" font-weight="bold">A. Reducción de Error de Autopredicción (ε_self) Q1 → Q4</text>
+<line x1="86" y1="325.0" x2="562" y2="325.0" stroke="#334155" stroke-dasharray="3,3"/>
+<text x="80" y="328.0" fill="#94a3b8" font-family="monospace" font-size="9" text-anchor="end">0.00</text>
+<line x1="86" y1="276.2" x2="562" y2="276.2" stroke="#334155" stroke-dasharray="3,3"/>
+<text x="80" y="279.2" fill="#94a3b8" font-family="monospace" font-size="9" text-anchor="end">0.09</text>
+<line x1="86" y1="227.5" x2="562" y2="227.5" stroke="#334155" stroke-dasharray="3,3"/>
+<text x="80" y="230.5" fill="#94a3b8" font-family="monospace" font-size="9" text-anchor="end">0.17</text>
+<line x1="86" y1="178.8" x2="562" y2="178.8" stroke="#334155" stroke-dasharray="3,3"/>
+<text x="80" y="181.8" fill="#94a3b8" font-family="monospace" font-size="9" text-anchor="end">0.26</text>
+<line x1="86" y1="130.0" x2="562" y2="130.0" stroke="#334155" stroke-dasharray="3,3"/>
+<text x="80" y="133.0" fill="#94a3b8" font-family="monospace" font-size="9" text-anchor="end">0.35</text>
+<text x="86.0" y="341" fill="#cbd5e1" font-family="sans-serif" font-size="10" text-anchor="middle">Q1</text>
+<text x="244.7" y="341" fill="#cbd5e1" font-family="sans-serif" font-size="10" text-anchor="middle">Q2</text>
+<text x="403.3" y="341" fill="#cbd5e1" font-family="sans-serif" font-size="10" text-anchor="middle">Q3</text>
+<text x="562.0" y="341" fill="#cbd5e1" font-family="sans-serif" font-size="10" text-anchor="middle">Q4</text>
+<circle cx="86.0" cy="246.9" r="3.5" fill="#94a3b8"/>
+<circle cx="244.7" cy="251.9" r="3.5" fill="#94a3b8"/>
+<circle cx="403.3" cy="273.4" r="3.5" fill="#94a3b8"/>
+<circle cx="562.0" cy="275.5" r="3.5" fill="#94a3b8"/>
+<polyline fill="none" stroke="#94a3b8" stroke-width="2.4" points="86.0,246.9 244.7,251.9 403.3,273.4 562.0,275.5"/>
+<circle cx="86.0" cy="262.7" r="3.5" fill="#38bdf8"/>
+<circle cx="244.7" cy="275.5" r="3.5" fill="#38bdf8"/>
+<circle cx="403.3" cy="298.1" r="3.5" fill="#38bdf8"/>
+<circle cx="562.0" cy="303.5" r="3.5" fill="#38bdf8"/>
+<polyline fill="none" stroke="#38bdf8" stroke-width="2.4" points="86.0,262.7 244.7,275.5 403.3,298.1 562.0,303.5"/>
+<circle cx="86.0" cy="261.5" r="3.5" fill="#10b981"/>
+<circle cx="244.7" cy="273.7" r="3.5" fill="#10b981"/>
+<circle cx="403.3" cy="297.4" r="3.5" fill="#10b981"/>
+<circle cx="562.0" cy="303.4" r="3.5" fill="#10b981"/>
+<polyline fill="none" stroke="#10b981" stroke-width="2.4" points="86.0,261.5 244.7,273.7 403.3,297.4 562.0,303.4"/>
+<rect x="66" y="355" width="12" height="4" fill="#94a3b8"/>
+<text x="82" y="360" fill="#cbd5e1" font-family="sans-serif" font-size="10">Baseline</text>
+<rect x="184" y="355" width="12" height="4" fill="#38bdf8"/>
+<text x="200" y="360" fill="#cbd5e1" font-family="sans-serif" font-size="10">DMN aislada</text>
+<rect x="302" y="355" width="12" height="4" fill="#10b981"/>
+<text x="318" y="360" fill="#cbd5e1" font-family="sans-serif" font-size="10">DMN social</text>
+<text x="570" y="360" fill="#94a3b8" font-family="monospace" font-size="9" text-anchor="end">Menor = mejor autopredicción</text>
+<rect x="630" y="78" width="550" height="305" rx="8" fill="#1e293b" stroke="#334155"/>
+<text x="644" y="102" fill="#e2e8f0" font-family="sans-serif" font-size="13" font-weight="bold">B. Identidad Autobiográfica, Disonancia y Autopredicción</text>
+<rect x="669.7" y="134.2" width="38.3" height="208.8" rx="4" fill="#38bdf8"/>
+<text x="688.9" y="128.2" fill="#f8fafc" font-family="monospace" font-size="10" text-anchor="middle">0.999</text>
+<text x="688.9" y="365" fill="#cbd5e1" font-family="sans-serif" font-size="10" text-anchor="middle">Coh Iso</text>
+<rect x="731.5" y="134.2" width="38.3" height="208.8" rx="4" fill="#10b981"/>
+<text x="750.6" y="128.2" fill="#f8fafc" font-family="monospace" font-size="10" text-anchor="middle">0.999</text>
+<text x="750.6" y="365" fill="#cbd5e1" font-family="sans-serif" font-size="10" text-anchor="middle">Coh Soc</text>
+<rect x="793.2" y="135.6" width="38.3" height="207.4" rx="4" fill="#0ea5e9"/>
+<text x="812.4" y="129.6" fill="#f8fafc" font-family="monospace" font-size="10" text-anchor="middle">0.992</text>
+<text x="812.4" y="365" fill="#cbd5e1" font-family="sans-serif" font-size="10" text-anchor="middle">Ret Iso</text>
+<rect x="855.0" y="302.3" width="38.3" height="40.7" rx="4" fill="#a78bfa"/>
+<text x="874.1" y="296.3" fill="#f8fafc" font-family="monospace" font-size="10" text-anchor="middle">0.195</text>
+<text x="874.1" y="365" fill="#cbd5e1" font-family="sans-serif" font-size="10" text-anchor="middle">Res Iso</text>
+<rect x="916.7" y="295.1" width="38.3" height="47.9" rx="4" fill="#34d399"/>
+<text x="935.9" y="289.1" fill="#f8fafc" font-family="monospace" font-size="10" text-anchor="middle">0.229</text>
+<text x="935.9" y="365" fill="#cbd5e1" font-family="sans-serif" font-size="10" text-anchor="middle">Res Soc</text>
+<rect x="978.5" y="144.4" width="38.3" height="198.6" rx="4" fill="#94a3b8"/>
+<text x="997.6" y="138.4" fill="#f8fafc" font-family="monospace" font-size="10" text-anchor="middle">0.950</text>
+<text x="997.6" y="365" fill="#cbd5e1" font-family="sans-serif" font-size="10" text-anchor="middle">Acc Base</text>
+<rect x="1040.2" y="140.2" width="38.3" height="202.8" rx="4" fill="#38bdf8"/>
+<text x="1059.4" y="134.2" fill="#f8fafc" font-family="monospace" font-size="10" text-anchor="middle">0.970</text>
+<text x="1059.4" y="365" fill="#cbd5e1" font-family="sans-serif" font-size="10" text-anchor="middle">Acc Iso</text>
+<rect x="1102.0" y="140.2" width="38.3" height="202.8" rx="4" fill="#10b981"/>
+<text x="1121.1" y="134.2" fill="#f8fafc" font-family="monospace" font-size="10" text-anchor="middle">0.970</text>
+<text x="1121.1" y="365" fill="#cbd5e1" font-family="sans-serif" font-size="10" text-anchor="middle">Acc Soc</text>
+<rect x="40" y="415" width="550" height="305" rx="8" fill="#1e293b" stroke="#334155"/>
+<text x="54" y="439" fill="#e2e8f0" font-family="sans-serif" font-size="13" font-weight="bold">C. Impacto en Desempeño y Calibración Metacognitiva</text>
+<rect x="79.7" y="477.1" width="38.3" height="202.9" rx="4" fill="#94a3b8"/>
+<text x="98.9" y="471.1" fill="#f8fafc" font-family="monospace" font-size="10" text-anchor="middle">0.971</text>
+<text x="98.9" y="702" fill="#cbd5e1" font-family="sans-serif" font-size="10" text-anchor="middle">Rew Base</text>
+<rect x="141.5" y="473.7" width="38.3" height="206.3" rx="4" fill="#38bdf8"/>
+<text x="160.6" y="467.7" fill="#f8fafc" font-family="monospace" font-size="10" text-anchor="middle">0.987</text>
+<text x="160.6" y="702" fill="#cbd5e1" font-family="sans-serif" font-size="10" text-anchor="middle">Rew Iso</text>
+<rect x="203.2" y="473.8" width="38.3" height="206.2" rx="4" fill="#10b981"/>
+<text x="222.4" y="467.8" fill="#f8fafc" font-family="monospace" font-size="10" text-anchor="middle">0.987</text>
+<text x="222.4" y="702" fill="#cbd5e1" font-family="sans-serif" font-size="10" text-anchor="middle">Rew Soc</text>
+<rect x="265.0" y="478.8" width="38.3" height="201.2" rx="4" fill="#64748b"/>
+<text x="284.1" y="472.8" fill="#f8fafc" font-family="monospace" font-size="10" text-anchor="middle">0.963</text>
+<text x="284.1" y="702" fill="#cbd5e1" font-family="sans-serif" font-size="10" text-anchor="middle">AUC Base</text>
+<rect x="326.7" y="477.5" width="38.3" height="202.5" rx="4" fill="#0ea5e9"/>
+<text x="345.9" y="471.5" fill="#f8fafc" font-family="monospace" font-size="10" text-anchor="middle">0.969</text>
+<text x="345.9" y="702" fill="#cbd5e1" font-family="sans-serif" font-size="10" text-anchor="middle">AUC Iso</text>
+<rect x="388.5" y="477.5" width="38.3" height="202.5" rx="4" fill="#34d399"/>
+<text x="407.6" y="471.5" fill="#f8fafc" font-family="monospace" font-size="10" text-anchor="middle">0.969</text>
+<text x="407.6" y="702" fill="#cbd5e1" font-family="sans-serif" font-size="10" text-anchor="middle">AUC Soc</text>
+<rect x="450.2" y="672.3" width="38.3" height="7.7" rx="4" fill="#f59e0b"/>
+<text x="469.4" y="666.3" fill="#f8fafc" font-family="monospace" font-size="10" text-anchor="middle">0.037</text>
+<text x="469.4" y="702" fill="#cbd5e1" font-family="sans-serif" font-size="10" text-anchor="middle">Br Base</text>
+<rect x="512.0" y="676.3" width="38.3" height="3.7" rx="4" fill="#f43f5e"/>
+<text x="531.1" y="670.3" fill="#f8fafc" font-family="monospace" font-size="10" text-anchor="middle">0.018</text>
+<text x="531.1" y="702" fill="#cbd5e1" font-family="sans-serif" font-size="10" text-anchor="middle">Br Soc</text>
+<rect x="630" y="415" width="550" height="305" rx="8" fill="#1e293b" stroke="#334155"/>
+<text x="644" y="439" fill="#e2e8f0" font-family="sans-serif" font-size="13" font-weight="bold">D. Dinámica por Fase (ε_self y Fricción Social ε_social)</text>
+<line x1="676" y1="662.0" x2="1152" y2="662.0" stroke="#334155" stroke-dasharray="3,3"/>
+<text x="670" y="665.0" fill="#94a3b8" font-family="monospace" font-size="9" text-anchor="end">0.00</text>
+<line x1="676" y1="613.2" x2="1152" y2="613.2" stroke="#334155" stroke-dasharray="3,3"/>
+<text x="670" y="616.2" fill="#94a3b8" font-family="monospace" font-size="9" text-anchor="end">0.10</text>
+<line x1="676" y1="564.5" x2="1152" y2="564.5" stroke="#334155" stroke-dasharray="3,3"/>
+<text x="670" y="567.5" fill="#94a3b8" font-family="monospace" font-size="9" text-anchor="end">0.20</text>
+<line x1="676" y1="515.8" x2="1152" y2="515.8" stroke="#334155" stroke-dasharray="3,3"/>
+<text x="670" y="518.8" fill="#94a3b8" font-family="monospace" font-size="9" text-anchor="end">0.30</text>
+<line x1="676" y1="467.0" x2="1152" y2="467.0" stroke="#334155" stroke-dasharray="3,3"/>
+<text x="670" y="470.0" fill="#94a3b8" font-family="monospace" font-size="9" text-anchor="end">0.40</text>
+<text x="676.0" y="678" fill="#cbd5e1" font-family="sans-serif" font-size="10" text-anchor="middle">A:Form.</text>
+<text x="834.7" y="678" fill="#cbd5e1" font-family="sans-serif" font-size="10" text-anchor="middle">B:Pert.</text>
+<text x="993.3" y="678" fill="#cbd5e1" font-family="sans-serif" font-size="10" text-anchor="middle">C:Shift</text>
+<text x="1152.0" y="678" fill="#cbd5e1" font-family="sans-serif" font-size="10" text-anchor="middle">D:Ret.</text>
+<circle cx="676.0" cy="593.6" r="3.5" fill="#94a3b8"/>
+<circle cx="834.7" cy="598.0" r="3.5" fill="#94a3b8"/>
+<circle cx="993.3" cy="616.8" r="3.5" fill="#94a3b8"/>
+<circle cx="1152.0" cy="618.7" r="3.5" fill="#94a3b8"/>
+<polyline fill="none" stroke="#94a3b8" stroke-width="2.4" points="676.0,593.6 834.7,598.0 993.3,616.8 1152.0,618.7"/>
+<circle cx="676.0" cy="607.5" r="3.5" fill="#38bdf8"/>
+<circle cx="834.7" cy="618.7" r="3.5" fill="#38bdf8"/>
+<circle cx="993.3" cy="638.5" r="3.5" fill="#38bdf8"/>
+<circle cx="1152.0" cy="643.2" r="3.5" fill="#38bdf8"/>
+<polyline fill="none" stroke="#38bdf8" stroke-width="2.4" points="676.0,607.5 834.7,618.7 993.3,638.5 1152.0,643.2"/>
+<circle cx="676.0" cy="606.4" r="3.5" fill="#10b981"/>
+<circle cx="834.7" cy="617.1" r="3.5" fill="#10b981"/>
+<circle cx="993.3" cy="637.8" r="3.5" fill="#10b981"/>
+<circle cx="1152.0" cy="643.1" r="3.5" fill="#10b981"/>
+<polyline fill="none" stroke="#10b981" stroke-width="2.4" points="676.0,606.4 834.7,617.1 993.3,637.8 1152.0,643.1"/>
+<circle cx="676.0" cy="546.9" r="3.5" fill="#f59e0b"/>
+<circle cx="834.7" cy="589.6" r="3.5" fill="#f59e0b"/>
+<circle cx="993.3" cy="600.4" r="3.5" fill="#f59e0b"/>
+<circle cx="1152.0" cy="603.5" r="3.5" fill="#f59e0b"/>
+<polyline fill="none" stroke="#f59e0b" stroke-width="2.4" points="676.0,546.9 834.7,589.6 993.3,600.4 1152.0,603.5"/>
+<rect x="656" y="692" width="12" height="4" fill="#94a3b8"/>
+<text x="672" y="697" fill="#cbd5e1" font-family="sans-serif" font-size="10">Base ε_self</text>
+<rect x="774" y="692" width="12" height="4" fill="#38bdf8"/>
+<text x="790" y="697" fill="#cbd5e1" font-family="sans-serif" font-size="10">Iso ε_self</text>
+<rect x="892" y="692" width="12" height="4" fill="#10b981"/>
+<text x="908" y="697" fill="#cbd5e1" font-family="sans-serif" font-size="10">Soc ε_self</text>
+<rect x="1010" y="692" width="12" height="4" fill="#f59e0b"/>
+<text x="1026" y="697" fill="#cbd5e1" font-family="sans-serif" font-size="10">ε_social</text>
+</svg>
