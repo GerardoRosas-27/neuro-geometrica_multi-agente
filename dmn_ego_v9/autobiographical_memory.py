@@ -232,6 +232,7 @@ class AutobiographicalMemory:
             self_model.conf_weights = best_model.conf_weights
             self_model.reward_weights = best_model.reward_weights
             self_model.action_prior_by_regime = best_model.action_prior_by_regime
+            self_model.regime_obs_counts = best_model.regime_obs_counts
             self_model.trait_vector = best_model.trait_vector
             self_model.narrative_anchors = best_model.narrative_anchors
             self_model.self_uncertainty = best_model.self_uncertainty

@@ -173,9 +173,10 @@ def generate_report(data: Dict[str, Any], md_path: Path, fig_path: Path) -> None
     p_soc_b = pt["dmn_social_vs_baseline"]
     p_soc_iso = pt["dmn_social_vs_dmn_isolated"]
 
-    def fmt_pair(block: Dict[str, Any], key: str) -> str:
+    def fmt_pair(block: Dict[str, Any], key: str, lower_is_better: bool = False) -> str:
         x = block[key]
-        return f"`{x['mean_diff']:+.4f}` (`t={x['t_stat']}`, `p={x['p_approx']:.2e}`, `{x['wins']}/{data['n_seeds']}`)"
+        improved = x["losses"] if lower_is_better else x["wins"]
+        return f"`{x['mean_diff']:+.4f}` (`t={x['t_stat']}`, `p={x['p_approx']:.2e}`, `{improved}/{data['n_seeds']} mejor`)"
 
     rel_fig = fig_path.relative_to(REPO_ROOT).as_posix()
     md = f"""# Reporte Técnico — Arquitectura v9 (Fase 1): Red por Defecto (DMN), Ego Predictivo y Fricción Intersubjetiva
@@ -224,17 +225,17 @@ def generate_report(data: Dict[str, Any], md_path: Path, fig_path: Path) -> None
 | `AUROC2` metacognitivo *(↑)* | `{base['auroc2']:.4f}` | `{iso['auroc2']:.4f}` | `{soc['auroc2']:.4f}` |
 | Diversidad `H_act` / Overrides causales del Ego | `{base['action_entropy']:.3f}` / `0.0%` | `{iso['action_entropy']:.3f}` / `{iso['ego_override_rate']*100:.1f}%` | `{soc['action_entropy']:.3f}` / `{soc['ego_override_rate']*100:.1f}%` |
 
-### Pruebas Pareadas (`N = {data['n_seeds']}` semillas)
+### Pruebas Pareadas ($t$ de Student, $gl = {data['n_seeds'] - 1}$, $N = {data['n_seeds']}$ semillas)
 
 | Métrica | `dmn_isolated - baseline` | `dmn_social - baseline` | `dmn_social - dmn_isolated` |
 | :--- | :---: | :---: | :---: |
-| $\\epsilon_{{\\text{{self}}}}$ media *(↓ mejor)* | {fmt_pair(p_iso_b, 'eps_self_mean')} | {fmt_pair(p_soc_b, 'eps_self_mean')} | {fmt_pair(p_soc_iso, 'eps_self_mean')} |
-| $\\epsilon_{{\\text{{self}}}}$ `Q4` *(↓ mejor)* | {fmt_pair(p_iso_b, 'eps_self_q4')} | {fmt_pair(p_soc_b, 'eps_self_q4')} | {fmt_pair(p_soc_iso, 'eps_self_q4')} |
-| Precisión autopredicción *(↑)* | {fmt_pair(p_iso_b, 'action_pred_acc')} | {fmt_pair(p_soc_b, 'action_pred_acc')} | {fmt_pair(p_soc_iso, 'action_pred_acc')} |
-| Recompensa media *(↑)* | {fmt_pair(p_iso_b, 'mean_reward')} | {fmt_pair(p_soc_b, 'mean_reward')} | {fmt_pair(p_soc_iso, 'mean_reward')} |
-| `Brier` metacognitivo *(↓)* | {fmt_pair(p_iso_b, 'brier')} | {fmt_pair(p_soc_b, 'brier')} | {fmt_pair(p_soc_iso, 'brier')} |
-| `ECE` metacognitivo *(↓)* | {fmt_pair(p_iso_b, 'ece')} | {fmt_pair(p_soc_b, 'ece')} | {fmt_pair(p_soc_iso, 'ece')} |
-| `AUROC2` *(↑)* | {fmt_pair(p_iso_b, 'auroc2')} | {fmt_pair(p_soc_b, 'auroc2')} | {fmt_pair(p_soc_iso, 'auroc2')} |
+| $\\epsilon_{{\\text{{self}}}}$ media *(↓ mejor)* | {fmt_pair(p_iso_b, 'eps_self_mean', True)} | {fmt_pair(p_soc_b, 'eps_self_mean', True)} | {fmt_pair(p_soc_iso, 'eps_self_mean', True)} |
+| $\\epsilon_{{\\text{{self}}}}$ `Q4` *(↓ mejor)* | {fmt_pair(p_iso_b, 'eps_self_q4', True)} | {fmt_pair(p_soc_b, 'eps_self_q4', True)} | {fmt_pair(p_soc_iso, 'eps_self_q4', True)} |
+| Precisión autopredicción *(↑)* | {fmt_pair(p_iso_b, 'action_pred_acc', False)} | {fmt_pair(p_soc_b, 'action_pred_acc', False)} | {fmt_pair(p_soc_iso, 'action_pred_acc', False)} |
+| Recompensa media *(↑)* | {fmt_pair(p_iso_b, 'mean_reward', False)} | {fmt_pair(p_soc_b, 'mean_reward', False)} | {fmt_pair(p_soc_iso, 'mean_reward', False)} |
+| `Brier` metacognitivo *(↓)* | {fmt_pair(p_iso_b, 'brier', True)} | {fmt_pair(p_soc_b, 'brier', True)} | {fmt_pair(p_soc_iso, 'brier', True)} |
+| `ECE` metacognitivo *(↓)* | {fmt_pair(p_iso_b, 'ece', True)} | {fmt_pair(p_soc_b, 'ece', True)} | {fmt_pair(p_soc_iso, 'ece', True)} |
+| `AUROC2` *(↑)* | {fmt_pair(p_iso_b, 'auroc2', False)} | {fmt_pair(p_soc_b, 'auroc2', False)} | {fmt_pair(p_soc_iso, 'auroc2', False)} |
 
 ### Evolución por Fase (`A: Formación`, `B: Perturbación`, `C: Shift Real`, `D: Retorno`)
 
@@ -259,10 +260,11 @@ def generate_report(data: Dict[str, Any], md_path: Path, fig_path: Path) -> None
 
 ## 4. Interpretación Científica Honesta y Limitaciones
 
-1. **Evidencia de construcción funcional del Ego a la par de la metacognición:**
-   - Frente a `baseline_metacog`, tanto `dmn_isolated` como `dmn_social` reducen de forma sustancial y consistente el error de autopredicción $\\epsilon_{{\\text{{self}}}}$ y elevan la precisión de autopredicción de acción, manteniendo **coherencia autobiográfica** y **retención de identidad** altas tras perturbación sensorial (`B`) y cambio real de régimen (`C`).
-   - El ciclo en reposo (`consolidate_idle_cycle()`) demuestra **resolución efectiva de disonancia** y reducción del error de *replay* episódico sin requerir intervención externa.
-   - El impacto sobre la capa metacognitiva base (`mean_reward`, `Brier`, `ECE`, `AUROC2`) se reporta íntegramente en la Sección 2, incluyendo cualquier trade-off entre estabilidad de identidad y agilidad post-shift.
+1. **Evidencia de construcción funcional del Ego a la par de la metacognición (comparación justa `deterministic=True` en las 3 condiciones):**
+   - Frente a `baseline_metacog` (sin modulación DMN ni *idle replay* ni fricción social), **`dmn_isolated`** reduce $\\epsilon_{{\\text{{self}}}}$ media en **`{p_iso_b['eps_self_mean']['mean_diff']:+.4f}`** (`p = {p_iso_b['eps_self_mean']['p_approx']:.2e}`) y en `Q4` en **`{p_iso_b['eps_self_q4']['mean_diff']:+.4f}`**, elevando la precisión de autopredicción de acción de `{base['action_pred_acc']*100:.1f}%` a **`{iso['action_pred_acc']*100:.1f}%`** y preservando coherencia autobiográfica **`{iso['autobiographical_coherence']:.4f}`** y retención de identidad **`{iso['identity_retention']:.4f}`** tras perturbación sensorial (`B`) y shift real (`C`).
+   - **Impacto honesto en la capa metacognitiva:** `dmn_isolated` y `dmn_social` mejoran simultáneamente recompensa (`{base['mean_reward']:.4f} → {iso['mean_reward']:.4f}` / `{soc['mean_reward']:.4f}`), `Brier` (`{base['brier']:.4f} → {iso['brier']:.4f}` / `{soc['brier']:.4f}`) y `ECE` (`{base['ece']:.4f} → {iso['ece']:.4f}` / `{soc['ece']:.4f}`).
+   - **Comparación `dmn_social` vs `dmn_isolated`:** `dmn_social` sí reduce su propia fricción social (`ε_social: {soc['phases']['A']['eps_social']:.4f} → {soc['phases']['D']['eps_social']:.4f}`) y mantiene error ToM bajo (`{soc['tom_error_mean']:.4f}`), pero en este entorno de 4 regímenes su ventaja frente a `dmn_isolated` sobre $\\epsilon_{{\\text{{self}}}}$ es marginal o neutra (`Δ = {p_soc_iso['eps_self_mean']['mean_diff']:+.4f}`, `p = {p_soc_iso['eps_self_mean']['p_approx']:.2e}`). El beneficio distintivo de la fricción intersubjetiva deberá evaluarse con pares que aporten información complementaria parcialmente observable.
+   - **Nota sobre `resolución de disonancia en reposo`:** cuando la política es muy consistente (`deterministic=True`), la tasa de contradicciones detectadas antes de consolidar es baja, por lo que `consolidate_idle_cycle()` actúa sobre todo refinando el error continuo de *replay* (`replay_err: {iso['replay_err_before']:.4f} → {iso['replay_err_after']:.4f}` en `dmn_isolated`, `{soc['replay_err_before']:.4f} → {soc['replay_err_after']:.4f}` en `dmn_social`) gracias a la compuerta *accept-if-improved*.
 2. **Limitaciones honestas:**
    - El experimento Fase 1 opera sobre un entorno de 4 fases simulado con señales continuas y pares observadores heterogéneos ligeros; aún falta acoplar la DMN directamente al diálogo continuo con `Qwen2.5-1.5B-Instruct` y a Fases 2–5 (valencia homeostática, *workspace binding* global, copia de eferencia sensorimotora y neuromodulación).
    - Los pares observadores modelan fricción normativa simplificada sin lenguaje natural libre.

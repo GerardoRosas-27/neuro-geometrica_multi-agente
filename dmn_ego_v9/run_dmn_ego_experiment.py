@@ -91,6 +91,72 @@ def _entropy_norm(counts: Dict[str, int], k: int = 4) -> float:
     return h / math.log(k)
 
 
+def _betacf(a: float, b: float, x: float) -> float:
+    """Fracción continua de Lentz para la beta incompleta regularizada I_x(a, b)."""
+    max_iter = 200
+    eps = 3.0e-12
+    fpmin = 1.0e-30
+    qab = a + b
+    qap = a + 1.0
+    qam = a - 1.0
+    c = 1.0
+    d = 1.0 - qab * x / qap
+    if abs(d) < fpmin:
+        d = fpmin
+    d = 1.0 / d
+    h = d
+    for m in range(1, max_iter + 1):
+        m2 = 2 * m
+        aa = m * (b - m) * x / ((qam + m2) * (a + m2))
+        d = 1.0 + aa * d
+        if abs(d) < fpmin:
+            d = fpmin
+        c = 1.0 + aa / c
+        if abs(c) < fpmin:
+            c = fpmin
+        d = 1.0 / d
+        h *= d * c
+        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2))
+        d = 1.0 + aa * d
+        if abs(d) < fpmin:
+            d = fpmin
+        c = 1.0 + aa / c
+        if abs(c) < fpmin:
+            c = fpmin
+        d = 1.0 / d
+        delta = d * c
+        h *= delta
+        if abs(delta - 1.0) < eps:
+            break
+    return h
+
+
+def _betainc(a: float, b: float, x: float) -> float:
+    """Función beta incompleta regularizada I_x(a, b) en Python puro."""
+    if x <= 0.0:
+        return 0.0
+    if x >= 1.0:
+        return 1.0
+    bt = math.exp(
+        math.lgamma(a + b)
+        - math.lgamma(a)
+        - math.lgamma(b)
+        + a * math.log(x)
+        + b * math.log(1.0 - x)
+    )
+    if x < (a + 1.0) / (a + b + 2.0):
+        return bt * _betacf(a, b, x) / a
+    return 1.0 - bt * _betacf(b, a, 1.0 - x) / b
+
+
+def _student_t_two_sided_p(t_val: float, df: int) -> float:
+    """Valor p bilateral exacto para la distribución t de Student."""
+    if t_val == 0.0 or df < 1:
+        return 1.0
+    x = df / (df + t_val * t_val)
+    return _betainc(0.5 * df, 0.5, x)
+
+
 def _paired_ttest(a: List[float], b: List[float]) -> Dict[str, Any]:
     diff = np.asarray(a, dtype=np.float64) - np.asarray(b, dtype=np.float64)
     n = len(diff)
@@ -98,10 +164,12 @@ def _paired_ttest(a: List[float], b: List[float]) -> Dict[str, Any]:
         return {
             "mean_diff": round(float(diff.mean()) if n else 0.0, 5),
             "t_stat": 0.0,
+            "df": 0,
             "p_approx": 1.0,
             "wins": int(np.sum(diff > 0)),
             "losses": int(np.sum(diff < 0)),
         }
+    df = n - 1
     md = float(diff.mean())
     sd = float(diff.std(ddof=1))
     if sd < 1e-12:
@@ -109,15 +177,17 @@ def _paired_ttest(a: List[float], b: List[float]) -> Dict[str, Any]:
         return {
             "mean_diff": round(md, 5),
             "t_stat": 0.0,
+            "df": df,
             "p_approx": p,
             "wins": int(np.sum(diff > 0)),
             "losses": int(np.sum(diff < 0)),
         }
     t = md / (sd / math.sqrt(n))
-    p = math.erfc(abs(t) / math.sqrt(2.0))
+    p = _student_t_two_sided_p(t, df)
     return {
         "mean_diff": round(md, 5),
         "t_stat": round(t, 3),
+        "df": df,
         "p_approx": float(f"{p:.6e}"),
         "wins": int(np.sum(diff > 0)),
         "losses": int(np.sum(diff < 0)),
@@ -362,7 +432,7 @@ def _build_adapter(backend: str, trilayer_client: Optional[Any]) -> BaseMetacogA
     if backend == "rust_mpo":
         if trilayer_client is None:
             raise RuntimeError("Se requiere TrilayerClient para backend rust_mpo")
-        return TrilayerMpoAdapter(trilayer_client, deterministic=False)
+        return TrilayerMpoAdapter(trilayer_client, deterministic=True)
     if backend == "fep_marcus":
         return FepMarcusMetacogAdapter(window_size=100)
     raise ValueError(f"Backend desconocido: {backend}")
