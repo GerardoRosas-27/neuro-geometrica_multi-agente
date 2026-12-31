@@ -29,6 +29,38 @@ LLAMA_SERVER_BIN = Path("/home/antigravity/local_llm/bin/llama-b13171/llama-serv
 LLAMA_MODEL_PATH = Path("/home/antigravity/local_llm/models/qwen2.5-1.5b-instruct-q4_k_m.gguf")
 
 
+def _pid_alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    stat_path = Path(f"/proc/{pid}/stat")
+    if not stat_path.exists():
+        return False
+    try:
+        raw = stat_path.read_text(encoding="utf-8")
+        state = raw.rsplit(")", 1)[1].strip().split()[0]
+        return state != "Z"
+    except Exception:
+        return False
+
+
+def _stop_pid(pid: int, timeout_s: float) -> None:
+    if not _pid_alive(pid):
+        return
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except ProcessLookupError:
+        return
+    deadline = time.time() + max(1.0, timeout_s)
+    while time.time() < deadline:
+        if not _pid_alive(pid):
+            return
+        time.sleep(0.5)
+    try:
+        os.kill(pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+
+
 def seed_isolated_dir_if_needed(live_dir: Path) -> None:
     if (live_dir / "live_status.json").exists():
         return
@@ -219,6 +251,8 @@ def main() -> None:
     ap.add_argument("--baseline-turns", type=int, default=-1)
     ap.add_argument("--resume-active-seconds", type=float, default=0.0)
     ap.add_argument("--resume-baseline-sleeps", type=int, default=-1)
+    ap.add_argument("--attach-llama-pid", type=int, default=0)
+    ap.add_argument("--attach-live-pid", type=int, default=0)
     args = ap.parse_args()
 
     live_dir = Path(args.live_dir)
@@ -253,34 +287,57 @@ def main() -> None:
     open_mode = "a" if args.resume_active_seconds > 0 else "w"
     llama_f = open(llama_log, open_mode, encoding="utf-8")
     live_f = open(log_path, open_mode, encoding="utf-8")
-    srv = start_llama(args.port, llama_f)
+
+    srv: subprocess.Popen[bytes] | None = None
+    llama_pid = 0
+    if args.attach_llama_pid > 0 and _pid_alive(args.attach_llama_pid):
+        llama_pid = int(args.attach_llama_pid)
+        live_f.write(f"\n[SUPERVISOR] Attached to running llama-server PID={llama_pid}\n")
+        live_f.flush()
+    else:
+        srv = start_llama(args.port, llama_f)
+        llama_pid = int(srv.pid)
+
     live_proc: subprocess.Popen[str] | None = None
+    live_pid = 0
     try:
         if not wait_llama(args.port, 60.0):
             raise RuntimeError("llama-server no respondió en /health")
 
-        live_proc = start_live(live_dir, args.port, args.wake_ticks_per_cycle, args.tick_sleep, live_f)
+        if args.attach_live_pid > 0 and _pid_alive(args.attach_live_pid):
+            live_pid = int(args.attach_live_pid)
+            live_f.write(f"[SUPERVISOR] Attached to running live_mind PID={live_pid}\n")
+            live_f.flush()
+        else:
+            live_proc = start_live(live_dir, args.port, args.wake_ticks_per_cycle, args.tick_sleep, live_f)
+            live_pid = int(live_proc.pid)
 
         last_seen_sleeps = current_sleeps(live_dir)
         prev_t = time.time()
         while not stop_flag["stop"] and active_seconds < args.duration_seconds:
-            if srv.poll() is not None:
+            llama_alive = (srv.poll() is None) if srv is not None else _pid_alive(llama_pid)
+            if not llama_alive:
                 watchdog_restarts["llama"] += 1
+                rc = srv.returncode if srv is not None else "attached_exited"
                 live_f.write(
-                    f"\n[WATCHDOG] llama-server exited ({srv.returncode}), restarting (#{watchdog_restarts['llama']})...\n"
+                    f"\n[WATCHDOG] llama-server exited ({rc}), restarting (#{watchdog_restarts['llama']})...\n"
                 )
                 live_f.flush()
                 srv = start_llama(args.port, llama_f)
+                llama_pid = int(srv.pid)
                 wait_llama(args.port, 60.0)
 
-            if live_proc is not None and live_proc.poll() is not None and not stop_flag["stop"]:
+            live_alive = (live_proc.poll() is None) if live_proc is not None else _pid_alive(live_pid)
+            if not live_alive and not stop_flag["stop"]:
                 watchdog_restarts["live"] += 1
+                rc = live_proc.returncode if live_proc is not None else "attached_exited"
                 live_f.write(
-                    f"\n[WATCHDOG] live_mind exited ({live_proc.returncode}), restarting from checkpoints (#{watchdog_restarts['live']})...\n"
+                    f"\n[WATCHDOG] live_mind exited ({rc}), restarting from checkpoints (#{watchdog_restarts['live']})...\n"
                 )
                 live_f.flush()
                 time.sleep(3)
                 live_proc = start_live(live_dir, args.port, args.wake_ticks_per_cycle, args.tick_sleep, live_f)
+                live_pid = int(live_proc.pid)
 
             time.sleep(20)
             now_t = time.time()
@@ -323,6 +380,8 @@ def main() -> None:
                             "ego_identity_retention": ego.get("identity_retention"),
                             "ego_eps_social_mean": ego.get("eps_social_mean"),
                             "ego_self_model_sha256": ego.get("self_model_sha256"),
+                            "llama_pid": llama_pid,
+                            "live_pid": live_pid,
                             "watchdog_restarts": watchdog_restarts,
                         },
                         indent=2,
@@ -339,12 +398,16 @@ def main() -> None:
                 live_proc.wait(timeout=180)
             except Exception:
                 live_proc.kill()
-        if srv.poll() is None:
+        elif live_pid > 0:
+            _stop_pid(live_pid, 180.0)
+        if srv is not None and srv.poll() is None:
             srv.send_signal(signal.SIGTERM)
             try:
                 srv.wait(timeout=10)
             except Exception:
                 srv.kill()
+        elif llama_pid > 0:
+            _stop_pid(llama_pid, 10.0)
         done_path.write_text(
             json.dumps(
                 {
