@@ -41,6 +41,7 @@ from .self_model import (
     predict_own_response,
     update_self_model,
 )
+from .social_ego_friction import PeerObserverModel, SocialEgoFrictionEngine
 
 __all__ = [
     "ACTION_NAMES",
@@ -61,9 +62,11 @@ __all__ = [
     "MetacogDMNBridge",
     "MetacogSnapshot",
     "PeerFeedback",
+    "PeerObserverModel",
     "PhaseHooks",
     "SelfModelState",
     "SelfPrediction",
+    "SocialEgoFrictionEngine",
     "TrilayerMpoAdapter",
     "compute_causal_ego_modulation",
     "compute_self_prediction_error",
