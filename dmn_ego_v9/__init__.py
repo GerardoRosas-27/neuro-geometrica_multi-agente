@@ -5,6 +5,14 @@ error causal de autopredicción, memoria autobiográfica con *idle replay* y fri
 intersubjetiva multi-agente) acoplada a `quantum_metacog` (v8.1) y `fep_marcus_core`.
 No afirma conciencia fenoménica (*qualia*).
 """
+from .autobiographical_memory import AutobiographicalMemory
+from .dmn_loop import (
+    BaseMetacogAdapter,
+    DMNLoop,
+    FepMarcusMetacogAdapter,
+    MetacogDMNBridge,
+    TrilayerMpoAdapter,
+)
 from .interfaces import (
     ACTION_NAMES,
     FEATURE_DIM,
@@ -42,15 +50,21 @@ __all__ = [
     "REGIME_NAMES",
     "TRAIT_DIM",
     "TRAIT_NAMES",
+    "AutobiographicalMemory",
     "AutobiographicalSummary",
+    "BaseMetacogAdapter",
     "ContextSignal",
+    "DMNLoop",
     "DmnStepOutcome",
     "EpisodeRecord",
+    "FepMarcusMetacogAdapter",
+    "MetacogDMNBridge",
     "MetacogSnapshot",
     "PeerFeedback",
     "PhaseHooks",
     "SelfModelState",
     "SelfPrediction",
+    "TrilayerMpoAdapter",
     "compute_causal_ego_modulation",
     "compute_self_prediction_error",
     "cosine_similarity",
