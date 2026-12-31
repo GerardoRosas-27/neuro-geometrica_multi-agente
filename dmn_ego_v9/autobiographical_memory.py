@@ -311,3 +311,34 @@ class AutobiographicalMemory:
             "recent_count": len(self.recent_buffer),
             "anchor_count": len(self.anchor_episodes),
         }
+
+    def save_state_dict(self) -> Dict[str, Any]:
+        """Serialización completa del estado episódico para reanudación exacta."""
+        return {
+            "max_recent": int(self.max_recent),
+            "max_anchor_episodes": int(self.max_anchor_episodes),
+            "contradiction_threshold": float(self.contradiction_threshold),
+            "total_recorded": int(self.total_recorded),
+            "total_contradictions_detected": int(self.total_contradictions_detected),
+            "total_contradictions_resolved": int(self.total_contradictions_resolved),
+            "recent_buffer": [ep.to_dict() for ep in self.recent_buffer],
+            "anchor_episodes": [ep.to_dict() for ep in self.anchor_episodes],
+            "summaries": [s.to_dict() for s in self.summaries],
+        }
+
+    @classmethod
+    def load_state_dict(cls, data: Dict[str, Any]) -> "AutobiographicalMemory":
+        """Restaura el estado episódico completo desde `save_state_dict()`."""
+        mem = cls(
+            max_recent=int(data.get("max_recent", 64)),
+            max_anchor_episodes=int(data.get("max_anchor_episodes", 32)),
+            contradiction_threshold=float(data.get("contradiction_threshold", 0.38)),
+        )
+        mem.total_recorded = int(data.get("total_recorded", 0))
+        mem.total_contradictions_detected = int(data.get("total_contradictions_detected", 0))
+        mem.total_contradictions_resolved = int(data.get("total_contradictions_resolved", 0))
+        for raw_ep in data.get("recent_buffer", []):
+            mem.recent_buffer.append(EpisodeRecord.from_dict(raw_ep))
+        mem.anchor_episodes = [EpisodeRecord.from_dict(raw_ep) for raw_ep in data.get("anchor_episodes", [])]
+        mem.summaries = [AutobiographicalSummary.from_dict(raw_s) for raw_s in data.get("summaries", [])]
+        return mem

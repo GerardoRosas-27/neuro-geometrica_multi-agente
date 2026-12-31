@@ -221,3 +221,58 @@ class SocialEgoFrictionEngine:
                 for p in self.peers
             ],
         }
+
+    def save_state_dict(self) -> Dict[str, object]:
+        """Serialización completa del motor social y sus modelos ToM para reanudación exacta."""
+        return {
+            "seed": int(self.seed),
+            "total_interactions": int(self.total_interactions),
+            "social_surprise_ema": float(self.social_surprise_ema),
+            "peers": [
+                {
+                    "peer_id": p.peer_id,
+                    "bias_profile": [float(x) for x in p.bias_profile],
+                    "reliability": float(p.reliability),
+                    "expected_action_by_regime": [
+                        [float(x) for x in row] for row in p.expected_action_by_regime
+                    ],
+                    "expected_conf_by_regime": [float(x) for x in p.expected_conf_by_regime],
+                    "tom_predicted_by_regime": [
+                        [float(x) for x in row] for row in p.tom_predicted_by_regime
+                    ],
+                    "obs_count": int(p.obs_count),
+                }
+                for p in self.peers
+            ],
+        }
+
+    @classmethod
+    def load_state_dict(cls, data: Dict[str, object]) -> "SocialEgoFrictionEngine":
+        """Restaura completamente el motor social y sus pares desde `save_state_dict()`."""
+        raw_peers = list(data.get("peers", []))  # type: ignore[arg-type]
+        engine = cls(seed=int(data.get("seed", 42)), n_peers=max(1, len(raw_peers)))
+        engine.total_interactions = int(data.get("total_interactions", 0))
+        engine.social_surprise_ema = float(data.get("social_surprise_ema", 0.25))
+        if raw_peers:
+            restored_peers: List[PeerObserverModel] = []
+            for rp in raw_peers:
+                d = dict(rp)  # type: ignore[arg-type]
+                restored_peers.append(
+                    PeerObserverModel(
+                        peer_id=str(d["peer_id"]),
+                        bias_profile=np.asarray(d["bias_profile"], dtype=np.float64),
+                        reliability=float(d["reliability"]),
+                        expected_action_by_regime=np.asarray(
+                            d["expected_action_by_regime"], dtype=np.float64
+                        ),
+                        expected_conf_by_regime=np.asarray(
+                            d["expected_conf_by_regime"], dtype=np.float64
+                        ),
+                        tom_predicted_by_regime=np.asarray(
+                            d["tom_predicted_by_regime"], dtype=np.float64
+                        ),
+                        obs_count=int(d["obs_count"]),
+                    )
+                )
+            engine.peers = restored_peers
+        return engine

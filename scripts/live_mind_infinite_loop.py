@@ -1515,7 +1515,11 @@ class ExpandedLlmInterlocutorV3:
         return None, (time.perf_counter() - t0) * 1000.0
 
     def _call_openai_http_stateless(
-        self, system_prompt: str, user_prompt: str, temperature: float = 0.15
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        temperature: float = 0.15,
+        max_tokens_override: Optional[int] = None,
     ) -> Tuple[Optional[str], float]:
         """Llamada HTTP 100% sin estado: NO lee ni modifica el historial conversacional."""
         if not self.live_http_enabled:
@@ -1525,11 +1529,12 @@ class ExpandedLlmInterlocutorV3:
             if self.api_base.endswith("/v1")
             else f"{self.api_base}/v1/chat/completions"
         )
+        eff_max_tokens = int(max_tokens_override) if max_tokens_override is not None else self.max_tokens
         payload = json.dumps(
             {
                 "model": self.api_model,
                 "temperature": temperature,
-                "max_tokens": self.max_tokens,
+                "max_tokens": eff_max_tokens,
                 "messages": [
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt},
@@ -2328,6 +2333,22 @@ class LivingMindRunnerV3:
                     self.last_rust_state["mpo_sha256"] = str(
                         mps.get("sha256", self.last_rust_state["mpo_sha256"])
                     )
+        self.dmn_ego_v9: Optional[Any] = None
+        if bool(getattr(args, "enable_dmn_ego_v9", False)):
+            if ROOT_DIR not in sys.path:
+                sys.path.insert(0, ROOT_DIR)
+            from dmn_ego_v9.live_bridge import LiveDmnEgoObserverBridge
+
+            self.dmn_ego_v9 = LiveDmnEgoObserverBridge(
+                live_dir=self.live_dir,
+                seed=int(self.args.seed),
+            )
+            print(
+                f"[BOOT v9 DMN/EGO] Activo | restaurado={self.dmn_ego_v9.restored_from_checkpoint} "
+                f"turnos={self.dmn_ego_v9.total_turns} sueños={self.dmn_ego_v9.total_sleeps} "
+                f"sha256={self.dmn_ego_v9.self_model.sha256()[:16]}",
+                flush=True,
+            )
         self.started_at = utc_now()
 
         integrity = self.vault.audit_exact_content_integrity()
@@ -2543,9 +2564,13 @@ class LivingMindRunnerV3:
         ma = self.last_metacog_audit
         status = {
             "version": (
-                "QUANTUM-METACOG-LIVE v8.0 (MPO-POVM-Zeno)"
-                if self.arch_mode == "v8_mpo_povm"
-                else "ECHO-AST-3L-LIVE v7.1"
+                "QUANTUM-METACOG-DMN-EGO v9.0 (MPO-POVM + DMN/Ego)"
+                if (self.arch_mode == "v8_mpo_povm" and self.dmn_ego_v9 is not None)
+                else (
+                    "QUANTUM-METACOG-LIVE v8.0 (MPO-POVM-Zeno)"
+                    if self.arch_mode == "v8_mpo_povm"
+                    else "ECHO-AST-3L-LIVE v7.1"
+                )
             ),
             "arch_mode": self.arch_mode,
             "status": "RUNNING" if not self.stop_requested else "STOPPED",
@@ -2608,6 +2633,7 @@ class LivingMindRunnerV3:
             "rust_live_state": dict(self.last_rust_state),
             "last_sleep_report": self.last_sleep_report,
             "recent_dialogues": self.recent_dialogues[-5:],
+            "dmn_ego_v9": self.dmn_ego_v9.status_snapshot() if self.dmn_ego_v9 is not None else None,
         }
         atomic_write_json(self.status_path, status)
 
@@ -2720,6 +2746,10 @@ class LivingMindRunnerV3:
 
             llm_ckpt_sha = self.llm_cortex.save_atomic(self.ckpt_dir)
 
+        recent_ego_concepts = [
+            f"{c.get('domain_title', '')}: {c.get('concept_id', '')}"
+            for c in self.pending_promoted_concepts[-8:]
+        ]
         self.buffer.drain()
         self.pending_promoted_concepts.clear()
         self.pending_rust_anchors.clear()
@@ -2821,6 +2851,36 @@ class LivingMindRunnerV3:
             "llm_cortex_train_s": llm_cons.get("train_s", 0.0),
             "memory_hierarchy_policy": self.memory_policy.to_dict(),
         }
+        if self.dmn_ego_v9 is not None:
+            ego_llm_fn = (
+                (
+                    lambda sys_p, usr_p: self.llm._call_openai_http_stateless(
+                        sys_p, usr_p, temperature=0.25, max_tokens_override=300
+                    )
+                )
+                if self.llm.live_http_enabled
+                else None
+            )
+            ego_sleep = self.dmn_ego_v9.on_sleep_cycle(
+                sleep_id=sleep_id,
+                sleep_summary=sleep_summary,
+                recent_concepts=recent_ego_concepts,
+                llm_call_fn=ego_llm_fn,
+            )
+            sleep_summary["dmn_ego_v9"] = ego_sleep
+            print(
+                f"[EGO v9 · Sueño #{sleep_id}] eps_self={ego_sleep['eps_self_mean']:.3f} "
+                f"hit={ego_sleep['action_hit_rate']*100:.1f}% "
+                f"coh={ego_sleep['autobiographical_coherence']:.3f} "
+                f"ret={ego_sleep['identity_retention']:.3f} "
+                f"res={ego_sleep['dissonance_resolution_rate']*100:.1f}% "
+                f"eps_soc={ego_sleep['eps_social_mean']:.3f} "
+                f"ToM={ego_sleep['tom_error_mean']:.3f} "
+                f"llm_ok={ego_sleep['llm_verbalized_ok']} "
+                f"hits={ego_sleep['grounding_numeric_hits']} "
+                f"sha={ego_sleep['self_model_sha256']}",
+                flush=True,
+            )
         self.last_sleep_report = sleep_summary
         append_jsonl(self.sleep_ledger_path, sleep_summary)
         print(
@@ -3126,6 +3186,25 @@ class LivingMindRunnerV3:
                 x_vec = encode_text_to_semantic_16d(conv["canonical_fact"], idf_weights=self.vault.idf_weights)
                 h_vec = encode_text_to_hopfield_128d(conv["canonical_fact"], idf_weights=self.vault.idf_weights)
 
+                ego_pre: Optional[Dict[str, Any]] = None
+                if self.dmn_ego_v9 is not None:
+                    ego_pre = self.dmn_ego_v9.before_step(
+                        tick=t,
+                        turn=self.total_llm_turns,
+                        most_uncertain=most_uncertain,
+                        unc_vec=unc_vec,
+                        recall_sim=float(recall_sim),
+                        fok_score=float(fok_score),
+                        surprise_bpb=float(surprise_bpb),
+                        cort_js=float(cort_js),
+                        is_fok_candidate=bool(conv["turn_mode"] == "FOK_SELF_MEMORY_RECALL"),
+                        prev_energy=float(self.last_rust_state.get("metabolic_energy", 1.0)),
+                        prev_mpo_conf=float(self.last_rust_state.get("mpo_confidence", 0.72)),
+                        prev_mpo_temp=float(self.last_rust_state.get("mpo_temperature", 0.58)),
+                        prev_mpo_pred_err=float(self.last_rust_state.get("mpo_pred_error_ema", 0.20)),
+                        prev_mpo_retro_err=float(self.last_rust_state.get("mpo_retro_error", 0.0)),
+                    )
+
                 res = self.rust.send(
                     {
                         "cmd": "step",
@@ -3384,6 +3463,27 @@ class LivingMindRunnerV3:
                     mpo_fb = self.rust.send({"cmd": "mpo_feedback", "observed_reward": float(mpo_reward)})
                     mpo_fb_rep = mpo_fb.get("report", {}) if mpo_fb.get("ok") else {}
 
+                ego_post: Optional[Dict[str, Any]] = None
+                if self.dmn_ego_v9 is not None and ego_pre is not None:
+                    ego_post = self.dmn_ego_v9.after_step(
+                        ego_pre,
+                        concept_id=str(conv["concept_id"]),
+                        domain=str(conv["domain_title"]),
+                        turn_mode=str(conv["turn_mode"]),
+                        actual_action_name=mpo_act,
+                        actual_confidence=float(mpo_fb_rep.get("confidence", res.get("mpo_confidence", 0.72))),
+                        actual_temperature=float(mpo_fb_rep.get("temperature", res.get("mpo_temperature", 0.58))),
+                        observed_reward=float(mpo_reward),
+                        mpo_expected_reward=float(res.get("mpo_expected_reward", 0.55)),
+                        mpo_regime=str(res.get("mpo_regime", "CriticalEdge")),
+                        mpo_lambda=float(res.get("mpo_lambda", 0.42)),
+                        mpo_entanglement_entropy=float(res.get("mpo_entanglement_entropy", 0.0)),
+                        mpo_coherence=float(res.get("mpo_coherence", 1.0)),
+                        mpo_trace_err=float(res.get("mpo_trace_err", 0.0)),
+                        mpo_povm_err=float(res.get("mpo_povm_completeness_err", 0.0)),
+                        mpo_bond_dim=int(res.get("mpo_bond_dim", 1)),
+                    )
+
                 dlg_rec = {
                     "timestamp": utc_now(),
                     "tick": t,
@@ -3460,6 +3560,7 @@ class LivingMindRunnerV3:
                     "calibrated_confidence": round(float(res.get("calibrated_confidence", 0.0)), 3),
                     "w0_immutable": bool(res.get("w0_immutable_verified", True)),
                     "energy": round(float(res.get("metabolic_energy", 1.0)), 3),
+                    "dmn_ego_v9": ego_post,
                 }
                 append_jsonl(self.dialogue_log_path, dlg_rec)
                 self.recent_dialogues.append(dlg_rec)
@@ -3564,6 +3665,7 @@ def main() -> None:
     ap.add_argument("--llm-max-tokens", type=int, default=120, help="Límite de tokens por turno en modo LIVE_LLM_HTTP")
     ap.add_argument("--micelio-mode", type=str, default="meta_champion", help="Modo exclusivo del motor Micelio (default: meta_champion)")
     ap.add_argument("--arch-mode", type=str, choices=["v7_meta_champion", "v8_mpo_povm"], default="v7_meta_champion", help="Arquitectura de decisión/metacognición activa")
+    ap.add_argument("--enable-dmn-ego-v9", action="store_true", help="Activa la capa Arquitectura v9 (DMN, Ego Predictivo, Memoria Autobiográfica y Descripción del Ego)")
     ap.add_argument("--status", action="store_true", help="Mostrar el estado vivo actual y salir")
     args = ap.parse_args()
 

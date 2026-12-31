@@ -278,6 +278,93 @@ class TestDmnEgoV9(unittest.TestCase):
         finally:
             client.close()
 
+    def test_live_dmn_ego_observer_bridge_roundtrip_and_sleep_ego_description(self) -> None:
+        import json
+        import tempfile
+        from dmn_ego_v9.live_bridge import LiveDmnEgoObserverBridge
+
+        with tempfile.TemporaryDirectory() as td:
+            br = LiveDmnEgoObserverBridge(live_dir=td, seed=0xB701)
+            for k in range(6):
+                pre = br.before_step(
+                    tick=k,
+                    turn=k + 1,
+                    most_uncertain=k % 6,
+                    unc_vec=[0.35 + 0.05 * ((k + i) % 3) for i in range(6)],
+                    recall_sim=0.75 if k % 2 == 0 else 0.25,
+                    fok_score=0.65 if k % 3 == 0 else 0.30,
+                    surprise_bpb=2.6 if k % 2 == 0 else 4.8,
+                    cort_js=0.10 if k % 2 == 0 else 0.45,
+                    is_fok_candidate=(k % 3 == 0),
+                    prev_energy=0.85,
+                    prev_mpo_conf=0.78,
+                    prev_mpo_temp=0.45,
+                    prev_mpo_pred_err=0.12,
+                    prev_mpo_retro_err=0.05,
+                )
+                post = br.after_step(
+                    pre,
+                    concept_id=f"c_{k}",
+                    domain="Physics",
+                    turn_mode="LIVE_LLM_HTTP",
+                    actual_action_name=("nutrientes", "explorar", "evitar", "conservar")[k % 4],
+                    actual_confidence=0.80,
+                    actual_temperature=0.42,
+                    observed_reward=0.90 if k % 2 == 0 else 0.55,
+                    mpo_expected_reward=0.72,
+                    mpo_regime="CriticalEdge",
+                    mpo_lambda=0.44,
+                    mpo_entanglement_entropy=0.21,
+                    mpo_coherence=0.88,
+                    mpo_trace_err=1.1e-15,
+                    mpo_povm_err=3.1e-16,
+                    mpo_bond_dim=4,
+                )
+                self.assertIn("eps_self", post)
+
+            mock_summary = {
+                "metacog_auroc2_meta": 0.912,
+                "metacog_auroc2_id_meta": 0.855,
+                "metacog_ece_meta": 0.088,
+                "metacog_brier_meta": 0.064,
+                "rust_core_retention_acc": 1.0,
+                "rust_residual128_retention_acc": 0.95,
+                "rust_dual_pathway_text_retention_acc": 1.0,
+                "llm_unseen_heldout_bpb": 1.356,
+                "vault_total_concepts": 420,
+                "total_dale_violations": 0,
+            }
+            sleep_out = br.on_sleep_cycle(
+                sleep_id=38,
+                sleep_summary=mock_summary,
+                recent_concepts=["Physics: c_5", "Logic: c_4"],
+                llm_call_fn=lambda _s, _u: (
+                    "En este sueño #38 mantengo AUROC2=0.912, ECE=0.088 y coherencia autobiográfica alta "
+                    "mientras consolido c_5 y c_4 sin afirmar experiencia subjetiva ni qualia.",
+                    42.5,
+                ),
+            )
+            self.assertTrue(sleep_out["llm_verbalized_ok"])
+            self.assertGreaterEqual(sleep_out["grounding_numeric_hits"], 2)
+
+            trace_lines = (Path(td) / "dmn_ego_v9_live_trace.jsonl").read_text(encoding="utf-8").splitlines()
+            ego_lines = (Path(td) / "ego_descriptions_v9_live.jsonl").read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(trace_lines), 6)
+            self.assertEqual(len(ego_lines), 1)
+            ego_rec = json.loads(ego_lines[0])
+            self.assertIn("AUROC2=0.912", ego_rec["llm_verbalized_ego_description_es"])
+
+            # Recarga bit-exacta del checkpoint v9
+            sha_before = br.self_model.sha256()
+            br2 = LiveDmnEgoObserverBridge(live_dir=td, seed=0xB701)
+            self.assertTrue(br2.restored_from_checkpoint)
+            self.assertEqual(br2.self_model.sha256(), sha_before)
+            self.assertEqual(br2.memory.total_recorded, 6)
+            self.assertEqual(len(br2.memory.summaries), 1)
+            self.assertEqual(br2.social_engine.total_interactions, 6)
+            self.assertEqual(br2.total_turns, 6)
+            self.assertEqual(br2.total_sleeps, 1)
+
 
 if __name__ == "__main__":
     unittest.main()
