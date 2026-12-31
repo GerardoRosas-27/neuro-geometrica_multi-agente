@@ -1,7 +1,8 @@
 > **Paper Científico Consolidado de Alto Nivel (18 Arquitecturas en `main`):** [`docs/PAPER_CIENTIFICO_CONSOLIDADO_AURA_SPECTRAL_NERVOUS.md`](docs/PAPER_CIENTIFICO_CONSOLIDADO_AURA_SPECTRAL_NERVOUS.md)  
 > **Arquitecturas Ganadoras Integradas en `main`:**
 > - **`AURA v3 Genesis v4 + FEP-MARCUS v3`** (4 Subrutinas Generativas de ADN en [`aura-engine/`](aura-engine/) + Metacognición 2º Orden, Energía Libre Variacional $\mathcal{F}$, ELBO, $G(\pi)$, Física Spelke 3D, Causalidad Pearl $do(X)$, `DaleNeuralV3`, `PrefrontalCausalWorkingMemory 4K` y entrenamiento infinito por buffer en [`marcus_neurosymbolic/`](marcus_neurosymbolic/), [`scripts/fep_marcus_core.py`](scripts/fep_marcus_core.py) y [`scripts/infinite_buffer_trainer.py`](scripts/infinite_buffer_trainer.py): **`1.467433 BPB`** held-out congelado, `0%` fuga, `PPL_b = 2.7653`, `0` violaciones Dale).
-> - **`ECHO-AST-3L` + `ECHO-AST-3L-LIVE v5.0`** (Arquitectura de Conciencia Funcional de 3 Capas + GWT + AST Predictivo + 5 Mecanismos Biológicos de Seguridad + Red Viva Persistente con **`3,333,120` sinapsis Dale** / `0` viol., Dual-Head `residual_head` + `residual_head_b` `35,840`, `Hopfield 128D×4,096`, Bóveda IDF-2048D, Calibrador Tipo-2 `16D` con Platt + ACI + FOK prospectivo + `EpistemicConsistencyChecker` v5 anti-eco en [`trilayer_consciousness/`](trilayer_consciousness/), [`trilayer_live/`](trilayer_live/), [`scripts/live_mind_infinite_loop.py`](scripts/live_mind_infinite_loop.py), [`scripts/validate_metacognition_v5.py`](scripts/validate_metacognition_v5.py) y [`scripts/validate_live_llm_metacog_v5.py`](scripts/validate_live_llm_metacog_v5.py): **`8/8 CONFIRM PASS`** + **`8/8 AUDIT PASS`**, `13/13` Rust `trilayer_live`; **v5.0 (`N = 8`, `1,440` sondas):** **`ECE = 0.0558`** (`-40.3%` vs v4), `AUROC2 = 0.9552`, `M-ratio = 1.79`, **Eje 2 FOK ✅** (`40.2%` ahorro LLM), **Eje 3 Disociación ✅** (`Δd'=0.0`, `ρ=0.975`), **Eje 5 Transfer `{0,2}→{1,3}` ✅** (`ID = 0.9075`), **Eje 7 Live `Qwen2.5-1.5B` ✅ `5/5 PASS`** (`100%` abstención incontables, `0` ecos, `+29.2 pp` selectivo, `net +6`); 4 umbrales estrictos abiertos documentados honestamente). **Guía Maestra:** [`docs/trilayer_consciousness_v1/README.md`](docs/trilayer_consciousness_v1/README.md) · [`METACOGNITION_V5_BENCHMARK.md`](docs/trilayer_consciousness_v1/METACOGNITION_V5_BENCHMARK.md).
+> - **`ECHO-AST-3L` + `ECHO-AST-3L-LIVE v5.0 → v7.1 (MetaChampion)`** (Arquitectura de Conciencia Funcional de 3 Capas + GWT + AST Predictivo + 5 Mecanismos Biológicos de Seguridad + Red Viva Persistente con **`3,333,120` sinapsis Dale** / `0` viol., Dual-Head `residual_head` + `residual_head_b` `35,840`, `Hopfield 128D×4,096`, Bóveda IDF-2048D, Calibrador Tipo-2 `16D` con Platt + ACI + FOK prospectivo + **v6.0 Kraus/POVM/Zenón (`6/6 PASS`)** + **v7.1 `MetaChampion` (`#1` en torneo `N=20`: `0.7897`, `AUROC2=0.9941`, `rec=0.9994`)** en [`trilayer_consciousness/`](trilayer_consciousness/), [`trilayer_live/`](trilayer_live/) y [`scripts/live_mind_infinite_loop.py`](scripts/live_mind_infinite_loop.py): **`8/8 CONFIRM PASS`** + **`8/8 AUDIT PASS`**, `29/29` Rust `trilayer_live`; **Live `v7.1` `4.50 h` (`725` turnos, `21` sueños `Qwen2.5-1.5B`):** `AUROC2_meta = 0.9173`, `AUROC2_ID = 0.8472`, `ECE = 0.1168`, `Brier = 0.0715`, `HeldOut = 1.3563 BPB`, `RetCore/Res128/Tri128D = 100%`, `0` viol. Dale).
+> - **`QUANTUM-METACOG v8.1` (`MPO-POVM-Zenón` en Rust puro)** — Crate autónomo [`quantum_metacog/`](quantum_metacog/) + puente [`trilayer_live/src/mpo_live_bridge.rs`](trilayer_live/src/mpo_live_bridge.rs) + checkpoints `v9` (`mpo_sha256`): **`10/10` Rust**, `max|Tr(ρ)-1| = 8.88e-16`, `POVM = 3.14e-16`, `χ_max = 8/8`, determinismo `ChaCha8Rng = True`; **Arena `N=20` (4 escenarios): gana `4/4` en recompensa y `Brier` vs `v7.1 MetaChampion`** (`standard: 0.8703 vs 0.7875`, `unannounced_shift: 0.9918 vs 0.9840`, `OOS1: 0.9260 vs 0.9185`, `OOS2: 0.6984 vs 0.6433`); **Live `Qwen2.5-1.5B` (`14.17 min` activos, `33` turnos, ciega pre-LLM sin `ext_conflict`):** `rew = 0.7727` (`0.8793` tras arranque en frío), `H_act = 0.639` (`evitar = 69.7%`), `AUROC2_meta = 0.8678`, `RetCore = 100.0%`, `Dale = 0`. **Consolidación maestra `v6–v8`:** [`docs/CONSOLIDACION_V6_V7_V8_MAIN.md`](docs/CONSOLIDACION_V6_V7_V8_MAIN.md).
 > - **`Adaptive Spectral Collapse`** / **`Nervous-Kuramoto B`** / **`METAFE-3S-Dial`** en Rust. **Documentación maestra:** [`docs/ARQUITECTURA_AURA_V3_GENESIS_FEP_MARCUS_V3.md`](docs/ARQUITECTURA_AURA_V3_GENESIS_FEP_MARCUS_V3.md) · [`docs/RESULTADOS_CONSOLIDADOS.md`](docs/RESULTADOS_CONSOLIDADOS.md).
 >
 > **Ganadora previa integrada en `main`: BQ10 (bio-quantum v10)** = núcleo ATLAS-FW (M1 decay + M2 momentum + M6 dual-rate timescale) + M7 DA-STR (regularización ridge por grado `da=10`) ejecutado sobre AMD Radeon RX 7800 XT (WGPU/Vulkan).
@@ -122,13 +123,14 @@ cargo test --release --lib scientific -- --nocapture
 # Todos los tests (lib + app)
 cargo test --release --features web --lib
 
-# ECHO-AST-3L (núcleo congelado 8/8) + ECHO-AST-3L-LIVE v5.0 (13/13 Rust + 7-axis Metacog v5.0 + live Qwen2.5-1.5B)
+# ECHO-AST-3L (núcleo congelado 8/8) + ECHO-AST-3L-LIVE v7.1 (29/29 Rust) + QUANTUM-METACOG v8.1 (10/10 Rust)
 (cd trilayer_consciousness && cargo test --release)
 (cd trilayer_live && cargo clippy --all-targets -- -D warnings && cargo test --release && cargo build --release)
-python3 scripts/trilayer_freeze_and_plot.py audit
-python3 -u scripts/validate_metacognition_v5.py
-python3 -u scripts/validate_live_llm_metacog_v5.py --llm-api-base http://127.0.0.1:8088/v1 --llm-model qwen2.5-1.5b-instruct
-python3 -u scripts/validate_live_mind_v3.py
+(cd quantum_metacog && cargo clippy --all-targets -- -D warnings && cargo test --release && cargo build --release)
+python3 scripts/trilayer_freeze_and_plot.py audit --ci
+python3 scripts/validate_micelio_hybrid_metacog.py --ci-fast
+python3 scripts/validate_quantum_metacog_vs_v7.py --phase ci-fast
+python3 -u scripts/validate_quantum_metacog_vs_v7.py --phase arena --n-seeds 20 --n-steps 200
 
 # App web
 MASTER_SECRET=<secreto> cargo run --release --features web --bin agentic_web
@@ -146,13 +148,16 @@ Dockerfile; ver [`docs/deploy_railway_agentic.md`](docs/deploy_railway_agentic.m
 `.github/workflows/ci.yml`: `fmt`, `clippy -D warnings` (con `web`), tests
 smoke de lib + app, el **gate científico v4** (memoria cero en TEST, E35 B > A,
 cota de error < 5 % con receta §16), `orbita` + `numnorm`, `aura-engine` +
-`AUDIT-v3 PASS`, `marcus_neurosymbolic` (`BM-1..BM-10`), y
-**`trilayer_consciousness` + `trilayer_live` v5.0 + `AUDIT PASS 8/8`**.
+`AUDIT-v3 PASS`, `marcus_neurosymbolic` (`BM-1..BM-10`),
+`trilayer_consciousness` + `trilayer_live` v7.1 (`Micelio CI-fast` + `AUDIT PASS 8/8`), y
+**`quantum_metacog` + puente `MPO-POVM` v8.1 (`CI-fast` + checkpoints `v9`)**.
 
 ## 6. Documentación
 
+- **Consolidación Maestra `v6.0 → v7.1 → v8.1` en `main`:** [`docs/CONSOLIDACION_V6_V7_V8_MAIN.md`](docs/CONSOLIDACION_V6_V7_V8_MAIN.md)
 - **Paper Científico Consolidado (18 Arquitecturas):** [`docs/PAPER_CIENTIFICO_CONSOLIDADO_AURA_SPECTRAL_NERVOUS.md`](docs/PAPER_CIENTIFICO_CONSOLIDADO_AURA_SPECTRAL_NERVOUS.md)
-- **ECHO-AST-3L + Red Viva Persistente v5.0 (Pilar V):** [`docs/trilayer_consciousness_v1/README.md`](docs/trilayer_consciousness_v1/README.md) · [`METACOGNITION_V5_BENCHMARK.md`](docs/trilayer_consciousness_v1/METACOGNITION_V5_BENCHMARK.md) · [`METACOGNITION_V4_BENCHMARK.md`](docs/trilayer_consciousness_v1/METACOGNITION_V4_BENCHMARK.md) · [`RESULTADOS.md`](docs/trilayer_consciousness_v1/RESULTADOS.md) · [`LIVE_V3_VALIDATION.md`](docs/trilayer_consciousness_v1/LIVE_V3_VALIDATION.md) · [`LIVE_V3_REAL_LLM_REPORT.md`](docs/trilayer_consciousness_v1/LIVE_V3_REAL_LLM_REPORT.md)
+- **QUANTUM-METACOG v8.1 (`MPO-POVM-Zenón`):** [`docs/quantum_metacog_v8/SPEC_MPO_POVM.md`](docs/quantum_metacog_v8/SPEC_MPO_POVM.md) · [`QUANTUM_METACOG_V8_VS_V7_REPORT.md`](docs/quantum_metacog_v8/QUANTUM_METACOG_V8_VS_V7_REPORT.md) · [`LIVE_QUANTUM_METACOG_10H_REPORT.md`](docs/quantum_metacog_v8/LIVE_QUANTUM_METACOG_10H_REPORT.md)
+- **ECHO-AST-3L + Red Viva Persistente v5.0–v7.1 (Pilar V):** [`docs/trilayer_consciousness_v1/README.md`](docs/trilayer_consciousness_v1/README.md) · [`KRAUS_POVM_ZENO_REPORT.md`](docs/trilayer_consciousness_v1/KRAUS_POVM_ZENO_REPORT.md) · [`MICELIO_HYBRID_METACOG_REPORT.md`](docs/trilayer_consciousness_v1/MICELIO_HYBRID_METACOG_REPORT.md) · [`LIVE_META_CHAMPION_10H_REPORT.md`](docs/trilayer_consciousness_v1/LIVE_META_CHAMPION_10H_REPORT.md) · [`LIVE_META_CHAMPION_19H_REPORT.md`](docs/trilayer_consciousness_v1/LIVE_META_CHAMPION_19H_REPORT.md) · [`METACOGNITION_V5_BENCHMARK.md`](docs/trilayer_consciousness_v1/METACOGNITION_V5_BENCHMARK.md) · [`METACOGNITION_V4_BENCHMARK.md`](docs/trilayer_consciousness_v1/METACOGNITION_V4_BENCHMARK.md) · [`RESULTADOS.md`](docs/trilayer_consciousness_v1/RESULTADOS.md) · [`LIVE_V3_VALIDATION.md`](docs/trilayer_consciousness_v1/LIVE_V3_VALIDATION.md) · [`LIVE_V3_REAL_LLM_REPORT.md`](docs/trilayer_consciousness_v1/LIVE_V3_REAL_LLM_REPORT.md)
 - **Mejor versión canónica ÓRBITA: BQ10** (`orbita atlas-run`) → [`docs/bio_quantum_v10/`](docs/bio_quantum_v10/) · previa: **ATLAS-FW** → [`docs/atlas_fw/README.md`](docs/atlas_fw/README.md)
 - **BQ10-GPU** (arnés propio, no comparable) → [`docs/bq10/README.md`](docs/bq10/README.md)
 - **Campo sobre LLM** (principal: gemma_campo; alterno: por turno) → [`docs/campo/README.md`](docs/campo/README.md)
