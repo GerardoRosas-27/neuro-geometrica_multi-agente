@@ -185,26 +185,32 @@ class AutobiographicalMemory:
         prof = prof / np.sum(prof, axis=1, keepdims=True)
         dom_act = ACTION_NAMES[act_counts.most_common(1)[0][0]]
 
-        # Replay priorizado (65% episodios recientes contradictorios / alto error + 35% anclas)
+        # Replay balanceado SWR sobre candidato clonado (evita sobreajuste a un único outlier):
+        # mezcla equilibrada de episodios recientes (prioridad moderada a contradicciones) y
+        # anclas históricas; solo consolida si mejora el error de replay y no dispara contradicciones.
         recent_bad = [recent[i] for i in bad_before]
-        recent_all = recent
         anchors = list(self.anchor_episodes)
         n_steps = max(4, int(n_replay_steps))
-        for s in range(n_steps):
-            use_anchor = bool(anchors) and (float(local_rng.random()) < 0.35)
-            if use_anchor:
-                ep = anchors[int(local_rng.integers(0, len(anchors)))]
-                lr_s = 0.45
-            elif recent_bad and float(local_rng.random()) < 0.78:
-                ep = recent_bad[int(local_rng.integers(0, len(recent_bad)))]
-                lr_s = 0.90
-            else:
-                ep = recent_all[int(local_rng.integers(0, len(recent_all)))]
-                lr_s = 0.65
+        candidate = self_model.clone()
+        best_model = self_model.clone()
+        best_n = n_before
+        best_err = err_before
 
-            pred_r = _predict_from_features(self_model, ep)
+        for s in range(n_steps):
+            u = float(local_rng.random())
+            if anchors and u < 0.22:
+                ep = anchors[int(local_rng.integers(0, len(anchors)))]
+                lr_s = 0.22
+            elif recent_bad and len(recent_bad) >= 2 and u < 0.55:
+                ep = recent_bad[int(local_rng.integers(0, len(recent_bad)))]
+                lr_s = 0.42
+            else:
+                ep = recent[int(local_rng.integers(0, len(recent)))]
+                lr_s = 0.36
+
+            pred_r = _predict_from_features(candidate, ep)
             update_self_model(
-                self_model,
+                candidate,
                 pred_r,
                 ep.actual_action,
                 ep.actual_confidence,
@@ -212,8 +218,23 @@ class AutobiographicalMemory:
                 actual_policy_probs=ep.actual_policy_probs,
                 social_error=0.0,
                 ewc_lambda=ewc_lambda,
-                lr_scale=lr_s * (0.96 ** s),
+                lr_scale=lr_s * (0.95 ** s),
             )
+            if (s + 1) % 4 == 0 or s == n_steps - 1:
+                n_cur, err_cur, _ = self.detect_historical_contradictions(candidate, recent)
+                if (n_cur < best_n) or (n_cur == best_n and err_cur < best_err):
+                    best_n = n_cur
+                    best_err = err_cur
+                    best_model = candidate.clone()
+
+        if (best_n < n_before) or (best_n == n_before and best_err <= err_before):
+            self_model.action_weights = best_model.action_weights
+            self_model.conf_weights = best_model.conf_weights
+            self_model.reward_weights = best_model.reward_weights
+            self_model.action_prior_by_regime = best_model.action_prior_by_regime
+            self_model.trait_vector = best_model.trait_vector
+            self_model.narrative_anchors = best_model.narrative_anchors
+            self_model.self_uncertainty = best_model.self_uncertainty
 
         n_after, err_after, bad_after = self.detect_historical_contradictions(self_model, recent)
         bad_after_set = set(bad_after)
