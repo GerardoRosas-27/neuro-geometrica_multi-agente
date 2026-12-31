@@ -523,9 +523,9 @@ fn real_eval(r: &SpiderFieldRouter, hold: &[SpiderExample], floor: f64) -> serde
     }
     json!({
         "user_n": un,
-        "user_ok_accuracy": (un > 0).then(|| uok as f64 / un as f64),
+        "user_ok_accuracy": (un > 0).then_some(uok as f64 / un as f64),
         "teacher_n": tn,
-        "teacher_agreement": (tn > 0).then(|| tagree as f64 / tn as f64),
+        "teacher_agreement": (tn > 0).then_some(tagree as f64 / tn as f64),
     })
 }
 

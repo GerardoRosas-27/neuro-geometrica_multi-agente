@@ -355,9 +355,9 @@ pub fn run_arm(
         router_h2: router_metrics(&rows_h2),
         ok_by_route_h1: by_route.iter().map(|v| bin_metrics(v)).collect(),
         sample_resolved_pct,
-        teacher_agreement: (tn > 0).then(|| agree as f64 / tn as f64),
+        teacher_agreement: (tn > 0).then_some(agree as f64 / tn as f64),
         teacher_n: tn,
-        teacher_subset_field_acc: (sub_n > 0).then(|| sub_ok as f64 / sub_n as f64),
+        teacher_subset_field_acc: (sub_n > 0).then_some(sub_ok as f64 / sub_n as f64),
         latency_us: if lat.is_empty() {
             0.0
         } else {

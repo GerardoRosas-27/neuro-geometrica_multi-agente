@@ -256,3 +256,39 @@ jobs:
         run: |
           python3 -m py_compile scripts/validate_quantum_metacog_vs_v7.py scripts/analyze_live_quantum_metacog_run.py scripts/run_live_quantum_metacog_10h.py
           python3 scripts/validate_quantum_metacog_vs_v7.py --phase ci-fast
+
+  dmn_ego_v9:
+    name: Arquitectura v9 Fase 1 (DMN, Ego Predictivo y Fricción Social)
+    runs-on: ubuntu-latest
+    needs: smoke
+    env:
+      RUSTFLAGS: "-C target-cpu=x86-64-v2"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar toolchain Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache de compilación (trilayer_live)
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: trilayer_live
+
+      - name: Build release de trilayer_live para adaptador Rust MPO v8.1
+        working-directory: trilayer_live
+        run: cargo build --release
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias Python (numpy, pytest)
+        run: pip install --quiet numpy pytest
+
+      - name: Compilación sintáctica, tests unitarios y smoke científico v9 DMN/Ego
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          python3 -m py_compile dmn_ego_v9/*.py tests/test_dmn_ego_v9.py
+          pytest -v tests/test_dmn_ego_v9.py
+          python3 -m dmn_ego_v9.run_dmn_ego_experiment --mode ci-fast --backend rust_mpo --out-json /tmp/dmn_ego_v9_ci.json
