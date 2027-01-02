@@ -1,0 +1,368 @@
+{
+  "by_quartile": {
+    "Q1": {
+      "n": 346,
+      "action_accuracy": 0.73988,
+      "action_log_loss": 0.67285,
+      "policy_brier_score": 0.36475,
+      "mean_eps_self": 0.1874,
+      "mean_conf_err": 0.05307,
+      "action_entropy_norm": 0.65562,
+      "action_counts": {
+        "nutrientes": 5,
+        "explorar": 22,
+        "evitar": 112,
+        "conservar": 207
+      },
+      "action_frequencies": {
+        "nutrientes": 0.01445,
+        "explorar": 0.06358,
+        "evitar": 0.3237,
+        "conservar": 0.59827
+      },
+      "dominant_action": "conservar",
+      "dominant_action_freq": 0.59827,
+      "conservative_rate": 0.92197,
+      "mean_reward": 0.58049,
+      "cumulative_reward": 200.85,
+      "mean_regret": 0.41951,
+      "cumulative_regret": 145.15,
+      "calibration_brier": 0.19658,
+      "calibration_ece": 0.15784
+    },
+    "Q2": {
+      "n": 346,
+      "action_accuracy": 0.82948,
+      "action_log_loss": 0.48919,
+      "policy_brier_score": 0.26098,
+      "mean_eps_self": 0.1514,
+      "mean_conf_err": 0.0692,
+      "action_entropy_norm": 0.38754,
+      "action_counts": {
+        "nutrientes": 0,
+        "explorar": 0,
+        "evitar": 79,
+        "conservar": 267
+      },
+      "action_frequencies": {
+        "nutrientes": 0.0,
+        "explorar": 0.0,
+        "evitar": 0.22832,
+        "conservar": 0.77168
+      },
+      "dominant_action": "conservar",
+      "dominant_action_freq": 0.77168,
+      "conservative_rate": 1.0,
+      "mean_reward": 0.60159,
+      "cumulative_reward": 208.15,
+      "mean_regret": 0.39841,
+      "cumulative_regret": 137.85,
+      "calibration_brier": 0.22325,
+      "calibration_ece": 0.22906
+    },
+    "Q3": {
+      "n": 346,
+      "action_accuracy": 0.79191,
+      "action_log_loss": 0.5043,
+      "policy_brier_score": 0.28619,
+      "mean_eps_self": 0.15874,
+      "mean_conf_err": 0.05973,
+      "action_entropy_norm": 0.43372,
+      "action_counts": {
+        "nutrientes": 0,
+        "explorar": 0,
+        "evitar": 100,
+        "conservar": 246
+      },
+      "action_frequencies": {
+        "nutrientes": 0.0,
+        "explorar": 0.0,
+        "evitar": 0.28902,
+        "conservar": 0.71098
+      },
+      "dominant_action": "conservar",
+      "dominant_action_freq": 0.71098,
+      "conservative_rate": 1.0,
+      "mean_reward": 0.60694,
+      "cumulative_reward": 210.0,
+      "mean_regret": 0.39306,
+      "cumulative_regret": 136.0,
+      "calibration_brier": 0.21742,
+      "calibration_ece": 0.20853
+    },
+    "Q4": {
+      "n": 346,
+      "action_accuracy": 0.78324,
+      "action_log_loss": 0.52283,
+      "policy_brier_score": 0.30145,
+      "mean_eps_self": 0.16258,
+      "mean_conf_err": 0.0583,
+      "action_entropy_norm": 0.41346,
+      "action_counts": {
+        "nutrientes": 0,
+        "explorar": 0,
+        "evitar": 90,
+        "conservar": 256
+      },
+      "action_frequencies": {
+        "nutrientes": 0.0,
+        "explorar": 0.0,
+        "evitar": 0.26012,
+        "conservar": 0.73988
+      },
+      "dominant_action": "conservar",
+      "dominant_action_freq": 0.73988,
+      "conservative_rate": 1.0,
+      "mean_reward": 0.61908,
+      "cumulative_reward": 214.2,
+      "mean_regret": 0.38092,
+      "cumulative_regret": 131.8,
+      "calibration_brier": 0.20343,
+      "calibration_ece": 0.17198
+    }
+  },
+  "by_phase": {
+    "LIVE_ADAPT": {
+      "n": 120,
+      "action_accuracy": 0.71667,
+      "action_log_loss": 0.77125,
+      "policy_brier_score": 0.40492,
+      "mean_eps_self": 0.20259,
+      "mean_conf_err": 0.0623,
+      "action_entropy_norm": 0.58079,
+      "action_counts": {
+        "nutrientes": 0,
+        "explorar": 7,
+        "evitar": 35,
+        "conservar": 78
+      },
+      "action_frequencies": {
+        "nutrientes": 0.0,
+        "explorar": 0.05833,
+        "evitar": 0.29167,
+        "conservar": 0.65
+      },
+      "dominant_action": "conservar",
+      "dominant_action_freq": 0.65,
+      "conservative_rate": 0.94167,
+      "mean_reward": 0.55833,
+      "cumulative_reward": 67.0,
+      "mean_regret": 0.44167,
+      "cumulative_regret": 53.0,
+      "calibration_brier": 0.21012,
+      "calibration_ece": 0.1604
+    },
+    "LIVE_CONSOLIDATE": {
+      "n": 240,
+      "action_accuracy": 0.775,
+      "action_log_loss": 0.55441,
+      "policy_brier_score": 0.30938,
+      "mean_eps_self": 0.16199,
+      "mean_conf_err": 0.04913,
+      "action_entropy_norm": 0.4632,
+      "action_counts": {
+        "nutrientes": 0,
+        "explorar": 0,
+        "evitar": 82,
+        "conservar": 158
+      },
+      "action_frequencies": {
+        "nutrientes": 0.0,
+        "explorar": 0.0,
+        "evitar": 0.34167,
+        "conservar": 0.65833
+      },
+      "dominant_action": "conservar",
+      "dominant_action_freq": 0.65833,
+      "conservative_rate": 1.0,
+      "mean_reward": 0.58917,
+      "cumulative_reward": 141.4,
+      "mean_regret": 0.41083,
+      "cumulative_regret": 98.6,
+      "calibration_brier": 0.19416,
+      "calibration_ece": 0.14817
+    },
+    "LIVE_INIT": {
+      "n": 40,
+      "action_accuracy": 0.75,
+      "action_log_loss": 0.63946,
+      "policy_brier_score": 0.32831,
+      "mean_eps_self": 0.18806,
+      "mean_conf_err": 0.04427,
+      "action_entropy_norm": 0.70282,
+      "action_counts": {
+        "nutrientes": 5,
+        "explorar": 15,
+        "evitar": 0,
+        "conservar": 20
+      },
+      "action_frequencies": {
+        "nutrientes": 0.125,
+        "explorar": 0.375,
+        "evitar": 0.0,
+        "conservar": 0.5
+      },
+      "dominant_action": "conservar",
+      "dominant_action_freq": 0.5,
+      "conservative_rate": 0.5,
+      "mean_reward": 0.74625,
+      "cumulative_reward": 29.85,
+      "mean_regret": 0.25375,
+      "cumulative_regret": 10.15,
+      "calibration_brier": 0.14311,
+      "calibration_ece": 0.07599
+    },
+    "LIVE_MATURE": {
+      "n": 984,
+      "action_accuracy": 0.79878,
+      "action_log_loss": 0.5145,
+      "policy_brier_score": 0.28847,
+      "mean_eps_self": 0.16026,
+      "mean_conf_err": 0.06312,
+      "action_entropy_norm": 0.4195,
+      "action_counts": {
+        "nutrientes": 0,
+        "explorar": 0,
+        "evitar": 264,
+        "conservar": 720
+      },
+      "action_frequencies": {
+        "nutrientes": 0.0,
+        "explorar": 0.0,
+        "evitar": 0.26829,
+        "conservar": 0.73171
+      },
+      "dominant_action": "conservar",
+      "dominant_action_freq": 0.73171,
+      "conservative_rate": 1.0,
+      "mean_reward": 0.60462,
+      "cumulative_reward": 594.95,
+      "mean_regret": 0.39538,
+      "cumulative_regret": 389.05,
+      "calibration_brier": 0.21681,
+      "calibration_ece": 0.20446
+    }
+  },
+  "by_regime": {
+    "clean_reward": {
+      "n": 957,
+      "action_accuracy": 0.7325,
+      "action_log_loss": 0.67002,
+      "policy_brier_score": 0.37631,
+      "mean_eps_self": 0.19787,
+      "mean_conf_err": 0.06657,
+      "action_entropy_norm": 0.52643,
+      "action_counts": {
+        "nutrientes": 5,
+        "explorar": 11,
+        "evitar": 326,
+        "conservar": 615
+      },
+      "action_frequencies": {
+        "nutrientes": 0.00522,
+        "explorar": 0.01149,
+        "evitar": 0.34065,
+        "conservar": 0.64263
+      },
+      "dominant_action": "conservar",
+      "dominant_action_freq": 0.64263,
+      "conservative_rate": 0.98328,
+      "mean_reward": 0.51008,
+      "cumulative_reward": 488.15,
+      "mean_regret": 0.48992,
+      "cumulative_regret": 468.85,
+      "calibration_brier": 0.23627,
+      "calibration_ece": 0.24518
+    },
+    "novel_explore": {
+      "n": 101,
+      "action_accuracy": 0.67327,
+      "action_log_loss": 0.74352,
+      "policy_brier_score": 0.45345,
+      "mean_eps_self": 0.23652,
+      "mean_conf_err": 0.06149,
+      "action_entropy_norm": 0.58102,
+      "action_counts": {
+        "nutrientes": 0,
+        "explorar": 3,
+        "evitar": 47,
+        "conservar": 51
+      },
+      "action_frequencies": {
+        "nutrientes": 0.0,
+        "explorar": 0.0297,
+        "evitar": 0.46535,
+        "conservar": 0.50495
+      },
+      "dominant_action": "conservar",
+      "dominant_action_freq": 0.50495,
+      "conservative_rate": 0.9703,
+      "mean_reward": 0.45693,
+      "cumulative_reward": 46.15,
+      "mean_regret": 0.54307,
+      "cumulative_regret": 54.85,
+      "calibration_brier": 0.24716,
+      "calibration_ece": 0.2605
+    },
+    "toxic_hazard": {
+      "n": 8,
+      "action_accuracy": 0.875,
+      "action_log_loss": 0.31331,
+      "policy_brier_score": 0.13752,
+      "mean_eps_self": 0.13166,
+      "mean_conf_err": 0.05674,
+      "action_entropy_norm": 0.0,
+      "action_counts": {
+        "nutrientes": 0,
+        "explorar": 8,
+        "evitar": 0,
+        "conservar": 0
+      },
+      "action_frequencies": {
+        "nutrientes": 0.0,
+        "explorar": 1.0,
+        "evitar": 0.0,
+        "conservar": 0.0
+      },
+      "dominant_action": "explorar",
+      "dominant_action_freq": 1.0,
+      "conservative_rate": 0.0,
+      "mean_reward": 0.55,
+      "cumulative_reward": 4.4,
+      "mean_regret": 0.45,
+      "cumulative_regret": 3.6,
+      "calibration_brier": 0.23089,
+      "calibration_ece": 0.17379
+    },
+    "energy_scarcity": {
+      "n": 318,
+      "action_accuracy": 0.98113,
+      "action_log_loss": 0.12151,
+      "policy_brier_score": 0.04025,
+      "mean_eps_self": 0.04435,
+      "mean_conf_err": 0.04016,
+      "action_entropy_norm": 0.08475,
+      "action_counts": {
+        "nutrientes": 0,
+        "explorar": 0,
+        "evitar": 8,
+        "conservar": 310
+      },
+      "action_frequencies": {
+        "nutrientes": 0.0,
+        "explorar": 0.0,
+        "evitar": 0.02516,
+        "conservar": 0.97484
+      },
+      "dominant_action": "conservar",
+      "dominant_action_freq": 0.97484,
+      "conservative_rate": 1.0,
+      "mean_reward": 0.9261,
+      "cumulative_reward": 294.5,
+      "mean_regret": 0.0739,
+      "cumulative_regret": 23.5,
+      "calibration_brier": 0.11937,
+      "calibration_ece": 0.26038
+    }
+  }
+}

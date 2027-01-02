@@ -1,0 +1,170 @@
+{
+  "saved_at": "2027-01-02T02:21:23Z",
+  "version": "v9.1-ego-falsable",
+  "sha256": "76f609e4dad73b6a2573b805b981030cc65f39f432ae6b03ce4273ef1a40a499",
+  "self_model": {
+    "agent_id": "echo_mpo_ego_v9_1_live",
+    "n_actions": 4,
+    "n_regimes": 4,
+    "trait_names": [
+      "risk_aversion",
+      "exploration_drive",
+      "conservation_bias",
+      "metacog_trust",
+      "social_openness",
+      "shift_reactivity",
+      "self_consistency",
+      "calibration_bias"
+    ],
+    "trait_vector": [
+      0.55,
+      0.48,
+      0.5,
+      0.62,
+      0.5,
+      0.45,
+      0.6,
+      0.5
+    ],
+    "action_prior_by_regime": [
+      [
+        0.25,
+        0.25,
+        0.25,
+        0.25
+      ],
+      [
+        0.25,
+        0.25,
+        0.25,
+        0.25
+      ],
+      [
+        0.25,
+        0.25,
+        0.25,
+        0.25
+      ],
+      [
+        0.25,
+        0.25,
+        0.25,
+        0.25
+      ]
+    ],
+    "regime_obs_counts": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "action_weights": [
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "conf_weights": [
+      0.25,
+      0.2,
+      0.1,
+      0.2,
+      0.15,
+      0.6,
+      -0.35,
+      -0.25
+    ],
+    "reward_weights": [
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "calibration_bias_ema": 0.0,
+    "eps_self_ema": 0.35,
+    "dissonance_ema": 0.15,
+    "self_uncertainty": 0.65,
+    "identity_baseline_traits": null,
+    "narrative_anchors": {
+      "calibration_integrity": 0.7,
+      "dominant_trust": 0.6,
+      "energy_prudence": 0.5,
+      "exploration_identity": 0.48,
+      "hazard_vigilance": 0.55
+    },
+    "version_step": 0,
+    "total_updates": 0
+  }
+}

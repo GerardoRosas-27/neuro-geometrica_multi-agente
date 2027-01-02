@@ -1,0 +1,9 @@
+{
+  "recorded_at": "2027-01-02T02:21:03Z",
+  "python_version": "3.12.16",
+  "rustc_version": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+  "platform": "Linux-6.18.57-x86_64-with-glibc2.39",
+  "cpu_count": 2,
+  "llm_model": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+  "llama_server_bin": "/home/antigravity/local_llm/bin/llama-b13171/llama-server"
+}
