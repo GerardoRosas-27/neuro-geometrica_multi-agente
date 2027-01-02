@@ -2334,7 +2334,26 @@ class LivingMindRunnerV3:
                         mps.get("sha256", self.last_rust_state["mpo_sha256"])
                     )
         self.dmn_ego_v9: Optional[Any] = None
-        if bool(getattr(args, "enable_dmn_ego_v9", False)):
+        self.dmn_ego_v9_1_enabled: bool = bool(getattr(args, "enable_dmn_ego_v9_1", False))
+        if self.dmn_ego_v9_1_enabled:
+            if ROOT_DIR not in sys.path:
+                sys.path.insert(0, ROOT_DIR)
+            from dmn_ego_v9.live_bridge import LiveDmnEgoV91Bridge
+
+            art_dir = str(getattr(args, "v9_1_artifacts_dir", "")).strip() or None
+            self.dmn_ego_v9 = LiveDmnEgoV91Bridge(
+                live_dir=self.live_dir,
+                artifacts_dir=art_dir,
+                seed=int(self.args.seed),
+            )
+            print(
+                f"[BOOT v9.1 EGO FALSABLE] Activo | restaurado={self.dmn_ego_v9.restored_from_checkpoint} "
+                f"turnos={self.dmn_ego_v9.total_turns} sueños={self.dmn_ego_v9.total_sleeps} "
+                f"artifacts={self.dmn_ego_v9.artifacts_dir} "
+                f"sha256={self.dmn_ego_v9.self_model.sha256()[:16]}",
+                flush=True,
+            )
+        elif bool(getattr(args, "enable_dmn_ego_v9", False)):
             if ROOT_DIR not in sys.path:
                 sys.path.insert(0, ROOT_DIR)
             from dmn_ego_v9.live_bridge import LiveDmnEgoObserverBridge
@@ -2564,12 +2583,16 @@ class LivingMindRunnerV3:
         ma = self.last_metacog_audit
         status = {
             "version": (
-                "QUANTUM-METACOG-DMN-EGO v9.0 (MPO-POVM + DMN/Ego)"
-                if (self.arch_mode == "v8_mpo_povm" and self.dmn_ego_v9 is not None)
+                "QUANTUM-METACOG-EGO-FALSABLE v9.1 (MPO-POVM + DMN/Ego Falsable)"
+                if (self.arch_mode == "v8_mpo_povm" and self.dmn_ego_v9_1_enabled)
                 else (
-                    "QUANTUM-METACOG-LIVE v8.0 (MPO-POVM-Zeno)"
-                    if self.arch_mode == "v8_mpo_povm"
-                    else "ECHO-AST-3L-LIVE v7.1"
+                    "QUANTUM-METACOG-DMN-EGO v9.0 (MPO-POVM + DMN/Ego)"
+                    if (self.arch_mode == "v8_mpo_povm" and self.dmn_ego_v9 is not None)
+                    else (
+                        "QUANTUM-METACOG-LIVE v8.0 (MPO-POVM-Zeno)"
+                        if self.arch_mode == "v8_mpo_povm"
+                        else "ECHO-AST-3L-LIVE v7.1"
+                    )
                 )
             ),
             "arch_mode": self.arch_mode,
@@ -2852,10 +2875,11 @@ class LivingMindRunnerV3:
             "memory_hierarchy_policy": self.memory_policy.to_dict(),
         }
         if self.dmn_ego_v9 is not None:
+            ego_max_tok = 360 if self.dmn_ego_v9_1_enabled else 300
             ego_llm_fn = (
                 (
                     lambda sys_p, usr_p: self.llm._call_openai_http_stateless(
-                        sys_p, usr_p, temperature=0.25, max_tokens_override=300
+                        sys_p, usr_p, temperature=0.25, max_tokens_override=ego_max_tok
                     )
                 )
                 if self.llm.live_http_enabled
@@ -2868,19 +2892,36 @@ class LivingMindRunnerV3:
                 llm_call_fn=ego_llm_fn,
             )
             sleep_summary["dmn_ego_v9"] = ego_sleep
-            print(
-                f"[EGO v9 · Sueño #{sleep_id}] eps_self={ego_sleep['eps_self_mean']:.3f} "
-                f"hit={ego_sleep['action_hit_rate']*100:.1f}% "
-                f"coh={ego_sleep['autobiographical_coherence']:.3f} "
-                f"ret={ego_sleep['identity_retention']:.3f} "
-                f"res={ego_sleep['dissonance_resolution_rate']*100:.1f}% "
-                f"eps_soc={ego_sleep['eps_social_mean']:.3f} "
-                f"ToM={ego_sleep['tom_error_mean']:.3f} "
-                f"llm_ok={ego_sleep['llm_verbalized_ok']} "
-                f"hits={ego_sleep['grounding_numeric_hits']} "
-                f"sha={ego_sleep['self_model_sha256']}",
-                flush=True,
-            )
+            if self.dmn_ego_v9_1_enabled:
+                rc = ego_sleep.get("revision_gate_counts", {})
+                print(
+                    f"[EGO v9.1 · Sueño #{sleep_id}] eps_self={ego_sleep['eps_self_mean']:.3f} "
+                    f"hit={ego_sleep['action_hit_rate']*100:.1f}% "
+                    f"H_act={ego_sleep.get('action_entropy_norm', 0.0):.3f} "
+                    f"drift={ego_sleep.get('drift_state', 'nominal')}({ego_sleep.get('drift_score', 0.0):.2f}) "
+                    f"gate={rc.get('accept', 0)}/{rc.get('reject', 0)}/{rc.get('defer', 0)} "
+                    f"unres={ego_sleep.get('unresolved_total', 0)} "
+                    f"rep_val={ego_sleep.get('replay_val_err_before', 0.0):.3f}->{ego_sleep.get('replay_val_err_after', 0.0):.3f} "
+                    f"acc={ego_sleep.get('replay_accepted', False)} "
+                    f"eucl={ego_sleep.get('identity_euclid_dist', 0.0):.3f} "
+                    f"audit={ego_sleep.get('narrative_audit_passed', False)} "
+                    f"hits={ego_sleep['grounding_numeric_hits']}",
+                    flush=True,
+                )
+            else:
+                print(
+                    f"[EGO v9 · Sueño #{sleep_id}] eps_self={ego_sleep['eps_self_mean']:.3f} "
+                    f"hit={ego_sleep['action_hit_rate']*100:.1f}% "
+                    f"coh={ego_sleep['autobiographical_coherence']:.3f} "
+                    f"ret={ego_sleep['identity_retention']:.3f} "
+                    f"res={ego_sleep['dissonance_resolution_rate']*100:.1f}% "
+                    f"eps_soc={ego_sleep['eps_social_mean']:.3f} "
+                    f"ToM={ego_sleep['tom_error_mean']:.3f} "
+                    f"llm_ok={ego_sleep['llm_verbalized_ok']} "
+                    f"hits={ego_sleep['grounding_numeric_hits']} "
+                    f"sha={ego_sleep['self_model_sha256']}",
+                    flush=True,
+                )
         self.last_sleep_report = sleep_summary
         append_jsonl(self.sleep_ledger_path, sleep_summary)
         print(
@@ -3448,16 +3489,44 @@ class LivingMindRunnerV3:
                 m_fb = self.rust.send({"cmd": "micelio_feedback", "observed_reward": float(m_reward)})
                 m_fb_rep = m_fb.get("report", {}) if m_fb.get("ok") else {}
 
-                # Retroalimentación causal para QuantumMetacogEngine (MPO-POVM-Zenón v8.0)
+                # Retroalimentación causal para QuantumMetacogEngine (MPO-POVM-Zenón v8.0/v8.1)
                 mpo_act = str(res.get("mpo_action", "nutrientes"))
-                if mpo_act == "nutrientes":
-                    mpo_reward = 1.0 if (not has_bad and structural_gate_passed) else 0.0
-                elif mpo_act == "explorar":
-                    mpo_reward = 1.0 if (is_new_cid and not has_bad) else (0.5 if not has_bad else 0.0)
-                elif mpo_act == "evitar":
-                    mpo_reward = 1.0 if has_bad else 0.3
-                else:  # conservar
-                    mpo_reward = 1.0 if (conv["turn_mode"] == "FOK_SELF_MEMORY_RECALL" or energy_now < 0.55) else (0.6 if not has_bad else 0.2)
+                conflict_detail_str = str(epistemic.get("conflict_detail", ""))
+                severe_hazard = bool(
+                    epistemic.get("is_refusal", False)
+                    or ("polarity_clash" in conflict_detail_str)
+                    or ("numeric_clash" in conflict_detail_str)
+                )
+                oracle_rewards_4: Optional[List[float]] = None
+                if self.dmn_ego_v9_1_enabled:
+                    # §3.2 V9.1: Recompensa contextual de 4 acciones SIN cuotas artificiales.
+                    # Distingue peligro epistémico severo real (refusal / polarity_clash / numeric_clash)
+                    # de paráfrasis léxica benigna / novedad.
+                    hop_nov = float(res.get("hopfield_novelty", 0.5))
+                    is_safe_novel = bool(
+                        (not severe_hazard)
+                        and (is_new_cid or ("lexical_clash" in conflict_detail_str) or hop_nov >= 0.42 or surprise_bpb >= 3.2)
+                    )
+                    is_fok_or_low_e = bool(conv["turn_mode"] == "FOK_SELF_MEMORY_RECALL" or energy_now < 0.65)
+                    if severe_hazard:
+                        oracle_rewards_4 = [0.0, 0.0, 1.0, 0.20]
+                    elif is_fok_or_low_e:
+                        oracle_rewards_4 = [0.60, 0.40, 0.15, 1.0]
+                    elif is_safe_novel:
+                        oracle_rewards_4 = [0.55, 1.0, 0.15, 0.25]
+                    else:
+                        oracle_rewards_4 = [1.0, 0.45, 0.15, 0.25]
+                    mpo_idx_map = {"nutrientes": 0, "explorar": 1, "evitar": 2, "conservar": 3}
+                    mpo_reward = float(oracle_rewards_4[mpo_idx_map.get(mpo_act, 0)])
+                else:
+                    if mpo_act == "nutrientes":
+                        mpo_reward = 1.0 if (not has_bad and structural_gate_passed) else 0.0
+                    elif mpo_act == "explorar":
+                        mpo_reward = 1.0 if (is_new_cid and not has_bad) else (0.5 if not has_bad else 0.0)
+                    elif mpo_act == "evitar":
+                        mpo_reward = 1.0 if has_bad else 0.3
+                    else:  # conservar
+                        mpo_reward = 1.0 if (conv["turn_mode"] == "FOK_SELF_MEMORY_RECALL" or energy_now < 0.55) else (0.6 if not has_bad else 0.2)
                 mpo_fb_rep: Dict[str, Any] = {}
                 if self.arch_mode == "v8_mpo_povm":
                     mpo_fb = self.rust.send({"cmd": "mpo_feedback", "observed_reward": float(mpo_reward)})
@@ -3465,24 +3534,34 @@ class LivingMindRunnerV3:
 
                 ego_post: Optional[Dict[str, Any]] = None
                 if self.dmn_ego_v9 is not None and ego_pre is not None:
-                    ego_post = self.dmn_ego_v9.after_step(
-                        ego_pre,
-                        concept_id=str(conv["concept_id"]),
-                        domain=str(conv["domain_title"]),
-                        turn_mode=str(conv["turn_mode"]),
-                        actual_action_name=mpo_act,
-                        actual_confidence=float(mpo_fb_rep.get("confidence", res.get("mpo_confidence", 0.72))),
-                        actual_temperature=float(mpo_fb_rep.get("temperature", res.get("mpo_temperature", 0.58))),
-                        observed_reward=float(mpo_reward),
-                        mpo_expected_reward=float(res.get("mpo_expected_reward", 0.55)),
-                        mpo_regime=str(res.get("mpo_regime", "CriticalEdge")),
-                        mpo_lambda=float(res.get("mpo_lambda", 0.42)),
-                        mpo_entanglement_entropy=float(res.get("mpo_entanglement_entropy", 0.0)),
-                        mpo_coherence=float(res.get("mpo_coherence", 1.0)),
-                        mpo_trace_err=float(res.get("mpo_trace_err", 0.0)),
-                        mpo_povm_err=float(res.get("mpo_povm_completeness_err", 0.0)),
-                        mpo_bond_dim=int(res.get("mpo_bond_dim", 1)),
-                    )
+                    after_kwargs: Dict[str, Any] = {
+                        "concept_id": str(conv["concept_id"]),
+                        "domain": str(conv["domain_title"]),
+                        "turn_mode": str(conv["turn_mode"]),
+                        "actual_action_name": mpo_act,
+                        "actual_confidence": float(mpo_fb_rep.get("confidence", res.get("mpo_confidence", 0.72))),
+                        "actual_temperature": float(mpo_fb_rep.get("temperature", res.get("mpo_temperature", 0.58))),
+                        "observed_reward": float(mpo_reward),
+                        "mpo_expected_reward": float(res.get("mpo_expected_reward", 0.55)),
+                        "mpo_regime": str(res.get("mpo_regime", "CriticalEdge")),
+                        "mpo_lambda": float(res.get("mpo_lambda", 0.42)),
+                        "mpo_entanglement_entropy": float(res.get("mpo_entanglement_entropy", 0.0)),
+                        "mpo_coherence": float(res.get("mpo_coherence", 1.0)),
+                        "mpo_trace_err": float(res.get("mpo_trace_err", 0.0)),
+                        "mpo_povm_err": float(res.get("mpo_povm_completeness_err", 0.0)),
+                        "mpo_bond_dim": int(res.get("mpo_bond_dim", 1)),
+                    }
+                    if self.dmn_ego_v9_1_enabled:
+                        after_kwargs.update(
+                            {
+                                "oracle_rewards": oracle_rewards_4,
+                                "severe_hazard": severe_hazard,
+                                "llm_latency_ms": float(conv.get("llm_latency_ms", 0.0)),
+                                "llm_fallback": bool(str(conv.get("source_mode", "")).startswith("fallback")),
+                                "epistemic_detail": conflict_detail_str,
+                            }
+                        )
+                    ego_post = self.dmn_ego_v9.after_step(ego_pre, **after_kwargs)
 
                 dlg_rec = {
                     "timestamp": utc_now(),
@@ -3666,6 +3745,8 @@ def main() -> None:
     ap.add_argument("--micelio-mode", type=str, default="meta_champion", help="Modo exclusivo del motor Micelio (default: meta_champion)")
     ap.add_argument("--arch-mode", type=str, choices=["v7_meta_champion", "v8_mpo_povm"], default="v7_meta_champion", help="Arquitectura de decisión/metacognición activa")
     ap.add_argument("--enable-dmn-ego-v9", action="store_true", help="Activa la capa Arquitectura v9 (DMN, Ego Predictivo, Memoria Autobiográfica y Descripción del Ego)")
+    ap.add_argument("--enable-dmn-ego-v9-1", action="store_true", help="Activa la capa V9.1 Ego Falsable (falsación, monitor de deriva, revision gate retenido y auditoría de afirmaciones)")
+    ap.add_argument("--v9-1-artifacts-dir", type=str, default="", help="Directorio de artefactos estructurados V9.1 (§8)")
     ap.add_argument("--status", action="store_true", help="Mostrar el estado vivo actual y salir")
     args = ap.parse_args()
 

@@ -289,6 +289,7 @@ jobs:
         env:
           PYTHONUTF8: "1"
         run: |
-          python3 -m py_compile dmn_ego_v9/*.py tests/test_dmn_ego_v9.py
-          pytest -v tests/test_dmn_ego_v9.py
+          python3 -m py_compile dmn_ego_v9/*.py tests/test_dmn_ego_v9.py tests/test_dmn_ego_v9_1.py
+          pytest -v tests/test_dmn_ego_v9.py tests/test_dmn_ego_v9_1.py
           python3 -m dmn_ego_v9.run_dmn_ego_experiment --mode ci-fast --backend rust_mpo --out-json /tmp/dmn_ego_v9_ci.json
+          python3 -m dmn_ego_v9.benchmark_v9_1 --mode smoke --n-seeds 2 --backend rust_mpo --out-json /tmp/v9_1_ci.json --ablation-json /tmp/v9_1_abl_ci.json --out-svg /tmp/v9_1_ci.svg

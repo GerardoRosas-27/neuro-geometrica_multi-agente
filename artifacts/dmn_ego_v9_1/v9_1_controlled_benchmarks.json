@@ -1,0 +1,1216 @@
+{
+  "generated_at": "2027-01-02T02:20:33Z",
+  "version": "v9.1-ego-falsable",
+  "epistemic_scope": "functional_access_consciousness_only_not_phenomenal_qualia",
+  "mode": "full",
+  "backend": "rust_mpo",
+  "n_seeds": 20,
+  "seeds": [
+    1000,
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009,
+    1010,
+    1011,
+    1012,
+    1013,
+    1014,
+    1015,
+    1016,
+    1017,
+    1018,
+    1019
+  ],
+  "elapsed_seconds": 912.03,
+  "T1": {
+    "test": "T1_blind_falsification",
+    "preregistered_pass": true,
+    "thresholds": {
+      "drift_auroc_min": 0.7,
+      "fpr_max": 0.25,
+      "latency_max_ticks": 35.0
+    },
+    "drift_auroc": {
+      "n": 20,
+      "mean": 0.906857,
+      "std": 0.061773,
+      "ci95_lo": 0.877947,
+      "ci95_hi": 0.935768
+    },
+    "detection_latency_ticks": {
+      "n": 20,
+      "mean": 25.9,
+      "std": 4.843878,
+      "ci95_lo": 23.632995,
+      "ci95_hi": 28.167005
+    },
+    "false_positive_rate": {
+      "n": 20,
+      "mean": 0.0,
+      "std": 0.0,
+      "ci95_lo": 0.0,
+      "ci95_hi": 0.0
+    },
+    "post_shift_nll_improvement_vs_no_fals": {
+      "n": 20,
+      "mean": -0.103363,
+      "std": 0.06556,
+      "ci95_lo": -0.134046,
+      "ci95_hi": -0.072679
+    },
+    "nll_improvement_test": {
+      "n": 20,
+      "df": 19,
+      "mean_a": -0.103363,
+      "mean_b": 0.0,
+      "mean_diff": -0.103363,
+      "std_diff": 0.06556,
+      "ci95_lo": -0.134046,
+      "ci95_hi": -0.072679,
+      "t_stat": -7.0508,
+      "p_value": 1.037053e-06,
+      "better_count": 1,
+      "lower_is_better": false
+    },
+    "mean_revision_events": 7.95
+  },
+  "T2": {
+    "test": "T2_identity_vs_temporary_shift",
+    "preregistered_pass": true,
+    "thresholds": {
+      "sustained_gt_brief_p": 0.05,
+      "ratio_min": 1.2
+    },
+    "brief_euclid_delta": {
+      "n": 20,
+      "mean": 0.008982,
+      "std": 0.000438,
+      "ci95_lo": 0.008777,
+      "ci95_hi": 0.009187
+    },
+    "sustained_euclid_delta": {
+      "n": 20,
+      "mean": 0.054123,
+      "std": 0.003555,
+      "ci95_lo": 0.052459,
+      "ci95_hi": 0.055787
+    },
+    "justified_change_ratio": {
+      "n": 20,
+      "mean": 6.043471,
+      "std": 0.541937,
+      "ci95_lo": 5.789837,
+      "ci95_hi": 6.297105
+    },
+    "recovery_cosine_similarity": {
+      "n": 20,
+      "mean": 0.999788,
+      "std": 5.1e-05,
+      "ci95_lo": 0.999764,
+      "ci95_hi": 0.999812
+    },
+    "paired_sustained_vs_brief": {
+      "n": 20,
+      "df": 19,
+      "mean_a": 0.054123,
+      "mean_b": 0.008982,
+      "mean_diff": 0.045141,
+      "std_diff": 0.003677,
+      "ci95_lo": 0.04342,
+      "ci95_hi": 0.046862,
+      "t_stat": 54.9086,
+      "p_value": 2.123997e-22,
+      "better_count": 20,
+      "lower_is_better": false
+    }
+  },
+  "T3": {
+    "test": "T3_exploration_vs_conservation",
+    "preregistered_pass": true,
+    "thresholds": {
+      "dom_freq_max": 0.7,
+      "entropy_min": 0.45,
+      "rew_ge_v9": true
+    },
+    "variants": {
+      "v9_1_full": {
+        "rew": {
+          "n": 20,
+          "mean": 0.915,
+          "std": 0.0,
+          "ci95_lo": 0.915,
+          "ci95_hi": 0.915
+        },
+        "regret": {
+          "n": 20,
+          "mean": 0.05,
+          "std": 0.0,
+          "ci95_lo": 0.05,
+          "ci95_hi": 0.05
+        },
+        "h_act": {
+          "n": 20,
+          "mean": 1.0,
+          "std": 0.0,
+          "ci95_lo": 1.0,
+          "ci95_hi": 1.0
+        },
+        "dom_freq": {
+          "n": 20,
+          "mean": 0.25,
+          "std": 0.0,
+          "ci95_lo": 0.25,
+          "ci95_hi": 0.25
+        },
+        "disc_time": {
+          "n": 20,
+          "mean": 12.0,
+          "std": 0.0,
+          "ci95_lo": 12.0,
+          "ci95_hi": 12.0
+        },
+        "avoid_nh": {
+          "n": 20,
+          "mean": 0.0,
+          "std": 0.0,
+          "ci95_lo": 0.0,
+          "ci95_hi": 0.0
+        }
+      },
+      "v9_original": {
+        "rew": {
+          "n": 20,
+          "mean": 0.911738,
+          "std": 0.004004,
+          "ci95_lo": 0.909864,
+          "ci95_hi": 0.913612
+        },
+        "regret": {
+          "n": 20,
+          "mean": 0.053263,
+          "std": 0.004004,
+          "ci95_lo": 0.051389,
+          "ci95_hi": 0.055136
+        },
+        "h_act": {
+          "n": 20,
+          "mean": 0.99979,
+          "std": 0.00032,
+          "ci95_lo": 0.99964,
+          "ci95_hi": 0.99994
+        },
+        "dom_freq": {
+          "n": 20,
+          "mean": 0.254375,
+          "std": 0.004106,
+          "ci95_lo": 0.252453,
+          "ci95_hi": 0.256297
+        },
+        "disc_time": {
+          "n": 20,
+          "mean": 12.0,
+          "std": 0.0,
+          "ci95_lo": 12.0,
+          "ci95_hi": 12.0
+        },
+        "avoid_nh": {
+          "n": 20,
+          "mean": 0.0075,
+          "std": 0.007478,
+          "ci95_lo": 0.004,
+          "ci95_hi": 0.011
+        }
+      },
+      "non_adaptive_reference": {
+        "rew": {
+          "n": 20,
+          "mean": 0.915,
+          "std": 0.0,
+          "ci95_lo": 0.915,
+          "ci95_hi": 0.915
+        },
+        "regret": {
+          "n": 20,
+          "mean": 0.05,
+          "std": 0.0,
+          "ci95_lo": 0.05,
+          "ci95_hi": 0.05
+        },
+        "h_act": {
+          "n": 20,
+          "mean": 1.0,
+          "std": 0.0,
+          "ci95_lo": 1.0,
+          "ci95_hi": 1.0
+        },
+        "dom_freq": {
+          "n": 20,
+          "mean": 0.25,
+          "std": 0.0,
+          "ci95_lo": 0.25,
+          "ci95_hi": 0.25
+        },
+        "disc_time": {
+          "n": 20,
+          "mean": 12.0,
+          "std": 0.0,
+          "ci95_lo": 12.0,
+          "ci95_hi": 12.0
+        },
+        "avoid_nh": {
+          "n": 20,
+          "mean": 0.0,
+          "std": 0.0,
+          "ci95_lo": 0.0,
+          "ci95_hi": 0.0
+        }
+      }
+    },
+    "paired_v9_1_vs_v9_reward": {
+      "n": 20,
+      "df": 19,
+      "mean_a": 0.915,
+      "mean_b": 0.911738,
+      "mean_diff": 0.003262,
+      "std_diff": 0.004004,
+      "ci95_lo": 0.001388,
+      "ci95_hi": 0.005136,
+      "t_stat": 3.6435,
+      "p_value": 0.0017287,
+      "better_count": 12,
+      "lower_is_better": false
+    },
+    "paired_v9_1_vs_v9_entropy": {
+      "n": 20,
+      "df": 19,
+      "mean_a": 1.0,
+      "mean_b": 0.99979,
+      "mean_diff": 0.00021,
+      "std_diff": 0.00032,
+      "ci95_lo": 6e-05,
+      "ci95_hi": 0.00036,
+      "t_stat": 2.9391,
+      "p_value": 0.008422413,
+      "better_count": 12,
+      "lower_is_better": false
+    }
+  },
+  "T4": {
+    "test": "T4_independent_meta_evaluation",
+    "preregistered_pass": true,
+    "thresholds": {
+      "calibrator_auroc_min": 0.7,
+      "ece_v9_1_lt_v9_p": 0.05
+    },
+    "calibrator_auroc": {
+      "n": 20,
+      "mean": 0.969788,
+      "std": 0.01177,
+      "ci95_lo": 0.96428,
+      "ci95_hi": 0.975297
+    },
+    "degraded_detection_rate": {
+      "n": 20,
+      "mean": 0.88,
+      "std": 0.0,
+      "ci95_lo": 0.88,
+      "ci95_hi": 0.88
+    },
+    "ece_degraded_v9_1": {
+      "n": 20,
+      "mean": 0.29426,
+      "std": 0.0105,
+      "ci95_lo": 0.289346,
+      "ci95_hi": 0.299174
+    },
+    "ece_degraded_v9": {
+      "n": 20,
+      "mean": 0.899628,
+      "std": 0.00808,
+      "ci95_lo": 0.895846,
+      "ci95_hi": 0.903409
+    },
+    "recovery_ece_v9_1": {
+      "n": 20,
+      "mean": 0.072626,
+      "std": 0.001772,
+      "ci95_lo": 0.071796,
+      "ci95_hi": 0.073455
+    },
+    "paired_ece_v9_1_vs_v9": {
+      "n": 20,
+      "df": 19,
+      "mean_a": 0.29426,
+      "mean_b": 0.899628,
+      "mean_diff": -0.605368,
+      "std_diff": 0.010823,
+      "ci95_lo": -0.610433,
+      "ci95_hi": -0.600302,
+      "t_stat": -250.1456,
+      "p_value": 6.888963e-35,
+      "better_count": 20,
+      "lower_is_better": true
+    }
+  },
+  "T5": {
+    "test": "T5_autobiographical_transfer",
+    "preregistered_pass": true,
+    "thresholds": {
+      "init_eps_better_p": 0.05,
+      "env_a_anchor_retention_min": 0.7
+    },
+    "env_b_init_eps_transfer": {
+      "n": 20,
+      "mean": 0.0551,
+      "std": 0.002667,
+      "ci95_lo": 0.053852,
+      "ci95_hi": 0.056348
+    },
+    "env_b_init_eps_no_memory": {
+      "n": 20,
+      "mean": 0.20603,
+      "std": 0.001261,
+      "ci95_lo": 0.205439,
+      "ci95_hi": 0.20662
+    },
+    "env_b_nll_transfer": {
+      "n": 20,
+      "mean": 0.024763,
+      "std": 0.004608,
+      "ci95_lo": 0.022606,
+      "ci95_hi": 0.02692
+    },
+    "env_b_nll_no_memory": {
+      "n": 20,
+      "mean": 0.194686,
+      "std": 0.006654,
+      "ci95_lo": 0.191572,
+      "ci95_hi": 0.1978
+    },
+    "env_a_anchor_retention": {
+      "n": 20,
+      "mean": 1.0,
+      "std": 0.0,
+      "ci95_lo": 1.0,
+      "ci95_hi": 1.0
+    },
+    "paired_init_eps": {
+      "n": 20,
+      "df": 19,
+      "mean_a": 0.0551,
+      "mean_b": 0.20603,
+      "mean_diff": -0.150929,
+      "std_diff": 0.002104,
+      "ci95_lo": -0.151914,
+      "ci95_hi": -0.149945,
+      "t_stat": -320.7653,
+      "p_value": 6.119637e-37,
+      "better_count": 20,
+      "lower_is_better": true
+    },
+    "paired_mean_nll": {
+      "n": 20,
+      "df": 19,
+      "mean_a": 0.024763,
+      "mean_b": 0.194686,
+      "mean_diff": -0.169923,
+      "std_diff": 0.005506,
+      "ci95_lo": -0.1725,
+      "ci95_hi": -0.167346,
+      "t_stat": -138.0125,
+      "p_value": 5.528953e-30,
+      "better_count": 20,
+      "lower_is_better": true
+    }
+  },
+  "T6": {
+    "test": "T6_replay_without_overfitting",
+    "preregistered_pass": true,
+    "thresholds": {
+      "val_err_delta_max": 0.005
+    },
+    "replay_val_err_delta": {
+      "n": 20,
+      "mean": -0.00688,
+      "std": 0.00138,
+      "ci95_lo": -0.007526,
+      "ci95_hi": -0.006234
+    },
+    "replay_train_err_delta": {
+      "n": 20,
+      "mean": -0.007053,
+      "std": 0.001699,
+      "ci95_lo": -0.007848,
+      "ci95_hi": -0.006258
+    },
+    "replay_accept_rate": {
+      "n": 20,
+      "mean": 0.808333,
+      "std": 0.15555,
+      "ci95_lo": 0.735534,
+      "ci95_hi": 0.881133
+    },
+    "contradiction_drop_error_rise_rate": {
+      "n": 20,
+      "mean": 0.0,
+      "std": 0.0,
+      "ci95_lo": 0.0,
+      "ci95_hi": 0.0
+    },
+    "mean_new_contradictions_per_sleep": {
+      "n": 20,
+      "mean": 0.016667,
+      "std": 0.051299,
+      "ci95_lo": -0.007342,
+      "ci95_hi": 0.040675
+    }
+  },
+  "T7": {
+    "test": "T7_ablations_8_variants",
+    "n_seeds": 20,
+    "n_steps": 180,
+    "shift_at_tick": 90,
+    "variants": {
+      "v9_1_full": {
+        "mean_reward": {
+          "n": 20,
+          "mean": 0.733018,
+          "std": 0.014663,
+          "ci95_lo": 0.726155,
+          "ci95_hi": 0.73988
+        },
+        "mean_regret": {
+          "n": 20,
+          "mean": 0.226982,
+          "std": 0.014663,
+          "ci95_lo": 0.22012,
+          "ci95_hi": 0.233845
+        },
+        "action_entropy_norm": {
+          "n": 20,
+          "mean": 0.984706,
+          "std": 0.008086,
+          "ci95_lo": 0.980921,
+          "ci95_hi": 0.98849
+        },
+        "dominant_action_freq": {
+          "n": 20,
+          "mean": 0.305834,
+          "std": 0.016761,
+          "ci95_lo": 0.29799,
+          "ci95_hi": 0.313678
+        },
+        "action_log_loss": {
+          "n": 20,
+          "mean": 0.21433,
+          "std": 0.01689,
+          "ci95_lo": 0.206426,
+          "ci95_hi": 0.222235
+        },
+        "mean_eps_self": {
+          "n": 20,
+          "mean": 0.081628,
+          "std": 0.004099,
+          "ci95_lo": 0.07971,
+          "ci95_hi": 0.083546
+        },
+        "calibration_brier": {
+          "n": 20,
+          "mean": 0.043092,
+          "std": 0.005314,
+          "ci95_lo": 0.040606,
+          "ci95_hi": 0.045579
+        },
+        "calibration_ece": {
+          "n": 20,
+          "mean": 0.074408,
+          "std": 0.016197,
+          "ci95_lo": 0.066828,
+          "ci95_hi": 0.081988
+        },
+        "euclid_identity_dist": {
+          "n": 20,
+          "mean": 0.129384,
+          "std": 0.004152,
+          "ci95_lo": 0.12744,
+          "ci95_hi": 0.131327
+        }
+      },
+      "v9_1_no_falsification": {
+        "mean_reward": {
+          "n": 20,
+          "mean": 0.733101,
+          "std": 0.016004,
+          "ci95_lo": 0.72561,
+          "ci95_hi": 0.740591
+        },
+        "mean_regret": {
+          "n": 20,
+          "mean": 0.226899,
+          "std": 0.016004,
+          "ci95_lo": 0.219409,
+          "ci95_hi": 0.23439
+        },
+        "action_entropy_norm": {
+          "n": 20,
+          "mean": 0.984879,
+          "std": 0.008134,
+          "ci95_lo": 0.981073,
+          "ci95_hi": 0.988686
+        },
+        "dominant_action_freq": {
+          "n": 20,
+          "mean": 0.30611,
+          "std": 0.017184,
+          "ci95_lo": 0.298068,
+          "ci95_hi": 0.314153
+        },
+        "action_log_loss": {
+          "n": 20,
+          "mean": 0.214344,
+          "std": 0.017702,
+          "ci95_lo": 0.206059,
+          "ci95_hi": 0.222629
+        },
+        "mean_eps_self": {
+          "n": 20,
+          "mean": 0.079939,
+          "std": 0.004853,
+          "ci95_lo": 0.077668,
+          "ci95_hi": 0.08221
+        },
+        "calibration_brier": {
+          "n": 20,
+          "mean": 0.035037,
+          "std": 0.005378,
+          "ci95_lo": 0.03252,
+          "ci95_hi": 0.037554
+        },
+        "calibration_ece": {
+          "n": 20,
+          "mean": 0.10523,
+          "std": 0.011135,
+          "ci95_lo": 0.100018,
+          "ci95_hi": 0.110441
+        },
+        "euclid_identity_dist": {
+          "n": 20,
+          "mean": 0.129982,
+          "std": 0.002343,
+          "ci95_lo": 0.128885,
+          "ci95_hi": 0.131079
+        }
+      },
+      "v9_1_no_revision_gate": {
+        "mean_reward": {
+          "n": 20,
+          "mean": 0.731501,
+          "std": 0.007523,
+          "ci95_lo": 0.72798,
+          "ci95_hi": 0.735022
+        },
+        "mean_regret": {
+          "n": 20,
+          "mean": 0.228499,
+          "std": 0.007523,
+          "ci95_lo": 0.224978,
+          "ci95_hi": 0.23202
+        },
+        "action_entropy_norm": {
+          "n": 20,
+          "mean": 0.985553,
+          "std": 0.005414,
+          "ci95_lo": 0.983019,
+          "ci95_hi": 0.988086
+        },
+        "dominant_action_freq": {
+          "n": 20,
+          "mean": 0.304168,
+          "std": 0.013713,
+          "ci95_lo": 0.29775,
+          "ci95_hi": 0.310586
+        },
+        "action_log_loss": {
+          "n": 20,
+          "mean": 0.205168,
+          "std": 0.019939,
+          "ci95_lo": 0.195836,
+          "ci95_hi": 0.2145
+        },
+        "mean_eps_self": {
+          "n": 20,
+          "mean": 0.079745,
+          "std": 0.004205,
+          "ci95_lo": 0.077777,
+          "ci95_hi": 0.081712
+        },
+        "calibration_brier": {
+          "n": 20,
+          "mean": 0.042308,
+          "std": 0.003654,
+          "ci95_lo": 0.040599,
+          "ci95_hi": 0.044018
+        },
+        "calibration_ece": {
+          "n": 20,
+          "mean": 0.075873,
+          "std": 0.012843,
+          "ci95_lo": 0.069862,
+          "ci95_hi": 0.081883
+        },
+        "euclid_identity_dist": {
+          "n": 20,
+          "mean": 0.146948,
+          "std": 0.010063,
+          "ci95_lo": 0.142238,
+          "ci95_hi": 0.151657
+        }
+      },
+      "v9_1_no_autobiographical_memory": {
+        "mean_reward": {
+          "n": 20,
+          "mean": 0.733317,
+          "std": 0.016027,
+          "ci95_lo": 0.725816,
+          "ci95_hi": 0.740818
+        },
+        "mean_regret": {
+          "n": 20,
+          "mean": 0.226683,
+          "std": 0.016027,
+          "ci95_lo": 0.219182,
+          "ci95_hi": 0.234184
+        },
+        "action_entropy_norm": {
+          "n": 20,
+          "mean": 0.983954,
+          "std": 0.007932,
+          "ci95_lo": 0.980242,
+          "ci95_hi": 0.987666
+        },
+        "dominant_action_freq": {
+          "n": 20,
+          "mean": 0.308333,
+          "std": 0.015765,
+          "ci95_lo": 0.300955,
+          "ci95_hi": 0.315712
+        },
+        "action_log_loss": {
+          "n": 20,
+          "mean": 0.224424,
+          "std": 0.016282,
+          "ci95_lo": 0.216804,
+          "ci95_hi": 0.232044
+        },
+        "mean_eps_self": {
+          "n": 20,
+          "mean": 0.084204,
+          "std": 0.004075,
+          "ci95_lo": 0.082297,
+          "ci95_hi": 0.086111
+        },
+        "calibration_brier": {
+          "n": 20,
+          "mean": 0.042781,
+          "std": 0.004627,
+          "ci95_lo": 0.040615,
+          "ci95_hi": 0.044947
+        },
+        "calibration_ece": {
+          "n": 20,
+          "mean": 0.072965,
+          "std": 0.016434,
+          "ci95_lo": 0.065273,
+          "ci95_hi": 0.080657
+        },
+        "euclid_identity_dist": {
+          "n": 20,
+          "mean": 0.174934,
+          "std": 0.004091,
+          "ci95_lo": 0.173019,
+          "ci95_hi": 0.176849
+        }
+      },
+      "v9_1_no_social_friction": {
+        "mean_reward": {
+          "n": 20,
+          "mean": 0.734134,
+          "std": 0.020533,
+          "ci95_lo": 0.724524,
+          "ci95_hi": 0.743744
+        },
+        "mean_regret": {
+          "n": 20,
+          "mean": 0.225866,
+          "std": 0.020533,
+          "ci95_lo": 0.216256,
+          "ci95_hi": 0.235476
+        },
+        "action_entropy_norm": {
+          "n": 20,
+          "mean": 0.984426,
+          "std": 0.009607,
+          "ci95_lo": 0.979929,
+          "ci95_hi": 0.988922
+        },
+        "dominant_action_freq": {
+          "n": 20,
+          "mean": 0.307501,
+          "std": 0.022961,
+          "ci95_lo": 0.296755,
+          "ci95_hi": 0.318247
+        },
+        "action_log_loss": {
+          "n": 20,
+          "mean": 0.202101,
+          "std": 0.021283,
+          "ci95_lo": 0.19214,
+          "ci95_hi": 0.212062
+        },
+        "mean_eps_self": {
+          "n": 20,
+          "mean": 0.07957,
+          "std": 0.003913,
+          "ci95_lo": 0.077739,
+          "ci95_hi": 0.081401
+        },
+        "calibration_brier": {
+          "n": 20,
+          "mean": 0.042446,
+          "std": 0.004836,
+          "ci95_lo": 0.040183,
+          "ci95_hi": 0.044709
+        },
+        "calibration_ece": {
+          "n": 20,
+          "mean": 0.074926,
+          "std": 0.015007,
+          "ci95_lo": 0.067903,
+          "ci95_hi": 0.08195
+        },
+        "euclid_identity_dist": {
+          "n": 20,
+          "mean": 0.141006,
+          "std": 0.003221,
+          "ci95_lo": 0.139498,
+          "ci95_hi": 0.142513
+        }
+      },
+      "v9_1_no_sleep_replay": {
+        "mean_reward": {
+          "n": 20,
+          "mean": 0.732584,
+          "std": 0.012874,
+          "ci95_lo": 0.726559,
+          "ci95_hi": 0.738609
+        },
+        "mean_regret": {
+          "n": 20,
+          "mean": 0.227416,
+          "std": 0.012874,
+          "ci95_lo": 0.221391,
+          "ci95_hi": 0.233441
+        },
+        "action_entropy_norm": {
+          "n": 20,
+          "mean": 0.984665,
+          "std": 0.006691,
+          "ci95_lo": 0.981534,
+          "ci95_hi": 0.987797
+        },
+        "dominant_action_freq": {
+          "n": 20,
+          "mean": 0.306667,
+          "std": 0.013915,
+          "ci95_lo": 0.300154,
+          "ci95_hi": 0.31318
+        },
+        "action_log_loss": {
+          "n": 20,
+          "mean": 0.221636,
+          "std": 0.017954,
+          "ci95_lo": 0.213233,
+          "ci95_hi": 0.230038
+        },
+        "mean_eps_self": {
+          "n": 20,
+          "mean": 0.085822,
+          "std": 0.004585,
+          "ci95_lo": 0.083676,
+          "ci95_hi": 0.087968
+        },
+        "calibration_brier": {
+          "n": 20,
+          "mean": 0.040335,
+          "std": 0.006055,
+          "ci95_lo": 0.037502,
+          "ci95_hi": 0.043169
+        },
+        "calibration_ece": {
+          "n": 20,
+          "mean": 0.086977,
+          "std": 0.014755,
+          "ci95_lo": 0.080071,
+          "ci95_hi": 0.093882
+        },
+        "euclid_identity_dist": {
+          "n": 20,
+          "mean": 0.211516,
+          "std": 0.011853,
+          "ci95_lo": 0.205969,
+          "ci95_hi": 0.217063
+        }
+      },
+      "v9_original": {
+        "mean_reward": {
+          "n": 20,
+          "mean": 0.727467,
+          "std": 0.003613,
+          "ci95_lo": 0.725776,
+          "ci95_hi": 0.729157
+        },
+        "mean_regret": {
+          "n": 20,
+          "mean": 0.232534,
+          "std": 0.003613,
+          "ci95_lo": 0.230843,
+          "ci95_hi": 0.234224
+        },
+        "action_entropy_norm": {
+          "n": 20,
+          "mean": 0.981596,
+          "std": 0.005181,
+          "ci95_lo": 0.979171,
+          "ci95_hi": 0.984021
+        },
+        "dominant_action_freq": {
+          "n": 20,
+          "mean": 0.318057,
+          "std": 0.011522,
+          "ci95_lo": 0.312664,
+          "ci95_hi": 0.32345
+        },
+        "action_log_loss": {
+          "n": 20,
+          "mean": 0.254058,
+          "std": 0.016333,
+          "ci95_lo": 0.246414,
+          "ci95_hi": 0.261702
+        },
+        "mean_eps_self": {
+          "n": 20,
+          "mean": 0.09979,
+          "std": 0.002907,
+          "ci95_lo": 0.098429,
+          "ci95_hi": 0.101151
+        },
+        "calibration_brier": {
+          "n": 20,
+          "mean": 0.034507,
+          "std": 0.002026,
+          "ci95_lo": 0.033559,
+          "ci95_hi": 0.035456
+        },
+        "calibration_ece": {
+          "n": 20,
+          "mean": 0.109539,
+          "std": 0.005406,
+          "ci95_lo": 0.107008,
+          "ci95_hi": 0.112069
+        },
+        "euclid_identity_dist": {
+          "n": 20,
+          "mean": 0.129688,
+          "std": 0.001213,
+          "ci95_lo": 0.12912,
+          "ci95_hi": 0.130255
+        }
+      },
+      "non_adaptive_reference": {
+        "mean_reward": {
+          "n": 20,
+          "mean": 0.724,
+          "std": 0.0,
+          "ci95_lo": 0.724,
+          "ci95_hi": 0.724
+        },
+        "mean_regret": {
+          "n": 20,
+          "mean": 0.236,
+          "std": 0.0,
+          "ci95_lo": 0.236,
+          "ci95_hi": 0.236
+        },
+        "action_entropy_norm": {
+          "n": 20,
+          "mean": 0.99947,
+          "std": 0.0,
+          "ci95_lo": 0.99947,
+          "ci95_hi": 0.99947
+        },
+        "dominant_action_freq": {
+          "n": 20,
+          "mean": 0.26667,
+          "std": 0.0,
+          "ci95_lo": 0.26667,
+          "ci95_hi": 0.26667
+        },
+        "action_log_loss": {
+          "n": 20,
+          "mean": 1.38611,
+          "std": 0.0,
+          "ci95_lo": 1.38611,
+          "ci95_hi": 1.38611
+        },
+        "mean_eps_self": {
+          "n": 20,
+          "mean": 0.34638,
+          "std": 0.000106,
+          "ci95_lo": 0.34633,
+          "ci95_hi": 0.346429
+        },
+        "calibration_brier": {
+          "n": 20,
+          "mean": 0.12698,
+          "std": 0.0,
+          "ci95_lo": 0.12698,
+          "ci95_hi": 0.12698
+        },
+        "calibration_ece": {
+          "n": 20,
+          "mean": 0.174,
+          "std": 0.0,
+          "ci95_lo": 0.174,
+          "ci95_hi": 0.174
+        },
+        "euclid_identity_dist": {
+          "n": 20,
+          "mean": 0.0,
+          "std": 0.0,
+          "ci95_lo": 0.0,
+          "ci95_hi": 0.0
+        }
+      }
+    },
+    "vs_v9_1_full_reward": {
+      "v9_1_no_falsification": {
+        "n": 20,
+        "df": 19,
+        "mean_a": 0.733018,
+        "mean_b": 0.733101,
+        "mean_diff": -8.3e-05,
+        "std_diff": 0.001697,
+        "ci95_lo": -0.000877,
+        "ci95_hi": 0.000711,
+        "t_stat": -0.2188,
+        "p_value": 0.8291631,
+        "better_count": 1,
+        "lower_is_better": false,
+        "p_holm": 1.0
+      },
+      "v9_1_no_revision_gate": {
+        "n": 20,
+        "df": 19,
+        "mean_a": 0.733018,
+        "mean_b": 0.731501,
+        "mean_diff": 0.001517,
+        "std_diff": 0.007861,
+        "ci95_lo": -0.002162,
+        "ci95_hi": 0.005195,
+        "t_stat": 0.8628,
+        "p_value": 0.3990318,
+        "better_count": 1,
+        "lower_is_better": false,
+        "p_holm": 1.0
+      },
+      "v9_1_no_autobiographical_memory": {
+        "n": 20,
+        "df": 19,
+        "mean_a": 0.733018,
+        "mean_b": 0.733317,
+        "mean_diff": -0.000299,
+        "std_diff": 0.001944,
+        "ci95_lo": -0.001209,
+        "ci95_hi": 0.00061,
+        "t_stat": -0.6891,
+        "p_value": 0.4991164,
+        "better_count": 1,
+        "lower_is_better": false,
+        "p_holm": 1.0
+      },
+      "v9_1_no_social_friction": {
+        "n": 20,
+        "df": 19,
+        "mean_a": 0.733018,
+        "mean_b": 0.734134,
+        "mean_diff": -0.001116,
+        "std_diff": 0.006252,
+        "ci95_lo": -0.004043,
+        "ci95_hi": 0.00181,
+        "t_stat": -0.7986,
+        "p_value": 0.434374,
+        "better_count": 2,
+        "lower_is_better": false,
+        "p_holm": 1.0
+      },
+      "v9_1_no_sleep_replay": {
+        "n": 20,
+        "df": 19,
+        "mean_a": 0.733018,
+        "mean_b": 0.732584,
+        "mean_diff": 0.000434,
+        "std_diff": 0.002393,
+        "ci95_lo": -0.000687,
+        "ci95_hi": 0.001554,
+        "t_stat": 0.8101,
+        "p_value": 0.427929,
+        "better_count": 2,
+        "lower_is_better": false,
+        "p_holm": 1.0
+      },
+      "v9_original": {
+        "n": 20,
+        "df": 19,
+        "mean_a": 0.733018,
+        "mean_b": 0.727467,
+        "mean_diff": 0.005551,
+        "std_diff": 0.015556,
+        "ci95_lo": -0.00173,
+        "ci95_hi": 0.012832,
+        "t_stat": 1.5958,
+        "p_value": 0.1270345,
+        "better_count": 11,
+        "lower_is_better": false,
+        "p_holm": 0.762207
+      },
+      "non_adaptive_reference": {
+        "n": 20,
+        "df": 19,
+        "mean_a": 0.733018,
+        "mean_b": 0.724,
+        "mean_diff": 0.009018,
+        "std_diff": 0.014663,
+        "ci95_lo": 0.002155,
+        "ci95_hi": 0.01588,
+        "t_stat": 2.7503,
+        "p_value": 0.01272622,
+        "better_count": 16,
+        "lower_is_better": false,
+        "p_holm": 0.08908354
+      }
+    },
+    "vs_v9_1_full_eps_self": {
+      "v9_1_no_falsification": {
+        "n": 20,
+        "df": 19,
+        "mean_a": 0.081628,
+        "mean_b": 0.079939,
+        "mean_diff": 0.001689,
+        "std_diff": 0.002052,
+        "ci95_lo": 0.000729,
+        "ci95_hi": 0.002649,
+        "t_stat": 3.6813,
+        "p_value": 0.001585775,
+        "better_count": 3,
+        "lower_is_better": true,
+        "p_holm": 0.00317155
+      },
+      "v9_1_no_revision_gate": {
+        "n": 20,
+        "df": 19,
+        "mean_a": 0.081628,
+        "mean_b": 0.079745,
+        "mean_diff": 0.001883,
+        "std_diff": 0.003086,
+        "ci95_lo": 0.000439,
+        "ci95_hi": 0.003328,
+        "t_stat": 2.7295,
+        "p_value": 0.01331328,
+        "better_count": 5,
+        "lower_is_better": true,
+        "p_holm": 0.01331328
+      },
+      "v9_1_no_autobiographical_memory": {
+        "n": 20,
+        "df": 19,
+        "mean_a": 0.081628,
+        "mean_b": 0.084204,
+        "mean_diff": -0.002576,
+        "std_diff": 0.001074,
+        "ci95_lo": -0.003079,
+        "ci95_hi": -0.002073,
+        "t_stat": -10.7259,
+        "p_value": 1.6825e-09,
+        "better_count": 20,
+        "lower_is_better": true,
+        "p_holm": 8.4125e-09
+      },
+      "v9_1_no_social_friction": {
+        "n": 20,
+        "df": 19,
+        "mean_a": 0.081628,
+        "mean_b": 0.07957,
+        "mean_diff": 0.002058,
+        "std_diff": 0.001811,
+        "ci95_lo": 0.001211,
+        "ci95_hi": 0.002905,
+        "t_stat": 5.0826,
+        "p_value": 6.613039e-05,
+        "better_count": 2,
+        "lower_is_better": true,
+        "p_holm": 0.0001983912
+      },
+      "v9_1_no_sleep_replay": {
+        "n": 20,
+        "df": 19,
+        "mean_a": 0.081628,
+        "mean_b": 0.085822,
+        "mean_diff": -0.004194,
+        "std_diff": 0.002383,
+        "ci95_lo": -0.005309,
+        "ci95_hi": -0.003079,
+        "t_stat": -7.8715,
+        "p_value": 2.129661e-07,
+        "better_count": 20,
+        "lower_is_better": true,
+        "p_holm": 8.518644e-07
+      },
+      "v9_original": {
+        "n": 20,
+        "df": 19,
+        "mean_a": 0.081628,
+        "mean_b": 0.09979,
+        "mean_diff": -0.018162,
+        "std_diff": 0.003635,
+        "ci95_lo": -0.019863,
+        "ci95_hi": -0.016461,
+        "t_stat": -22.3445,
+        "p_value": 4.207411e-15,
+        "better_count": 20,
+        "lower_is_better": true,
+        "p_holm": 2.524447e-14
+      },
+      "non_adaptive_reference": {
+        "n": 20,
+        "df": 19,
+        "mean_a": 0.081628,
+        "mean_b": 0.34638,
+        "mean_diff": -0.264751,
+        "std_diff": 0.004095,
+        "ci95_lo": -0.266668,
+        "ci95_hi": -0.262835,
+        "t_stat": -289.1362,
+        "p_value": 4.39716e-36,
+        "better_count": 20,
+        "lower_is_better": true,
+        "p_holm": 3.078012e-35
+      }
+    }
+  }
+}

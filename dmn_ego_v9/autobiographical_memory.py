@@ -94,7 +94,27 @@ class AutobiographicalMemory:
         self.total_contradictions_resolved: int = 0
         self._per_regime_anchor_cap = max(2, self.max_anchor_episodes // N_REGIMES)
 
-    def record_episode(self, ep: EpisodeRecord) -> None:
+        # Extensiones V9.1 (§2.1 D y §3.3): memoria falsable y trazabilidad versionada
+        self.refuted_predictions: List[Dict[str, Any]] = []
+        self.revision_history: List[Dict[str, Any]] = []
+        self.model_snapshots: List[Dict[str, Any]] = []
+        self.unresolved_contradictions: List[EpisodeRecord] = []
+        self.heldout_eval_episodes: List[EpisodeRecord] = []
+        self.narrative_records: List[Dict[str, Any]] = []
+        self.replay_v9_1_history: List[Dict[str, Any]] = []
+        self._max_refuted = 256
+        self._max_revisions = 256
+        self._max_snapshots = 32
+        self._max_unresolved = 128
+        self._max_heldout = 96
+
+    def record_episode(self, ep: EpisodeRecord, *, is_heldout: bool = False) -> None:
+        if is_heldout:
+            self.heldout_eval_episodes.append(ep)
+            if len(self.heldout_eval_episodes) > self._max_heldout:
+                self.heldout_eval_episodes = self.heldout_eval_episodes[-self._max_heldout:]
+            self.total_recorded += 1
+            return
         self.recent_buffer.append(ep)
         self.total_recorded += 1
 
@@ -299,6 +319,324 @@ class AutobiographicalMemory:
             return 0.0
         return float(max(0.0, min(1.0, sim)))
 
+    def record_refuted_prediction(self, record: Dict[str, Any]) -> None:
+        self.refuted_predictions.append(dict(record))
+        if len(self.refuted_predictions) > self._max_refuted:
+            self.refuted_predictions = self.refuted_predictions[-self._max_refuted:]
+
+    def record_revision_decision(self, decision: Dict[str, Any]) -> None:
+        self.revision_history.append(dict(decision))
+        if len(self.revision_history) > self._max_revisions:
+            self.revision_history = self.revision_history[-self._max_revisions:]
+
+    def save_model_snapshot(self, self_model: SelfModelState, reason: str = "checkpoint") -> str:
+        sha = self_model.sha256()[:16]
+        self.model_snapshots.append(
+            {
+                "version_step": int(self_model.version_step),
+                "sha256": sha,
+                "reason": str(reason),
+                "state": self_model.to_dict(),
+            }
+        )
+        if len(self.model_snapshots) > self._max_snapshots:
+            self.model_snapshots = self.model_snapshots[-self._max_snapshots:]
+        return sha
+
+    def restore_model_version(self, sha_prefix_or_step: str | int) -> Optional[SelfModelState]:
+        key_str = str(sha_prefix_or_step)
+        for snap in reversed(self.model_snapshots):
+            if str(snap.get("sha256", "")).startswith(key_str) or str(snap.get("version_step", "")) == key_str:
+                return SelfModelState.from_dict(snap["state"])
+        return None
+
+    def record_narrative(self, narrative: Dict[str, Any]) -> None:
+        """Almacena narraciones LLM estrictamente separadas de los episodios observados."""
+        self.narrative_records.append(dict(narrative))
+        if len(self.narrative_records) > self._max_revisions:
+            self.narrative_records = self.narrative_records[-self._max_revisions:]
+
+    def retrieve_episodes(
+        self,
+        *,
+        regime_idx: Optional[int] = None,
+        phase_label: Optional[str] = None,
+        limit: int = 8,
+    ) -> List[EpisodeRecord]:
+        """Recupera episodios concretos de anclas + buffer reciente sin narraciones."""
+        pool = list(self.anchor_episodes) + list(self.recent_buffer)
+        filtered = [
+            ep for ep in pool
+            if (regime_idx is None or int(ep.regime_idx) == int(regime_idx))
+            and (phase_label is None or str(ep.phase_label) == str(phase_label))
+        ]
+        return filtered[-max(1, int(limit)):]
+
+    def evaluate_heldout_retention(
+        self,
+        self_model: SelfModelState,
+        episodes: Optional[List[EpisodeRecord]] = None,
+    ) -> Dict[str, Any]:
+        """Evalúa retención y calibración sobre episodios retenidos o anclas."""
+        pool = (
+            list(episodes)
+            if episodes is not None
+            else (list(self.heldout_eval_episodes) if self.heldout_eval_episodes else list(self.anchor_episodes))
+        )
+        if not pool:
+            return {"n": 0, "action_accuracy": 0.0, "mean_eps_self": 0.0, "action_log_loss": 0.0, "contradictions": 0}
+        hits: List[float] = []
+        epss: List[float] = []
+        nlls: List[float] = []
+        n_bad = 0
+        for ep in pool:
+            pred = _predict_from_features(self_model, ep)
+            e = compute_self_prediction_error(
+                pred, ep.actual_action, ep.actual_confidence, actual_policy_probs=ep.actual_policy_probs
+            )
+            hits.append(float(e["action_hit"]))
+            epss.append(float(e["eps_self"]))
+            nlls.append(float(e["action_nll"]))
+            if e["eps_self"] > self.contradiction_threshold:
+                n_bad += 1
+        return {
+            "n": len(pool),
+            "action_accuracy": round(float(np.mean(hits)), 5),
+            "mean_eps_self": round(float(np.mean(epss)), 5),
+            "action_log_loss": round(float(np.mean(nlls)), 5),
+            "contradictions": int(n_bad),
+        }
+
+    def consolidate_idle_cycle_v9_1(
+        self,
+        self_model: SelfModelState,
+        *,
+        heldout_ratio: float = 0.30,
+        n_replay_steps: int = 16,
+        ewc_lambda: float = 0.18,
+        max_other_regime_degradation: float = 0.14,
+        rng: Optional[np.random.Generator] = None,
+    ) -> Dict[str, Any]:
+        """Consolidación en reposo V9.1 (§3.3) con split train/held-out estricto.
+
+        NO aprueba un replay solo porque disminuyan las contradicciones: exige que
+        el error en episodios retenidos (`replay_val`) no empeore. Conserva las
+        contradicciones no resueltas en `self.unresolved_contradictions`.
+        """
+        local_rng = rng if rng is not None else np.random.default_rng(2000 + len(self.summaries))
+        recent = list(self.recent_buffer)
+        cycle_id = len(self.summaries) + 1
+        if not recent:
+            empty_dict = AutobiographicalSummary(
+                cycle_id=cycle_id,
+                tick_start=0,
+                tick_end=0,
+                n_episodes=0,
+                mean_eps_self=float(self_model.eps_self_ema),
+                mean_reward=0.0,
+                dominant_action=ACTION_NAMES[0],
+                regime_action_profile=[[0.25] * N_ACTIONS for _ in range(N_REGIMES)],
+                trait_snapshot=[float(x) for x in self_model.trait_vector],
+                contradictions_before=0,
+                contradictions_after=0,
+                dissonance_resolution_rate=1.0,
+                replay_err_before=0.0,
+                replay_err_after=0.0,
+            ).to_dict()
+            empty_dict.update(
+                {
+                    "replay_accepted": False,
+                    "replay_train_n": 0,
+                    "replay_val_n": 0,
+                    "replay_train_err_before": 0.0,
+                    "replay_train_err_after": 0.0,
+                    "replay_val_err_before": 0.0,
+                    "replay_val_err_after": 0.0,
+                    "contradictions_new": 0,
+                    "contradiction_drop_error_rise": False,
+                    "per_regime_err_delta": {},
+                    "unresolved_total": len(self.unresolved_contradictions),
+                }
+            )
+            self.replay_v9_1_history.append(empty_dict)
+            return empty_dict
+
+        # Split determinista replay_train / replay_val (nunca se entrena con replay_val)
+        n_val = max(2, int(round(len(recent) * max(0.15, min(0.50, heldout_ratio))))) if len(recent) >= 6 else 0
+        replay_train: List[EpisodeRecord] = []
+        replay_val: List[EpisodeRecord] = []
+        if n_val > 0:
+            step = max(2, int(round(len(recent) / n_val)))
+            for idx, ep in enumerate(recent):
+                if len(replay_val) < n_val and (idx % step == step - 1):
+                    replay_val.append(ep)
+                else:
+                    replay_train.append(ep)
+        else:
+            replay_train = list(recent)
+            replay_val = list(self.anchor_episodes)[:6]
+
+        n_before, err_before, bad_before = self.detect_historical_contradictions(self_model, recent)
+        bad_before_set = set(bad_before)
+        _, train_err_before, train_bad = self.detect_historical_contradictions(self_model, replay_train)
+        _, val_err_before, _ = self.detect_historical_contradictions(self_model, replay_val)
+        self.total_contradictions_detected += n_before
+
+        # Error por régimen antes
+        reg_before: Dict[int, float] = {}
+        for r_idx in range(N_REGIMES):
+            sub = [ep for ep in recent if int(ep.regime_idx) == r_idx]
+            if sub:
+                _, r_err, _ = self.detect_historical_contradictions(self_model, sub)
+                reg_before[r_idx] = r_err
+
+        # Perfil resumen antes de vaciar
+        prof = np.full((N_REGIMES, N_ACTIONS), 1e-6, dtype=np.float64)
+        act_counts: Counter[int] = Counter()
+        for ep in recent:
+            prof[int(ep.regime_idx) % N_REGIMES, int(ep.actual_action) % N_ACTIONS] += 1.0
+            act_counts[int(ep.actual_action) % N_ACTIONS] += 1
+        prof = prof / np.sum(prof, axis=1, keepdims=True)
+        dom_act = ACTION_NAMES[act_counts.most_common(1)[0][0]]
+
+        # Entrenar candidato SOLO en replay_train + anclas históricas
+        train_bad_eps = [replay_train[i] for i in train_bad]
+        anchors = list(self.anchor_episodes)
+        candidate = self_model.clone()
+        best_model = self_model.clone()
+        best_val_err = val_err_before
+        n_steps = max(4, int(n_replay_steps))
+
+        for s in range(n_steps):
+            u = float(local_rng.random())
+            if anchors and u < 0.25:
+                ep = anchors[int(local_rng.integers(0, len(anchors)))]
+                lr_s = 0.22
+            elif train_bad_eps and u < 0.58:
+                ep = train_bad_eps[int(local_rng.integers(0, len(train_bad_eps)))]
+                lr_s = 0.38
+            else:
+                ep = replay_train[int(local_rng.integers(0, len(replay_train)))]
+                lr_s = 0.34
+
+            pred_r = _predict_from_features(candidate, ep)
+            update_self_model(
+                candidate,
+                pred_r,
+                ep.actual_action,
+                ep.actual_confidence,
+                ep.observed_reward,
+                actual_policy_probs=ep.actual_policy_probs,
+                social_error=0.0,
+                ewc_lambda=ewc_lambda,
+                lr_scale=lr_s * (0.95 ** s),
+            )
+            if (s + 1) % 4 == 0 or s == n_steps - 1:
+                if replay_val:
+                    _, v_err_cur, _ = self.detect_historical_contradictions(candidate, replay_val)
+                else:
+                    _, v_err_cur, _ = self.detect_historical_contradictions(candidate, replay_train)
+                if v_err_cur < best_val_err:
+                    best_val_err = v_err_cur
+                    best_model = candidate.clone()
+
+        # Verificar no degradación severa por régimen y gate estricto sobre replay_val
+        per_reg_delta: Dict[str, float] = {}
+        worst_reg_deg = 0.0
+        for r_idx, b_err in reg_before.items():
+            sub = [ep for ep in recent if int(ep.regime_idx) == r_idx]
+            _, a_err, _ = self.detect_historical_contradictions(best_model, sub)
+            d = float(a_err - b_err)
+            per_reg_delta[str(r_idx)] = round(d, 5)
+            worst_reg_deg = max(worst_reg_deg, d)
+
+        replay_accepted = bool(
+            (best_val_err <= val_err_before - 1e-4)
+            and (worst_reg_deg <= max_other_regime_degradation)
+        )
+        if replay_accepted:
+            self.save_model_snapshot(self_model, reason=f"pre_sleep_replay_{cycle_id}")
+            self_model.action_weights = best_model.action_weights
+            self_model.conf_weights = best_model.conf_weights
+            self_model.reward_weights = best_model.reward_weights
+            self_model.action_prior_by_regime = best_model.action_prior_by_regime
+            self_model.regime_obs_counts = best_model.regime_obs_counts
+            self_model.trait_vector = best_model.trait_vector
+            self_model.narrative_anchors = best_model.narrative_anchors
+            self_model.self_uncertainty = best_model.self_uncertainty
+
+        n_after, err_after, bad_after = self.detect_historical_contradictions(self_model, recent)
+        bad_after_set = set(bad_after)
+        _, train_err_after, _ = self.detect_historical_contradictions(self_model, replay_train)
+        _, val_err_after, _ = self.detect_historical_contradictions(self_model, replay_val)
+        new_contradictions = len(bad_after_set - bad_before_set)
+        resolved_count = len(bad_before_set - bad_after_set)
+        self.total_contradictions_resolved += resolved_count
+        res_rate = float(resolved_count / len(bad_before_set)) if bad_before_set else 1.0
+
+        # Conservar contradicciones NO resueltas (nunca borrarlas para inflar coherencia)
+        for i in bad_after:
+            ep_u = recent[i]
+            ep_u.contradiction_flag = True
+            ep_u.resolved = False
+            self.unresolved_contradictions.append(ep_u)
+        if len(self.unresolved_contradictions) > self._max_unresolved:
+            self.unresolved_contradictions = self.unresolved_contradictions[-self._max_unresolved:]
+
+        # Actualizar ancla consolidada de identidad (suave)
+        if self_model.identity_baseline_traits is None:
+            self_model.identity_baseline_traits = self_model.trait_vector.copy()
+        else:
+            self_model.identity_baseline_traits = (
+                0.80 * self_model.identity_baseline_traits + 0.20 * self_model.trait_vector
+            )
+
+        summary = AutobiographicalSummary(
+            cycle_id=cycle_id,
+            tick_start=int(recent[0].tick),
+            tick_end=int(recent[-1].tick),
+            n_episodes=len(recent),
+            mean_eps_self=round(float(np.mean([ep.eps_self for ep in recent])), 6),
+            mean_reward=round(float(np.mean([ep.observed_reward for ep in recent])), 6),
+            dominant_action=dom_act,
+            regime_action_profile=[[round(float(v), 6) for v in row] for row in prof],
+            trait_snapshot=[round(float(x), 6) for x in self_model.trait_vector],
+            contradictions_before=int(n_before),
+            contradictions_after=int(n_after),
+            dissonance_resolution_rate=round(res_rate, 6),
+            replay_err_before=round(float(err_before), 6),
+            replay_err_after=round(float(err_after), 6),
+        )
+        self.summaries.append(summary)
+        # Guardar copia del split retenido en la bóveda de evaluación sin usarla para gradiente
+        for ep_v in replay_val:
+            self.heldout_eval_episodes.append(ep_v)
+        if len(self.heldout_eval_episodes) > self._max_heldout:
+            self.heldout_eval_episodes = self.heldout_eval_episodes[-self._max_heldout:]
+        self.recent_buffer.clear()
+
+        drop_but_err_rise = bool((n_after < n_before) and (val_err_after > val_err_before + 1e-4))
+        out = summary.to_dict()
+        out.update(
+            {
+                "replay_accepted": replay_accepted,
+                "replay_train_n": len(replay_train),
+                "replay_val_n": len(replay_val),
+                "replay_train_err_before": round(float(train_err_before), 6),
+                "replay_train_err_after": round(float(train_err_after), 6),
+                "replay_val_err_before": round(float(val_err_before), 6),
+                "replay_val_err_after": round(float(val_err_after), 6),
+                "contradictions_new": int(new_contradictions),
+                "contradiction_drop_error_rise": drop_but_err_rise,
+                "per_regime_err_delta": per_reg_delta,
+                "unresolved_total": len(self.unresolved_contradictions),
+            }
+        )
+        self.replay_v9_1_history.append(out)
+        if len(self.replay_v9_1_history) > self._max_revisions:
+            self.replay_v9_1_history = self.replay_v9_1_history[-self._max_revisions:]
+        return out
+
     def to_dict(self) -> Dict[str, Any]:
         return {
             "max_recent": self.max_recent,
@@ -310,6 +648,12 @@ class AutobiographicalMemory:
             "summaries": [s.to_dict() for s in self.summaries],
             "recent_count": len(self.recent_buffer),
             "anchor_count": len(self.anchor_episodes),
+            "refuted_count": len(self.refuted_predictions),
+            "revision_count": len(self.revision_history),
+            "model_snapshots_count": len(self.model_snapshots),
+            "unresolved_contradictions_count": len(self.unresolved_contradictions),
+            "heldout_eval_count": len(self.heldout_eval_episodes),
+            "narrative_count": len(self.narrative_records),
         }
 
     def save_state_dict(self) -> Dict[str, Any]:
@@ -324,6 +668,14 @@ class AutobiographicalMemory:
             "recent_buffer": [ep.to_dict() for ep in self.recent_buffer],
             "anchor_episodes": [ep.to_dict() for ep in self.anchor_episodes],
             "summaries": [s.to_dict() for s in self.summaries],
+            # Extensiones V9.1
+            "refuted_predictions": list(self.refuted_predictions[-128:]),
+            "revision_history": list(self.revision_history[-128:]),
+            "model_snapshots": list(self.model_snapshots[-16:]),
+            "unresolved_contradictions": [ep.to_dict() for ep in self.unresolved_contradictions[-128:]],
+            "heldout_eval_episodes": [ep.to_dict() for ep in self.heldout_eval_episodes[-96:]],
+            "narrative_records": list(self.narrative_records[-128:]),
+            "replay_v9_1_history": list(self.replay_v9_1_history[-128:]),
         }
 
     @classmethod
@@ -341,4 +693,16 @@ class AutobiographicalMemory:
             mem.recent_buffer.append(EpisodeRecord.from_dict(raw_ep))
         mem.anchor_episodes = [EpisodeRecord.from_dict(raw_ep) for raw_ep in data.get("anchor_episodes", [])]
         mem.summaries = [AutobiographicalSummary.from_dict(raw_s) for raw_s in data.get("summaries", [])]
+        # Extensiones V9.1 (retrocompatibles con checkpoints V9)
+        mem.refuted_predictions = list(data.get("refuted_predictions", []))
+        mem.revision_history = list(data.get("revision_history", []))
+        mem.model_snapshots = list(data.get("model_snapshots", []))
+        mem.unresolved_contradictions = [
+            EpisodeRecord.from_dict(raw_ep) for raw_ep in data.get("unresolved_contradictions", [])
+        ]
+        mem.heldout_eval_episodes = [
+            EpisodeRecord.from_dict(raw_ep) for raw_ep in data.get("heldout_eval_episodes", [])
+        ]
+        mem.narrative_records = list(data.get("narrative_records", []))
+        mem.replay_v9_1_history = list(data.get("replay_v9_1_history", []))
         return mem

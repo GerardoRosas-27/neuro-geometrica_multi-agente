@@ -42,6 +42,27 @@ from .self_model import (
     update_self_model,
 )
 from .social_ego_friction import PeerObserverModel, SocialEgoFrictionEngine
+from .claim_audit import audit_llm_narrative, build_tagged_ego_claims
+from .ego_drift_monitor import EgoDriftMonitor
+from .ego_falsification import (
+    EgoFalsificationEngine,
+    FalsificationEvidence,
+    FalsificationRecord,
+    RevisionProposal,
+)
+from .ego_revision_gate import EgoRevisionGate, RevisionDecision
+from .metrics_v9_1 import (
+    compute_action_entropy_norm,
+    compute_auroc,
+    compute_brier,
+    compute_decision_and_prediction_metrics,
+    compute_ece,
+    compute_identity_metrics,
+    holm_bonferroni_adjust,
+    paired_stats_with_ci95,
+    summarize_with_ci95,
+)
+from .v9_1_loop import FalsifiableEgoLoop, V9_1_VARIANTS
 
 __all__ = [
     "ACTION_NAMES",
@@ -51,29 +72,49 @@ __all__ = [
     "REGIME_NAMES",
     "TRAIT_DIM",
     "TRAIT_NAMES",
+    "V9_1_VARIANTS",
     "AutobiographicalMemory",
     "AutobiographicalSummary",
     "BaseMetacogAdapter",
     "ContextSignal",
     "DMNLoop",
     "DmnStepOutcome",
+    "EgoDriftMonitor",
+    "EgoFalsificationEngine",
+    "EgoRevisionGate",
     "EpisodeRecord",
+    "FalsifiableEgoLoop",
+    "FalsificationEvidence",
+    "FalsificationRecord",
     "FepMarcusMetacogAdapter",
     "MetacogDMNBridge",
     "MetacogSnapshot",
     "PeerFeedback",
     "PeerObserverModel",
     "PhaseHooks",
+    "RevisionDecision",
+    "RevisionProposal",
     "SelfModelState",
     "SelfPrediction",
     "SocialEgoFrictionEngine",
     "TrilayerMpoAdapter",
+    "audit_llm_narrative",
+    "build_tagged_ego_claims",
+    "compute_action_entropy_norm",
+    "compute_auroc",
+    "compute_brier",
     "compute_causal_ego_modulation",
+    "compute_decision_and_prediction_metrics",
+    "compute_ece",
+    "compute_identity_metrics",
     "compute_self_prediction_error",
     "cosine_similarity",
     "extract_self_features",
+    "holm_bonferroni_adjust",
     "infer_context_regime",
     "js_divergence_norm",
+    "paired_stats_with_ci95",
     "predict_own_response",
+    "summarize_with_ci95",
     "update_self_model",
 ]

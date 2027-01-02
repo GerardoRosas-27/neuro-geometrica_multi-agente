@@ -754,3 +754,865 @@ class LiveDmnEgoObserverBridge:
             "last_grounded_ego_description_es": self.last_grounded_ego_es,
             "last_llm_verbalized_ego_description_es": self.last_llm_ego_es,
         }
+
+
+class LiveDmnEgoV91Bridge(LiveDmnEgoObserverBridge):
+    """Puente vivo V9.1 (**Ego Falsable**) acoplado sin tocar crates Rust.
+
+    Extiende `LiveDmnEgoObserverBridge` con:
+      - `EgoDriftMonitor` (`isolated_error` / `regime_shift` / `progressive_drift`
+        / `persistent_model_failure` / `calibrator_degradation`).
+      - `EgoFalsificationEngine` (predicción pre-acción versionada, observación
+        post-acción estricta, propuestas entrenadas SOLO en `train`).
+      - `EgoRevisionGate` (`accept` / `reject` / `defer` con validación retenida).
+      - `AutobiographicalMemory.consolidate_idle_cycle_v9_1` (replay train/val sin
+        borrar contradicciones no resueltas + snapshots versionados).
+      - `claim_audit` (separación `observed` / `inferred` / `hypothesis` / `llm_narrative`).
+      - `metrics_v9_1` (autopredicción desacoplada de calidad de decisión, entropía,
+        regret e identidad euclidiana).
+      - Escritura directa de todos los artefactos §8 en `artifacts_dir`.
+    """
+
+    def __init__(
+        self,
+        live_dir: str | Path,
+        *,
+        artifacts_dir: Optional[str | Path] = None,
+        seed: int = 0xB700,
+        agent_id: str = "echo_mpo_ego_v9_1_live",
+        ewc_lambda: float = 0.16,
+        replay_steps_per_sleep: int = 24,
+        rolling_window: int = 120,
+    ) -> None:
+        from .ego_drift_monitor import EgoDriftMonitor
+        from .ego_falsification import EgoFalsificationEngine
+        from .ego_revision_gate import EgoRevisionGate
+
+        self.artifacts_dir = (
+            Path(artifacts_dir)
+            if artifacts_dir is not None
+            else Path(live_dir) / "v9_1_artifacts"
+        )
+        self.artifacts_dir.mkdir(parents=True, exist_ok=True)
+        self.turns_log_path = self.artifacts_dir / "turns.jsonl"
+        self.predictions_log_path = self.artifacts_dir / "predictions.jsonl"
+        self.fals_log_path = self.artifacts_dir / "falsification_events.jsonl"
+        self.revisions_log_path = self.artifacts_dir / "revision_history.jsonl"
+        self.sleeps_log_path = self.artifacts_dir / "sleep_cycles.jsonl"
+        self.init_model_path = self.artifacts_dir / "initial_self_model.json"
+        self.final_model_path = self.artifacts_dir / "final_self_model.json"
+
+        self.drift_monitor = EgoDriftMonitor(
+            baseline_window=48,
+            recent_window=16,
+            min_baseline_samples=12,
+            z_threshold=2.0,
+            cusum_threshold=4.2,
+            cal_z_threshold=2.0,
+            cal_abs_threshold=0.25,
+            consecutive_required=3,
+        )
+        self.falsification = EgoFalsificationEngine(
+            refutation_prob_threshold=0.36,
+            refutation_eps_threshold=0.40,
+            refutation_conf_threshold=0.34,
+            evidence_threshold=0.42,
+        )
+        self.revision_gate = EgoRevisionGate(
+            min_val_episodes=4,
+            min_evidence_strength=0.42,
+            min_nll_gain=0.01,
+            min_eps_gain=0.004,
+            max_other_regime_degradation=0.14,
+            max_conservative_shift=0.12,
+            min_steps_between_revisions=8,
+        )
+        self.action_counts: Dict[str, int] = {a: 0 for a in ACTION_NAMES}
+        self.cum_reward: float = 0.0
+        self.cum_regret: float = 0.0
+        self.cum_action_nll: float = 0.0
+        self.cum_policy_brier: float = 0.0
+        self.recent_action_window: Deque[int] = deque(maxlen=max(16, int(rolling_window)))
+        self.last_drift_diag: Dict[str, Any] = self.drift_monitor.diagnose()
+        self.last_revision_decision: Dict[str, Any] = {}
+        self.last_audit: Dict[str, Any] = {}
+        self.last_claims: Dict[str, Any] = {}
+
+        super().__init__(
+            live_dir,
+            seed=seed,
+            agent_id=agent_id,
+            ewc_lambda=ewc_lambda,
+            replay_steps_per_sleep=replay_steps_per_sleep,
+            rolling_window=rolling_window,
+        )
+        # Checkpoint V9.1 separado para no colisionar con V9
+        self.ckpt_path = self.live_dir / "checkpoints" / "dmn_ego_v9_1_state.json"
+        self.restored_from_checkpoint = False
+        self._try_load_v9_1_checkpoint()
+
+        if not self.init_model_path.exists():
+            _atomic_write_json(
+                self.init_model_path,
+                {
+                    "saved_at": _utc_now(),
+                    "version": "v9.1-ego-falsable",
+                    "sha256": self.self_model.sha256(),
+                    "self_model": self.self_model.to_dict(),
+                },
+            )
+        if self.initial_trait_vector is None:
+            self.initial_trait_vector = [round(float(x), 5) for x in self.self_model.trait_vector]
+
+    def _try_load_checkpoint(self) -> None:
+        # La carga real la realiza `_try_load_v9_1_checkpoint` una vez inicializados los sub-motores
+        return
+
+    def _try_load_v9_1_checkpoint(self) -> None:
+        from .ego_drift_monitor import EgoDriftMonitor
+        from .ego_falsification import EgoFalsificationEngine
+        from .ego_revision_gate import EgoRevisionGate
+
+        if not self.ckpt_path.exists():
+            return
+        try:
+            raw = json.loads(self.ckpt_path.read_text(encoding="utf-8"))
+            loaded = SelfModelState.from_dict(raw["self_model"])
+            expected_sha = str(raw.get("self_model_sha256", ""))
+            if expected_sha and loaded.sha256() != expected_sha:
+                raise ValueError(f"SHA-256 inválido en {self.ckpt_path}")
+            self.self_model = loaded
+            if "memory" in raw:
+                self.memory = AutobiographicalMemory.load_state_dict(raw["memory"])
+            if "social_engine" in raw:
+                self.social_engine = SocialEgoFrictionEngine.load_state_dict(raw["social_engine"])
+            if "drift_monitor" in raw:
+                self.drift_monitor = EgoDriftMonitor.load_state_dict(raw["drift_monitor"])
+            if "falsification" in raw:
+                self.falsification = EgoFalsificationEngine.load_state_dict(raw["falsification"])
+            if "revision_gate" in raw:
+                self.revision_gate = EgoRevisionGate.load_state_dict(raw["revision_gate"])
+            self.total_turns = int(raw.get("total_turns", 0))
+            self.total_sleeps = int(raw.get("total_sleeps", 0))
+            self.cum_eps_self = float(raw.get("cum_eps_self", 0.0))
+            self.cum_action_hit = float(raw.get("cum_action_hit", 0.0))
+            self.cum_conf_err = float(raw.get("cum_conf_err", 0.0))
+            self.cum_eps_social = float(raw.get("cum_eps_social", 0.0))
+            self.cum_tom_err = float(raw.get("cum_tom_err", 0.0))
+            self.cum_dissonance = float(raw.get("cum_dissonance", 0.0))
+            self.cum_reward = float(raw.get("cum_reward", 0.0))
+            self.cum_regret = float(raw.get("cum_regret", 0.0))
+            self.cum_action_nll = float(raw.get("cum_action_nll", 0.0))
+            self.cum_policy_brier = float(raw.get("cum_policy_brier", 0.0))
+            ac = raw.get("action_counts", {})
+            if isinstance(ac, dict):
+                self.action_counts = {a: int(ac.get(a, 0)) for a in ACTION_NAMES}
+            for a_i in raw.get("recent_action_window", []):
+                self.recent_action_window.append(int(a_i))
+            for rm in raw.get("recent_metrics", []):
+                if isinstance(rm, dict):
+                    self.recent_metrics.append({str(k): float(v) for k, v in rm.items()})
+            it = raw.get("initial_trait_vector")
+            self.initial_trait_vector = [float(x) for x in it] if isinstance(it, list) else None
+            self.last_grounded_ego_es = str(raw.get("last_grounded_ego_es", ""))
+            self.last_llm_ego_es = str(raw.get("last_llm_ego_es", ""))
+            self.last_ego_record = dict(raw.get("last_ego_record", {}))
+            self.last_drift_diag = self.drift_monitor.diagnose()
+            self.restored_from_checkpoint = True
+        except Exception as exc:
+            print(f"[WARN v9.1 DMN/EGO] No se pudo restaurar {self.ckpt_path}: {exc}", flush=True)
+
+    def save_checkpoint(self) -> str:
+        sha = self.self_model.sha256()
+        payload: Dict[str, Any] = {
+            "version": "v9.1-ego-falsable",
+            "saved_at": _utc_now(),
+            "seed": self.seed,
+            "agent_id": self.agent_id,
+            "self_model_sha256": sha,
+            "self_model": self.self_model.to_dict(),
+            "memory": self.memory.save_state_dict(),
+            "social_engine": self.social_engine.save_state_dict(),
+            "drift_monitor": self.drift_monitor.save_state_dict(),
+            "falsification": self.falsification.save_state_dict(),
+            "revision_gate": self.revision_gate.save_state_dict(),
+            "total_turns": int(self.total_turns),
+            "total_sleeps": int(self.total_sleeps),
+            "cum_eps_self": float(self.cum_eps_self),
+            "cum_action_hit": float(self.cum_action_hit),
+            "cum_conf_err": float(self.cum_conf_err),
+            "cum_eps_social": float(self.cum_eps_social),
+            "cum_tom_err": float(self.cum_tom_err),
+            "cum_dissonance": float(self.cum_dissonance),
+            "cum_reward": float(self.cum_reward),
+            "cum_regret": float(self.cum_regret),
+            "cum_action_nll": float(self.cum_action_nll),
+            "cum_policy_brier": float(self.cum_policy_brier),
+            "action_counts": dict(self.action_counts),
+            "recent_action_window": list(self.recent_action_window),
+            "recent_metrics": list(self.recent_metrics),
+            "initial_trait_vector": self.initial_trait_vector,
+            "last_grounded_ego_es": self.last_grounded_ego_es,
+            "last_llm_ego_es": self.last_llm_ego_es,
+            "last_ego_record": self.last_ego_record,
+        }
+        _atomic_write_json(self.ckpt_path, payload)
+        _atomic_write_json(
+            self.final_model_path,
+            {
+                "saved_at": _utc_now(),
+                "version": "v9.1-ego-falsable",
+                "total_turns": int(self.total_turns),
+                "total_sleeps": int(self.total_sleeps),
+                "sha256": sha,
+                "self_model": self.self_model.to_dict(),
+            },
+        )
+        return sha
+
+    def before_step(
+        self,
+        *,
+        tick: int,
+        turn: int,
+        most_uncertain: int,
+        unc_vec: Sequence[float],
+        recall_sim: float,
+        fok_score: float,
+        surprise_bpb: float,
+        cort_js: float,
+        is_fok_candidate: bool,
+        prev_energy: float,
+        prev_mpo_conf: float,
+        prev_mpo_temp: float,
+        prev_mpo_pred_err: float,
+        prev_mpo_retro_err: float,
+    ) -> Dict[str, Any]:
+        pre = super().before_step(
+            tick=tick,
+            turn=turn,
+            most_uncertain=most_uncertain,
+            unc_vec=unc_vec,
+            recall_sim=recall_sim,
+            fok_score=fok_score,
+            surprise_bpb=surprise_bpb,
+            cort_js=cort_js,
+            is_fok_candidate=is_fok_candidate,
+            prev_energy=prev_energy,
+            prev_mpo_conf=prev_mpo_conf,
+            prev_mpo_temp=prev_mpo_temp,
+            prev_mpo_pred_err=prev_mpo_pred_err,
+            prev_mpo_retro_err=prev_mpo_retro_err,
+        )
+        fals_rec = self.falsification.register_prediction(
+            episode_id=self.total_turns + 1,
+            tick=int(tick),
+            context=pre["ctx"],
+            pred=pre["pred"],
+            self_model=self.self_model,
+            is_heldout_eval=False,
+        )
+        pre["fals_rec"] = fals_rec
+        _append_jsonl(
+            self.predictions_log_path,
+            {
+                "timestamp": _utc_now(),
+                "episode_id": fals_rec.episode_id,
+                "tick": fals_rec.tick,
+                "turn": int(turn),
+                "regime_idx": fals_rec.regime_idx,
+                "regime_name": fals_rec.regime_name,
+                "model_version_step": fals_rec.model_version_step,
+                "model_sha256": fals_rec.model_sha256,
+                "predicted_action": ACTION_NAMES[fals_rec.predicted_action],
+                "predicted_action_probs": fals_rec.predicted_action_probs,
+                "predicted_confidence": fals_rec.predicted_confidence,
+                "predicted_reward": fals_rec.predicted_reward,
+            },
+        )
+        return pre
+
+    def _split_recent_for_revision(self) -> Tuple[List[EpisodeRecord], List[EpisodeRecord]]:
+        pool = list(self.memory.recent_buffer)
+        if len(pool) < 10:
+            return pool, []
+        tr: List[EpisodeRecord] = []
+        va: List[EpisodeRecord] = []
+        for idx, ep in enumerate(pool):
+            if idx % 3 == 2:
+                va.append(ep)
+            else:
+                tr.append(ep)
+        return tr, va
+
+    def after_step(
+        self,
+        pre: Dict[str, Any],
+        *,
+        concept_id: str,
+        domain: str,
+        turn_mode: str,
+        actual_action_name: str,
+        actual_confidence: float,
+        actual_temperature: float,
+        observed_reward: float,
+        mpo_expected_reward: float,
+        mpo_regime: str,
+        mpo_lambda: float,
+        mpo_entanglement_entropy: float,
+        mpo_coherence: float,
+        mpo_trace_err: float,
+        mpo_povm_err: float,
+        mpo_bond_dim: int,
+        oracle_rewards: Optional[Sequence[float]] = None,
+        severe_hazard: bool = False,
+        llm_latency_ms: float = 0.0,
+        llm_fallback: bool = False,
+        epistemic_detail: str = "",
+    ) -> Dict[str, Any]:
+        from .metrics_v9_1 import compute_action_entropy_norm, compute_identity_metrics
+
+        ctx: ContextSignal = pre["ctx"]
+        pred: SelfPrediction = pre["pred"]
+        fals_rec = pre.get("fals_rec")
+
+        actual_action = int(ACTION_TO_IDX.get(str(actual_action_name), 0))
+        a_name = ACTION_NAMES[actual_action]
+        actual_conf = float(max(0.01, min(0.99, actual_confidence)))
+        obs_rew = float(max(0.0, min(1.0, observed_reward)))
+        opt_rew = float(max(oracle_rewards)) if oracle_rewards else obs_rew
+        regret = max(0.0, opt_rew - obs_rew)
+        actual_probs = _observed_policy_probs(actual_action, actual_conf, actual_temperature)
+
+        # Contraste estricto de predicción previa con resultado real
+        if fals_rec is not None:
+            self.falsification.observe_outcome(
+                fals_rec,
+                actual_action=actual_action,
+                actual_confidence=actual_conf,
+                actual_policy_probs=actual_probs,
+                observed_reward=obs_rew,
+                optimal_reward=opt_rew,
+            )
+            action_nll = float(fals_rec.action_nll)
+            policy_brier = float(fals_rec.policy_brier)
+            eps_self = float(fals_rec.eps_self)
+            action_hit = float(fals_rec.action_hit)
+            conf_err = float(fals_rec.conf_err)
+            is_refuted = bool(fals_rec.is_refuted)
+            surprise_score = float(fals_rec.surprise_score)
+        else:
+            err_i = compute_self_prediction_error(pred, actual_action, actual_conf, actual_policy_probs=actual_probs)
+            action_nll = float(err_i["action_nll"])
+            eps_self = float(err_i["eps_self"])
+            action_hit = float(err_i["action_hit"])
+            conf_err = float(err_i["conf_err"])
+            policy_brier = 0.0
+            is_refuted = eps_self >= 0.40
+            surprise_score = 0.0
+
+        diag = self.drift_monitor.update(
+            regime_idx=int(pred.regime_idx),
+            action_nll=action_nll,
+            eps_self=eps_self,
+            action_hit=action_hit,
+            conf_err=conf_err,
+            actual_confidence=actual_conf,
+            observed_reward=obs_rew,
+        )
+        self.last_drift_diag = diag
+        cal_trusted = not bool(diag.get("calibrator_suspect", False))
+
+        fb = self.social_engine.evaluate_social_friction(
+            ctx, actual_action, actual_conf, actual_probs, obs_rew, self.self_model
+        )
+        saved_conf_w = self.self_model.conf_weights.copy()
+        saved_cal_b = float(self.self_model.calibration_bias_ema)
+        upd = update_self_model(
+            self.self_model,
+            pred,
+            actual_action,
+            actual_conf if cal_trusted else obs_rew,
+            obs_rew,
+            actual_probs,
+            social_error=fb.eps_social,
+            social_target_probs=fb.peer_consensus_probs,
+            peer_consensus_conf=fb.peer_consensus_conf,
+            ewc_lambda=self.ewc_lambda,
+            lr_scale=1.25 if diag["state"] in ("regime_shift", "progressive_drift", "persistent_model_failure") else 1.0,
+        )
+        if not cal_trusted:
+            self.self_model.conf_weights = saved_conf_w
+            self.self_model.calibration_bias_ema = saved_cal_b
+        if fals_rec is not None:
+            fals_rec.used_for_update = True
+
+        ep = EpisodeRecord(
+            tick=int(pre["tick"]),
+            episode_id=self.total_turns + 1,
+            regime_idx=int(pred.regime_idx),
+            phase_label=ctx.phase_label,
+            features=[float(x) for x in pred.features],
+            predicted_action=int(pred.predicted_action),
+            actual_action=actual_action,
+            predicted_confidence=float(pred.predicted_confidence),
+            actual_confidence=actual_conf,
+            actual_policy_probs=actual_probs,
+            observed_reward=obs_rew,
+            eps_self=eps_self,
+            action_hit=action_hit,
+            action_nll=action_nll,
+            js_div=float(upd["js_div"]),
+            conf_err=conf_err,
+            eps_social=float(fb.eps_social),
+            dissonance=float(upd["dissonance"]),
+            contradiction_flag=is_refuted,
+            resolved=False,
+        )
+        self.memory.record_episode(ep)
+        if is_refuted and fals_rec is not None:
+            self.memory.record_refuted_prediction(fals_rec.to_dict())
+
+        # Evaluar hipótesis de falsación y revisión (no en cada turno: solo con evidencia acumulada)
+        rev_decision = "none"
+        rev_reason = ""
+        ev = self.falsification.compute_falsification_evidence(self.drift_monitor, recent_window=20)
+        if ev.should_propose_revision:
+            train_eps, val_eps = self._split_recent_for_revision()
+            if train_eps:
+                prop = self.falsification.propose_model_revision(
+                    tick=int(pre["tick"]),
+                    self_model=self.self_model,
+                    evidence=ev,
+                    train_episodes=train_eps,
+                    val_episodes=val_eps,
+                    anchor_episodes=self.memory.anchor_episodes,
+                    ewc_lambda=self.ewc_lambda,
+                    calibrator_trusted=cal_trusted,
+                )
+                if prop is not None:
+                    dec = self.falsification.evaluate_revision(
+                        proposal=prop,
+                        current_model=self.self_model,
+                        val_episodes=val_eps,
+                        anchor_episodes=self.memory.anchor_episodes,
+                        revision_gate=self.revision_gate,
+                    )
+                    rev_decision = dec.decision
+                    rev_reason = dec.reason
+                    if fals_rec is not None:
+                        fals_rec.revision_decision = dec.decision
+                        fals_rec.revision_reason = dec.reason
+                    self.last_revision_decision = dec.to_dict()
+                    self.memory.record_revision_decision(dec.to_dict())
+                    _append_jsonl(self.revisions_log_path, {"timestamp": _utc_now(), **dec.to_dict()})
+                    if dec.decision == "accept":
+                        self.memory.save_model_snapshot(self.self_model, reason=f"pre_rev_turn_{self.total_turns + 1}")
+                        self.self_model = prop.candidate_model
+                        self.drift_monitor.reset_post_revision(keep_baseline_weight=0.35)
+
+        if is_refuted or diag["state"] not in ("nominal",) or rev_decision != "none":
+            _append_jsonl(
+                self.fals_log_path,
+                {
+                    "timestamp": _utc_now(),
+                    "tick": int(pre["tick"]),
+                    "turn": int(pre["turn"]),
+                    "episode_id": self.total_turns + 1,
+                    "regime_name": REGIME_NAMES[int(pred.regime_idx)],
+                    "is_refuted": is_refuted,
+                    "surprise_score": round(surprise_score, 5),
+                    "eps_self": round(eps_self, 5),
+                    "action_nll": round(action_nll, 5),
+                    "drift_state": diag["state"],
+                    "drift_score": diag["drift_score"],
+                    "calibrator_suspect": diag["calibrator_suspect"],
+                    "evidence_strength": ev.evidence_strength,
+                    "revision_decision": rev_decision,
+                    "revision_reason": rev_reason,
+                },
+            )
+
+        self.total_turns += 1
+        self.action_counts[a_name] = self.action_counts.get(a_name, 0) + 1
+        self.recent_action_window.append(actual_action)
+        self.cum_eps_self += eps_self
+        self.cum_action_hit += action_hit
+        self.cum_conf_err += conf_err
+        self.cum_eps_social += float(fb.eps_social)
+        self.cum_tom_err += float(fb.tom_prediction_error)
+        self.cum_dissonance += float(upd["dissonance"])
+        self.cum_reward += obs_rew
+        self.cum_regret += regret
+        self.cum_action_nll += action_nll
+        self.cum_policy_brier += policy_brier
+        self.recent_metrics.append(
+            {
+                "eps_self": eps_self,
+                "action_hit": action_hit,
+                "conf_err": conf_err,
+                "eps_social": float(fb.eps_social),
+                "tom_error": float(fb.tom_prediction_error),
+                "dissonance": float(upd["dissonance"]),
+                "action_nll": action_nll,
+                "policy_brier": policy_brier,
+                "observed_reward": obs_rew,
+                "regret": regret,
+            }
+        )
+
+        coh = float(self.memory.autobiographical_coherence_score(self.self_model))
+        ref_traits = self.initial_trait_vector if self.initial_trait_vector else list(self.self_model.trait_vector)
+        id_m = compute_identity_metrics(self.self_model.trait_vector, ref_traits)
+        sha = self.self_model.sha256()[:16]
+        h_act = compute_action_entropy_norm(self.action_counts, N_ACTIONS)
+
+        turn_row = {
+            "timestamp": _utc_now(),
+            "tick": int(pre["tick"]),
+            "turn": int(pre["turn"]),
+            "live_ego_turn": int(self.total_turns),
+            "phase_label": ctx.phase_label,
+            "concept_id": str(concept_id),
+            "domain": str(domain),
+            "turn_mode": str(turn_mode),
+            "regime_idx": int(pred.regime_idx),
+            "regime_name": REGIME_NAMES[int(pred.regime_idx)],
+            "predicted_action": ACTION_NAMES[int(pred.predicted_action)],
+            "predicted_action_probs": [round(float(x), 5) for x in pred.action_probs],
+            "actual_action": a_name,
+            "actual_confidence": round(actual_conf, 4),
+            "predicted_confidence": round(float(pred.predicted_confidence), 4),
+            "observed_reward": round(obs_rew, 4),
+            "optimal_reward": round(opt_rew, 4),
+            "regret": round(regret, 4),
+            "severe_hazard": bool(severe_hazard),
+            "eps_self": round(eps_self, 5),
+            "action_hit": float(action_hit),
+            "action_nll": round(action_nll, 5),
+            "policy_brier": round(policy_brier, 5),
+            "conf_err": round(conf_err, 5),
+            "is_refuted": is_refuted,
+            "surprise_score": round(surprise_score, 5),
+            "eps_social": round(float(fb.eps_social), 5),
+            "tom_error": round(float(fb.tom_prediction_error), 5),
+            "dissonance": round(float(upd["dissonance"]), 5),
+            "drift_state": str(diag["state"]),
+            "drift_score": float(diag["drift_score"]),
+            "calibrator_suspect": bool(diag["calibrator_suspect"]),
+            "evidence_strength": float(ev.evidence_strength),
+            "revision_decision": rev_decision,
+            "revision_reason": rev_reason,
+            "coherence": round(coh, 5),
+            "identity_cosine": id_m["cosine_similarity"],
+            "identity_euclid_dist": id_m["normalized_euclidean_distance"],
+            "identity_euclid_ret": id_m["euclidean_retention"],
+            "action_entropy_norm": round(h_act, 5),
+            "mpo_expected_reward": round(float(mpo_expected_reward), 4),
+            "mpo_regime": str(mpo_regime),
+            "mpo_lambda": round(float(mpo_lambda), 4),
+            "mpo_entanglement_entropy": round(float(mpo_entanglement_entropy), 4),
+            "mpo_coherence": round(float(mpo_coherence), 4),
+            "mpo_trace_err": float(mpo_trace_err),
+            "mpo_povm_err": float(mpo_povm_err),
+            "mpo_bond_dim": int(mpo_bond_dim),
+            "llm_latency_ms": round(float(llm_latency_ms), 1),
+            "llm_fallback": bool(llm_fallback),
+            "epistemic_detail": str(epistemic_detail)[:180],
+            "self_model_sha256": sha,
+            "trait_vector": [round(float(x), 4) for x in self.self_model.trait_vector],
+        }
+        _append_jsonl(self.trace_path, turn_row)
+        _append_jsonl(self.turns_log_path, turn_row)
+
+        return {
+            "live_ego_turn": int(self.total_turns),
+            "predicted_action": turn_row["predicted_action"],
+            "action_hit": action_hit,
+            "eps_self": turn_row["eps_self"],
+            "action_nll": turn_row["action_nll"],
+            "policy_brier": turn_row["policy_brier"],
+            "eps_social": turn_row["eps_social"],
+            "tom_error": turn_row["tom_error"],
+            "dissonance": turn_row["dissonance"],
+            "drift_state": turn_row["drift_state"],
+            "drift_score": turn_row["drift_score"],
+            "calibrator_suspect": turn_row["calibrator_suspect"],
+            "is_refuted": is_refuted,
+            "revision_decision": rev_decision,
+            "coherence": turn_row["coherence"],
+            "identity_retention": id_m["cosine_similarity"],
+            "identity_euclid_ret": id_m["euclidean_retention"],
+            "self_uncertainty": round(float(self.self_model.self_uncertainty), 5),
+            "self_model_sha256": sha,
+        }
+
+    def on_sleep_cycle(
+        self,
+        *,
+        sleep_id: int,
+        sleep_summary: Dict[str, Any],
+        recent_concepts: Sequence[str] = (),
+        llm_call_fn: Optional[Callable[[str, str], Tuple[Optional[str], float]]] = None,
+    ) -> Dict[str, Any]:
+        from .claim_audit import audit_llm_narrative, build_tagged_ego_claims
+        from .metrics_v9_1 import compute_action_entropy_norm, compute_identity_metrics
+
+        self.total_sleeps += 1
+        replay_res = self.memory.consolidate_idle_cycle_v9_1(
+            self.self_model,
+            heldout_ratio=0.30,
+            n_replay_steps=self.replay_steps_per_sleep,
+            ewc_lambda=self.ewc_lambda,
+            rng=self.rng,
+        )
+        heldout_ret = self.memory.evaluate_heldout_retention(self.self_model)
+        rolling = self._rolling_stats()
+        coh = float(self.memory.autobiographical_coherence_score(self.self_model))
+        ref_traits = self.initial_trait_vector if self.initial_trait_vector else list(self.self_model.trait_vector)
+        id_m = compute_identity_metrics(
+            self.self_model.trait_vector,
+            ref_traits,
+            historical_anchor_eval=heldout_ret,
+        )
+        traits = {
+            name: round(float(self.self_model.trait_vector[i]), 4)
+            for i, name in enumerate(TRAIT_NAMES)
+        }
+        traits_es = {TRAIT_LABELS_ES.get(k, k): v for k, v in traits.items()}
+        anchors = {k: round(float(v), 4) for k, v in sorted(self.self_model.narrative_anchors.items())}
+        regime_preds = self._regime_self_predictions()
+        concepts_clean = [str(c).strip() for c in recent_concepts if str(c).strip()][:8]
+        diag = self.drift_monitor.diagnose()
+        h_act = compute_action_entropy_norm(self.action_counts, N_ACTIONS)
+        unresolved_n = len(self.memory.unresolved_contradictions)
+
+        grounded_es = (
+            f"Al consolidar el sueño #{sleep_id} (turno DMN {self.total_turns}, V9.1 Ego Falsable), "
+            f"mi perfil funcional presenta aversión al riesgo={traits['risk_aversion']:.2f}, "
+            f"impulso exploratorio={traits['exploration_drive']:.2f}, autoconsistencia={traits['self_consistency']:.2f}, "
+            f"sesgo de conservación={traits['conservation_bias']:.2f}. "
+            f"En ventana reciente registro eps_self={rolling['eps_self_mean']:.3f}, "
+            f"exactitud={rolling['action_hit_rate']*100:.1f}%, deriva={diag['state']} (score={diag['drift_score']:.2f}), "
+            f"revisiones gate A/R/D={self.revision_gate.counts['accept']}/{self.revision_gate.counts['reject']}/{self.revision_gate.counts['defer']}, "
+            f"contradicciones no resueltas={unresolved_n}, "
+            f"replay aceptado={replay_res['replay_accepted']} (val_err {replay_res['replay_val_err_before']:.3f}->{replay_res['replay_val_err_after']:.3f}), "
+            f"entropía de acción={h_act:.3f}, distancia euclidiana de identidad={id_m['normalized_euclidean_distance']:.3f}, "
+            f"retención coseno={id_m['cosine_similarity']:.3f}. "
+            f"Alcance estrictamente funcional/de acceso; no implica experiencia subjetiva ni qualia."
+        )
+
+        observed_for_audit = {
+            "eps_self_mean": rolling["eps_self_mean"],
+            "action_hit_rate": rolling["action_hit_rate"],
+            "drift_score": float(diag["drift_score"]),
+            "replay_val_err_before": float(replay_res["replay_val_err_before"]),
+            "replay_val_err_after": float(replay_res["replay_val_err_after"]),
+            "action_entropy_norm": h_act,
+            "identity_euclid_dist": id_m["normalized_euclidean_distance"],
+            "identity_cosine": id_m["cosine_similarity"],
+            "coherence": coh,
+            "eps_social_mean": rolling["eps_social_mean"],
+            "tom_error_mean": rolling["tom_error_mean"],
+            "auroc2_meta": float(sleep_summary.get("metacog_auroc2_meta", 0.5)),
+            "ece_meta": float(sleep_summary.get("metacog_ece_meta", 0.0)),
+            "brier_meta": float(sleep_summary.get("metacog_brier_meta", 0.0)),
+        }
+
+        llm_desc = ""
+        llm_ok = False
+        llm_latency_ms = 0.0
+        if llm_call_fn is not None:
+            sys_prompt = (
+                "Eres el verbalizador técnico de una arquitectura experimental (DMN/Ego v9.1 Ego Falsable + "
+                "QUANTUM-METACOG v8.1). Escribe EN ESPAÑOL UN SOLO PÁRRAFO breve de 3 oraciones exactas "
+                "(máximo 90 palabras, sin saltos de línea). Usa SOLO los nombres y valores en español "
+                "proporcionados. NO uses las palabras emociones, ansiedad, estrés, miedo, deseo, avaricia, "
+                "me siento, sufrimiento ni qualia. Termina SIEMPRE con punto final."
+            )
+            usr_prompt = (
+                f"Sueño #{sleep_id} | Turnos DMN: {self.total_turns} | "
+                f"Rasgos (español): {json.dumps(traits_es, ensure_ascii=False)} | "
+                f"eps_self={rolling['eps_self_mean']:.3f}, exactitud={rolling['action_hit_rate']:.3f}, "
+                f"entropia_accion={h_act:.3f}, deriva={diag['state']} ({diag['drift_score']:.3f}), "
+                f"revisiones={self.revision_gate.counts}, contradicciones_no_resueltas={unresolved_n}, "
+                f"replay_val_err={replay_res['replay_val_err_before']:.3f}->{replay_res['replay_val_err_after']:.3f}, "
+                f"dist_euclidiana_identidad={id_m['normalized_euclidean_distance']:.3f}, "
+                f"coherencia={coh:.3f}, eps_social={rolling['eps_social_mean']:.3f}, "
+                f"AUROC2={observed_for_audit['auroc2_meta']:.3f}, ECE={observed_for_audit['ece_meta']:.3f}. "
+                f"Conceptos: {', '.join(concepts_clean[:4]) if concepts_clean else 'ninguno'}.\n"
+                "Redacta exactamente 3 oraciones técnicas describiendo tu estado funcional actual, "
+                "la validez o deriva de tus autopredicciones y qué incertidumbre sigue abierta."
+            )
+            try:
+                text, lat = llm_call_fn(sys_prompt, usr_prompt)
+                llm_latency_ms = float(lat)
+                if text and len(text.strip()) >= 20:
+                    llm_desc = " ".join(text.strip().splitlines())
+                    llm_ok = True
+            except Exception as exc:
+                print(f"[WARN v9.1 DMN/EGO] Fallo verbalizando Ego en sueño #{sleep_id}: {exc}", flush=True)
+
+        if not llm_desc:
+            llm_desc = grounded_es
+
+        audit = audit_llm_narrative(
+            llm_desc,
+            observed_for_audit,
+            traits,
+            unresolved_contradictions_count=unresolved_n,
+        )
+        claims = build_tagged_ego_claims(
+            observed_metrics=observed_for_audit,
+            inferred_traits=traits,
+            drift_diagnosis=diag,
+            unresolved_contradictions_count=unresolved_n,
+            llm_narrative=llm_desc,
+        )
+        self.memory.record_narrative(
+            {
+                "timestamp": _utc_now(),
+                "sleep_id": int(sleep_id),
+                "total_turns": int(self.total_turns),
+                "grounded_es": grounded_es,
+                "llm_narrative": llm_desc,
+                "llm_ok": llm_ok,
+                "audit": audit,
+            }
+        )
+        self.last_audit = audit
+        self.last_claims = claims
+
+        sha = self.save_checkpoint()
+        rec: Dict[str, Any] = {
+            "timestamp": _utc_now(),
+            "version": "v9.1-ego-falsable",
+            "sleep_id": int(sleep_id),
+            "ego_sleep_cycle": int(self.total_sleeps),
+            "total_turns": int(self.total_turns),
+            "epistemic_scope": "functional_access_consciousness_only_not_phenomenal_qualia",
+            "self_model_sha256": sha,
+            "traits": traits,
+            "narrative_anchors": anchors,
+            "regime_predictions": regime_preds,
+            "drift_diagnosis": diag,
+            "revision_gate_counts": dict(self.revision_gate.counts),
+            "falsification_summary": self.falsification.summary(),
+            "replay_v9_1": replay_res,
+            "heldout_retention": heldout_ret,
+            "identity_metrics": id_m,
+            "action_counts": dict(self.action_counts),
+            "action_entropy_norm": round(h_act, 5),
+            "ego_metrics": {
+                "eps_self_mean": round(rolling["eps_self_mean"], 5),
+                "action_hit_rate": round(rolling["action_hit_rate"], 5),
+                "conf_err_mean": round(rolling["conf_err_mean"], 5),
+                "eps_social_mean": round(rolling["eps_social_mean"], 5),
+                "tom_error_mean": round(rolling["tom_error_mean"], 5),
+                "dissonance_mean": round(rolling["dissonance_mean"], 5),
+                "self_uncertainty": round(float(self.self_model.self_uncertainty), 5),
+                "autobiographical_coherence": round(coh, 5),
+                "identity_retention": id_m["cosine_similarity"],
+                "identity_euclid_dist": id_m["normalized_euclidean_distance"],
+                "identity_euclid_ret": id_m["euclidean_retention"],
+                "contradictions_before": int(replay_res["contradictions_before"]),
+                "contradictions_after": int(replay_res["contradictions_after"]),
+                "contradictions_new": int(replay_res["contradictions_new"]),
+                "unresolved_total": unresolved_n,
+                "dissonance_resolution_rate": round(float(replay_res["dissonance_resolution_rate"]), 5),
+                "replay_err_before": round(float(replay_res["replay_err_before"]), 5),
+                "replay_err_after": round(float(replay_res["replay_err_after"]), 5),
+                "replay_train_err_before": round(float(replay_res["replay_train_err_before"]), 5),
+                "replay_train_err_after": round(float(replay_res["replay_train_err_after"]), 5),
+                "replay_val_err_before": round(float(replay_res["replay_val_err_before"]), 5),
+                "replay_val_err_after": round(float(replay_res["replay_val_err_after"]), 5),
+                "replay_accepted": bool(replay_res["replay_accepted"]),
+                "contradiction_drop_error_rise": bool(replay_res["contradiction_drop_error_rise"]),
+            },
+            "metacog_metrics": {
+                "auroc2_meta": round(float(sleep_summary.get("metacog_auroc2_meta", 0.5)), 4),
+                "auroc2_id_meta": round(float(sleep_summary.get("metacog_auroc2_id_meta", 0.5)), 4),
+                "ece_meta": round(float(sleep_summary.get("metacog_ece_meta", 0.0)), 4),
+                "brier_meta": round(float(sleep_summary.get("metacog_brier_meta", 0.0)), 4),
+                "rust_core_retention_acc": round(float(sleep_summary.get("rust_core_retention_acc", 1.0)), 4),
+                "rust_residual128_retention_acc": round(float(sleep_summary.get("rust_residual128_retention_acc", 1.0)), 4),
+                "rust_dual_pathway_text_retention_acc": round(float(sleep_summary.get("rust_dual_pathway_text_retention_acc", 1.0)), 4),
+                "llm_unseen_heldout_bpb": round(float(sleep_summary.get("llm_unseen_heldout_bpb", 0.0)), 4),
+                "vault_total_concepts": int(sleep_summary.get("vault_total_concepts", 0)),
+                "total_dale_violations": int(sleep_summary.get("total_dale_violations", 0)),
+            },
+            "recent_concepts": concepts_clean,
+            "grounded_ego_description_es": grounded_es,
+            "llm_verbalized_ego_description_es": llm_desc,
+            "llm_verbalized_ok": bool(llm_ok),
+            "llm_latency_ms": round(llm_latency_ms, 1),
+            "grounding_numeric_hits": int(audit["grounding_numeric_hits"]),
+            "narrative_audit": audit,
+            "tagged_claims": claims,
+        }
+        self.last_grounded_ego_es = grounded_es
+        self.last_llm_ego_es = llm_desc
+        self.last_ego_record = rec
+        _append_jsonl(self.ego_log_path, rec)
+        _append_jsonl(self.sleeps_log_path, rec)
+
+        return {
+            "version": "v9.1-ego-falsable",
+            "ego_sleep_cycle": int(self.total_sleeps),
+            "self_model_sha256": sha[:16],
+            "eps_self_mean": rec["ego_metrics"]["eps_self_mean"],
+            "action_hit_rate": rec["ego_metrics"]["action_hit_rate"],
+            "autobiographical_coherence": rec["ego_metrics"]["autobiographical_coherence"],
+            "identity_retention": rec["ego_metrics"]["identity_retention"],
+            "identity_euclid_dist": rec["ego_metrics"]["identity_euclid_dist"],
+            "dissonance_resolution_rate": rec["ego_metrics"]["dissonance_resolution_rate"],
+            "replay_err_before": rec["ego_metrics"]["replay_err_before"],
+            "replay_err_after": rec["ego_metrics"]["replay_err_after"],
+            "replay_val_err_before": rec["ego_metrics"]["replay_val_err_before"],
+            "replay_val_err_after": rec["ego_metrics"]["replay_val_err_after"],
+            "replay_accepted": rec["ego_metrics"]["replay_accepted"],
+            "unresolved_total": unresolved_n,
+            "eps_social_mean": rec["ego_metrics"]["eps_social_mean"],
+            "tom_error_mean": rec["ego_metrics"]["tom_error_mean"],
+            "drift_state": str(diag["state"]),
+            "drift_score": float(diag["drift_score"]),
+            "calibrator_suspect": bool(diag["calibrator_suspect"]),
+            "revision_gate_counts": dict(self.revision_gate.counts),
+            "action_entropy_norm": round(h_act, 5),
+            "llm_verbalized_ok": bool(llm_ok),
+            "grounding_numeric_hits": int(audit["grounding_numeric_hits"]),
+            "narrative_audit_passed": bool(audit["audit_passed"]),
+        }
+
+    def status_snapshot(self) -> Dict[str, Any]:
+        from .metrics_v9_1 import compute_action_entropy_norm, compute_identity_metrics
+
+        snap = super().status_snapshot()
+        ref_traits = self.initial_trait_vector if self.initial_trait_vector else list(self.self_model.trait_vector)
+        id_m = compute_identity_metrics(self.self_model.trait_vector, ref_traits)
+        n = max(1, self.total_turns)
+        snap.update(
+            {
+                "version": "v9.1-ego-falsable",
+                "mean_action_nll": round(self.cum_action_nll / n, 5),
+                "mean_policy_brier": round(self.cum_policy_brier / n, 5),
+                "mean_reward": round(self.cum_reward / n, 5),
+                "mean_regret": round(self.cum_regret / n, 5),
+                "action_counts": dict(self.action_counts),
+                "action_entropy_norm": round(compute_action_entropy_norm(self.action_counts, N_ACTIONS), 5),
+                "identity_cosine": id_m["cosine_similarity"],
+                "identity_euclid_dist": id_m["normalized_euclidean_distance"],
+                "identity_euclid_ret": id_m["euclidean_retention"],
+                "drift_state": str(self.last_drift_diag.get("state", "nominal")),
+                "drift_score": float(self.last_drift_diag.get("drift_score", 0.0)),
+                "calibrator_suspect": bool(self.last_drift_diag.get("calibrator_suspect", False)),
+                "revision_gate_counts": dict(self.revision_gate.counts),
+                "falsification_summary": self.falsification.summary(),
+                "unresolved_contradictions_count": len(self.memory.unresolved_contradictions),
+                "heldout_eval_count": len(self.memory.heldout_eval_episodes),
+                "model_snapshots_count": len(self.memory.model_snapshots),
+                "last_narrative_audit": self.last_audit,
+            }
+        )
+        return snap
+
